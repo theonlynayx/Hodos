@@ -81,3 +81,25 @@ node scripts/hodos.mjs research list experiments
 Portable metadata is under `artifacts/registry/`. Durable console logs, CSV metrics, model weights, confusion matrices, per-class results, resource samples and source snapshots are stored under the experiment output directory. Prepared images live in one canonical source store with hard links in YOLO split directories. Model Lab reads the public subset of those records through the existing authenticated loopback API. The API does not serve private paths, source images or checkpoints.
 
 Ultralytics version and artifact licensing are documented in the [licensing decision](../decisions/0003-licensing.md). Use a registered checkpoint with a verified checksum. Production approval requires main training and separate independent evaluation, and this milestone has no promotion command.
+
+## Tracking and segmentation experiments
+
+Run from the repository root with the locked training environment. Use fresh IDs when repeating completed experiments.
+
+```powershell
+engine/.venv/Scripts/python.exe -m hodos.instance_data coco2017-road-mask-pilot --train 256 --val 128
+engine/.venv/Scripts/python.exe -m hodos.instance_data coco2017-road-mask-main --train 2400 --val 480
+curl.exe --fail --location --output artifacts/initialization/yolo11n-seg.pt https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n-seg.pt
+node scripts/hodos.mjs research register-reference yolo11n-seg 55ed65c56c91713d23e8402371c6c49a6fd84f257f7dce452e8d70e41dcbe152
+node scripts/hodos.mjs research train configs/yolo11n-seg-pilot.json
+node scripts/hodos.mjs research train configs/yolo11n-seg-main.json
+node scripts/hodos.mjs research evaluate configs/yolo11n-seg-baseline.json yolo11n-seg-upstream
+node scripts/hodos.mjs research evaluate configs/yolo11n-seg-eval.json coco2017-yolo11n-seg-main
+engine/.venv/Scripts/python.exe -m hodos.semantic_data
+engine/.venv/Scripts/python.exe -m hodos.semantic_training configs/segformer-b0-pilot.json
+engine/.venv/Scripts/python.exe -m hodos.semantic_training configs/segformer-b0-main.json
+engine/.venv/Scripts/python.exe -m hodos.tracking_eval acquire
+engine/.venv/Scripts/python.exe -m hodos.tracking_eval evaluate
+```
+
+For a random initialization YOLO11n-seg control, set `initialization` to null and `preserve_classifier` to false in a separate configuration. Use the existing YOLO `research resume <id>` workflow for interrupted instance training. Resume interrupted SegFormer training with `python -m hodos.semantic_training <original-config> --resume`. The last semantic checkpoint includes optimizer state and the best checkpoint includes only the model and identity metadata. Each resumed run checks the saved checksum and original data manifest. See the [measured tracking and segmentation experiments](../experiments/tracking-and-segmentation.md).

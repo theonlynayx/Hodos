@@ -44,6 +44,8 @@ from hodos.research import (
 
 ULTRALYTICS_SOURCE = "https://github.com/ultralytics/assets/releases/download/v8.3.0/"
 YOLO11N_UPSTREAM_SHA256 = "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
+YOLO11N_SEG_UPSTREAM_SHA256 = "55ed65c56c91713d23e8402371c6c49a6fd84f257f7dce452e8d70e41dcbe152"
+YOLO_ARCHITECTURES = frozenset({"yolo11n", "yolo11s", "yolo11n-seg"})
 LIMITATIONS = [
     "Development experiment on provider splits. Independent public test evidence is required.",
     "COCO provider validation may overlap the upstream YOLO11 pretraining corpus.",
@@ -80,7 +82,7 @@ class TrainingConfig(BaseModel):
     @classmethod
     def known_values(cls, value: str, info) -> str:
         choices = {
-            "architecture": {"yolo11n", "yolo11s"},
+            "architecture": YOLO_ARCHITECTURES,
             "optimizer": {"AdamW", "SGD", "Adam", "auto"},
             "kind": {"pilot", "main"},
         }[info.field_name]
@@ -95,10 +97,12 @@ class TrainingConfig(BaseModel):
 
 
 def register_reference(root: Path, architecture: str, digest: str) -> ModelRecord:
-    if architecture not in {"yolo11n", "yolo11s"}:
+    if architecture not in YOLO_ARCHITECTURES:
         raise ValueError("Unsupported upstream YOLO11 architecture")
     if architecture == "yolo11n" and digest != YOLO11N_UPSTREAM_SHA256:
         raise ValueError("Expected the verified publisher release SHA-256 for YOLO11n")
+    if architecture == "yolo11n-seg" and digest != YOLO11N_SEG_UPSTREAM_SHA256:
+        raise ValueError("Expected the verified publisher release SHA-256 for YOLO11n-seg")
     filename = f"{architecture}.pt"
     weight_path = Path("artifacts/initialization", filename)
     weight = within(root, weight_path)
@@ -114,7 +118,7 @@ def register_reference(root: Path, architecture: str, digest: str) -> ModelRecor
         id=upstream_id,
         version="v8.3.0",
         architecture=architecture,
-        task="detect",
+        task="segment" if architecture.endswith("-seg") else "detect",
         framework="Ultralytics YOLO11",
         weight_path=weight_path.as_posix(),
         weight_sha256=digest,
@@ -349,15 +353,19 @@ def mapped_classes(names: dict[int, str], classes: list[ClassDefinition]) -> dic
     return {upstream[cls.name]: cls.model_id for cls in classes}
 
 
-def baseline_validator(mapping: dict[int, int], classes: list[ClassDefinition]):
-    detector = importlib.import_module("ultralytics.models.yolo.detect.val")
+def baseline_validator(
+    mapping: dict[int, int], classes: list[ClassDefinition], task: str = "detect"
+):
+    vendor = importlib.import_module(f"ultralytics.models.yolo.{task}.val")
+    base = vendor.SegmentationValidator if task == "segment" else vendor.DetectionValidator
     confusion = importlib.import_module("ultralytics.utils.metrics").ConfusionMatrix
     source_classes = sorted(mapping, key=mapping.__getitem__)
     channels = [0, 1, 2, 3, *(4 + model_id for model_id in source_classes)]
 
-    class MappedValidator(detector.DetectionValidator):
+    class MappedValidator(base):
         def init_metrics(self, model):
             super().init_metrics(model)
+            self.source_nc = len(model.names)
             self.names = {cls.model_id: cls.name for cls in classes}
             self.nc = len(self.names)
             self.metrics.names = self.names
@@ -366,6 +374,9 @@ def baseline_validator(mapping: dict[int, int], classes: list[ClassDefinition]):
 
         def postprocess(self, preds):
             prediction = preds[0] if isinstance(preds, (list, tuple)) else preds
+            if task == "segment":
+                keep = channels + list(range(4 + self.source_nc, prediction.shape[1]))
+                return super().postprocess((prediction[:, keep, :], preds[1]))
             return super().postprocess(prediction[:, channels, :])
 
     return MappedValidator
@@ -373,23 +384,30 @@ def baseline_validator(mapping: dict[int, int], classes: list[ClassDefinition]):
 
 def metrics_report(metrics, classes: list[ClassDefinition]) -> dict:
     by_id = {entry.model_id: entry.name for entry in classes}
-    per_class = {}
-    for offset, category in enumerate(metrics.box.ap_class_index):
-        p, r, map50, map_all = (float(value) for value in metrics.class_result(offset))
-        per_class[by_id[int(category)]] = {
-            "precision": p,
-            "recall": r,
-            "f1": 2 * p * r / (p + r) if p + r else 0.0,
-            "map50": map50,
-            "map50_95": map_all,
-        }
-    return {
+
+    def report_classes(metric):
+        per_class = {}
+        for offset, category in enumerate(metric.ap_class_index):
+            p, r, map50, map_all = (float(value) for value in metric.class_result(offset))
+            per_class[by_id[int(category)]] = {
+                "precision": p,
+                "recall": r,
+                "f1": 2 * p * r / (p + r) if p + r else 0.0,
+                "map50": map50,
+                "map50_95": map_all,
+            }
+        return per_class
+
+    result = {
         "aggregate": finite_metrics(metrics),
-        "per_class": per_class,
+        "per_class": report_classes(metrics.box),
         "class_order": [item.name for item in classes],
         "speed_ms_per_image": metrics.speed,
         "confusion_matrix": metrics.confusion_matrix.matrix.tolist(),
     }
+    if hasattr(metrics, "seg"):
+        result["mask_per_class"] = report_classes(metrics.seg)
+    return result
 
 
 def evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRecord:
@@ -401,6 +419,8 @@ def _evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRe
     registry = Registry(root)
     dataset = registry.read("datasets", config.dataset_id, DatasetRecord)
     model = registry.read("models", model_id, ModelRecord)
+    if model.architecture != config.architecture or model.task != dataset.task:
+        raise ValueError("Model, evaluation dataset and configuration tasks must match")
     validate(root, dataset)
     weight = trusted_weight(root, model)
     storage_guard(root, GIB)
@@ -421,11 +441,11 @@ def _evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRe
         torch,
     )
     with record_execution(registry, record), Samples(config.device) as samples:
-        network = ultra.YOLO(str(weight), task="detect")
+        network = ultra.YOLO(str(weight), task=dataset.task)
         options = {}
         if baseline:
             mapping = mapped_classes(network.names, dataset.classes)
-            options["validator"] = baseline_validator(mapping, dataset.classes)
+            options["validator"] = baseline_validator(mapping, dataset.classes, dataset.task)
             record.observations["class_mapping"] = {
                 str(key): value for key, value in mapping.items()
             }
@@ -505,6 +525,9 @@ def _train(
 ) -> ExperimentRecord:
     registry = Registry(root)
     dataset = registry.read("datasets", config.dataset_id, DatasetRecord)
+    task = "segment" if config.architecture.endswith("-seg") else "detect"
+    if dataset.task != task:
+        raise ValueError("Training dataset task does not match the YOLO11 architecture")
     validate(root, dataset)
     free_before = storage_guard(root, 2 * GIB)
     output = within(
@@ -525,7 +548,7 @@ def _train(
         role = "resume" if "resume" in record.checkpoints else "last"
         checkpoint = within(run, Path(f"train/weights/{role}.pt"))
         verify_hash(checkpoint, record.checkpoints.get(role, ""))
-        network = ultra.YOLO(str(checkpoint), task="detect")
+        network = ultra.YOLO(str(checkpoint), task=task)
         if not network.ckpt or network.ckpt.get("optimizer") is None:
             raise ValueError("The verified checkpoint does not contain resumable optimizer state")
         record.status = "running"
@@ -623,7 +646,7 @@ def _train(
     with record_execution(registry, record), Samples(config.device) as samples:
         if network is None:
             target = str(trusted_weight(root, source)) if source else f"{config.architecture}.yaml"
-            network = ultra.YOLO(target, task="detect")
+            network = ultra.YOLO(target, task=task)
         callbacks = {
             "on_train_start": train_start,
             "on_train_epoch_start": start_epoch,
@@ -645,7 +668,7 @@ def _train(
             if source is None:
                 raise ValueError("Classifier preservation requires transfer initialization")
             options["trainer"] = preserving_trainer(
-                [entry.name for entry in dataset.classes], record.observations
+                [entry.name for entry in dataset.classes], record.observations, task
             )
         if resume:
             result = network.train(resume=str(checkpoint), **options)
@@ -679,7 +702,7 @@ def _train(
         if steps <= 0 or changed <= 0 or not math.isfinite(max_delta):
             raise RuntimeError("Training completed without verified parameter updates")
         record.checkpoints = {"best": sha256(best), "last": sha256(last)}
-        reloaded = ultra.YOLO(str(best), task="detect")
+        reloaded = ultra.YOLO(str(best), task=task)
         if list(reloaded.names.values()) != [item.name for item in dataset.classes]:
             raise ValueError("Reloaded checkpoint has an unexpected detection taxonomy")
         manifest = within(root, Path(dataset.local_paths["manifest"]))
@@ -727,7 +750,7 @@ def _train(
             id=config.id,
             version="1",
             architecture=config.architecture,
-            task="detect",
+            task=task,
             framework=f"Ultralytics {ultra.__version__}",
             weight_path=best.relative_to(root).as_posix(),
             weight_sha256=record.checkpoints["best"],

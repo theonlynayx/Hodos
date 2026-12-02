@@ -9,6 +9,30 @@ export interface AnalysisModel {
 export interface ModelChoice {
   model: AnalysisModel;
   classes: Array<{ id: number; name: string; model_id: number }>;
+  tasks: AnalysisTask[];
+}
+
+export type AnalysisTask = 'detect' | 'track' | 'instance' | 'track_instance' | 'semantic';
+export type CameraMode = 'stationary' | 'mobile' | 'unknown';
+export type ScenePoint = [number, number];
+export interface CountingLine {
+  id: string;
+  start: ScenePoint;
+  end: ScenePoint;
+}
+export interface CountingRegion {
+  id: string;
+  points: ScenePoint[];
+}
+export interface Track {
+  id: number;
+  canonical_id: number;
+  label: string;
+  duration_seconds: number;
+  mean_confidence: number;
+  trajectory: Array<{ frame_index: number; anchor: ScenePoint; continuous: boolean }>;
+  lifecycle: Array<{ state: string; seconds: number; reason: string | null }>;
+  dwell_seconds: Record<string, number>;
 }
 
 export type AnalysisStatus =
@@ -29,6 +53,10 @@ export interface AnalysisConfig {
   sample_hz: number;
   device: 'cuda' | 'cpu';
   allow_experimental: boolean;
+  image_size?: number;
+  task?: AnalysisTask;
+  camera_mode?: CameraMode;
+  tracking?: { lines: CountingLine[]; regions: CountingRegion[]; lost_seconds?: number };
 }
 
 export interface AnalysisJob {
@@ -59,7 +87,15 @@ export interface DetectionFrame {
     label: string;
     confidence: number;
     box: { x1: number; y1: number; x2: number; y2: number };
+    track_id?: number | null;
+    mask?: ScenePoint[][] | null;
   }>;
+  semantic?: {
+    width: number;
+    height: number;
+    data: string;
+    observed_canonical_ids: number[];
+  } | null;
 }
 
 export interface AnalysisResult {
@@ -75,4 +111,25 @@ export interface AnalysisResult {
   } | null;
   frames: DetectionFrame[];
   warnings: string[];
+  configuration?: AnalysisConfig;
+  semantic_taxonomy?: {
+    version: string;
+    unsupported: string[];
+    classes?: Array<{ id: number; name: string; color?: string }>;
+  } | null;
+  tracking?: {
+    camera_mode: CameraMode;
+    counting_enabled: boolean;
+    unique_tracks: Record<string, number>;
+    passage_counts: Record<string, Record<string, Record<string, number>>>;
+    tracks: Track[];
+    events: Array<{
+      track_id: number;
+      geometry_id: string;
+      canonical_id: number;
+      kind: string;
+      direction: string | null;
+      seconds: number;
+    }>;
+  } | null;
 }

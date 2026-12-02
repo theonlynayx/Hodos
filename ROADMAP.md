@@ -8,8 +8,8 @@ Dates are in December 2026, Korea time. Track actual outcomes in [STATUS.md](STA
 | v0.1.0-dev | Dec 3 | Foundation |
 | v0.2.0-dev | Dec 4 | Dataset and training pipeline, with COCO fallback and a measured CUDA pilot |
 | v0.3.0-dev | Dec 5 | YOLO11 tuning, real main training and evaluation, independent public test data, and native desktop image and video detection |
-| v0.4.0-dev | Dec 6 | Tracking and segmentation |
-| v0.5.0-dev | Dec 7–8 | Scene understanding |
+| v0.4.0-dev | Dec 6 | ByteTrack, fixed-camera counts, trained YOLO11n-seg and SegFormer B0, and Windows overlays |
+| v0.5.0-dev | Dec 7–8 | Scene fusion with source/time alignment, evidence coverage, and uncertainty propagation |
 | v0.6.0-dev | Dec 9 | Traffic and infrastructure analytics |
 | v0.7.0-dev | Dec 10 | Risk assessment |
 | v0.8.0-dev | Dec 11 | GIS |

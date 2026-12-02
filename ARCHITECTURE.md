@@ -6,6 +6,8 @@ The engine starts on an OS-assigned IPv4 loopback port. Rust sends an ephemeral 
 
 The analysis endpoint stages uploads into app-managed local storage and enqueues jobs in SQLite. One worker leases the analysis queue. CUDA analysis, training and evaluation share a per-device lease. The detector validates registered model provenance and converts predictions to canonical detections in original displayed image coordinates. It persists versioned JSON for the viewer and export. See the [detection architecture and result contract](docs/architecture/detection.md).
 
+The same queue supports ByteTrack and the instance and semantic inference adapters. Combined instance tracking reuses YOLO11n-seg predictions. See the [tracking and segmentation contract](docs/architecture/tracking-and-segmentation.md).
+
 The research CLI owns dataset preparation, run execution and checkpoint verification. It writes separate local JSON registry records for datasets, models and experiments. The authenticated Model Lab endpoint returns these statuses and aggregate metrics. Raw media, checkpoint files and private experiment paths stay on the engine side of the boundary.
 
 See the [desktop boundary](docs/architecture/index.md), [project format](schemas/README.md), and [decisions](docs/decisions/index.md).

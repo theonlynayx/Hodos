@@ -1,13 +1,17 @@
 """Versioned contracts for local image and frame detections."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from hodos.tracking_types import CameraMode, TrackingConfig, TrackingResult
 
 type JobStatus = Literal[
     "pending", "running", "cancelling", "cancelled", "completed", "failed", "interrupted"
 ]
 type Device = Literal["cuda", "cpu"]
+type AnalysisTask = Literal["detect", "track", "instance", "track_instance", "semantic"]
+type Pixel = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 class DetectionConfig(BaseModel):
@@ -22,6 +26,9 @@ class DetectionConfig(BaseModel):
     device: Device = "cuda"
     allow_experimental: bool = False
     image_size: int = Field(default=640, ge=320, le=1280, multiple_of=32)
+    task: AnalysisTask = "detect"
+    camera_mode: CameraMode = "unknown"
+    tracking: TrackingConfig = Field(default_factory=TrackingConfig)
 
     @model_validator(mode="after")
     def consistent(self):
@@ -29,6 +36,13 @@ class DetectionConfig(BaseModel):
             raise ValueError("File extension and kind disagree")
         if any(value < 0 for value in self.classes) or len(set(self.classes)) != len(self.classes):
             raise ValueError("Class IDs must be unique and nonnegative")
+        tracked = self.task in {"track", "track_instance"}
+        if tracked and self.kind != "video":
+            raise ValueError("Object tracking requires video")
+        if (self.tracking.lines or self.tracking.regions) and (
+            not tracked or self.camera_mode != "stationary"
+        ):
+            raise ValueError("Counting geometry requires stationary-camera tracking")
         return self
 
 
@@ -65,6 +79,16 @@ class Detection(BaseModel):
     label: str
     confidence: float = Field(ge=0, le=1, allow_inf_nan=False)
     box: Box
+    track_id: int | None = Field(default=None, ge=1)
+    mask: list[list[tuple[Pixel, Pixel]]] | None = None
+
+
+class SemanticLayer(BaseModel):
+    encoding: Literal["indexed-png-base64"]
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    data: str = Field(min_length=1)
+    observed_canonical_ids: list[int]
 
 
 class FrameResult(BaseModel):
@@ -74,11 +98,18 @@ class FrameResult(BaseModel):
     width: int = Field(gt=0)
     height: int = Field(gt=0)
     detections: list[Detection]
+    semantic: SemanticLayer | None = None
 
     @model_validator(mode="after")
     def coordinate_frame(self):
         if any(item.box.x2 > self.width or item.box.y2 > self.height for item in self.detections):
             raise ValueError("Detection exceeds its original displayed coordinate frame")
+        if any(
+            len(ring) < 3 or any(x > self.width or y > self.height for x, y in ring)
+            for detection in self.detections
+            for ring in detection.mask or []
+        ):
+            raise ValueError("Invalid mask polygon in original displayed coordinates")
         return self
 
 
@@ -91,7 +122,7 @@ class ModelSnapshot(BaseModel):
 
 
 class AnalysisResult(BaseModel):
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 1
     id: str
     source: MediaInfo | None = None
     model: ModelSnapshot
@@ -104,6 +135,8 @@ class AnalysisResult(BaseModel):
     frames: list[FrameResult]
     warnings: list[str]
     errors: list[str]
+    tracking: TrackingResult | None = None
+    semantic_taxonomy: dict | None = None
 
 
 class Progress(BaseModel):

@@ -11,6 +11,8 @@ const metrics = [
   ['metrics/recall(B)', 'labRecall'],
   ['metrics/mAP50(B)', 'labMap50'],
   ['metrics/mAP50-95(B)', 'labMap5095'],
+  ['metrics/mAP50-95(M)', 'labMaskMap5095'],
+  ['test_mean_iou', 'labSemanticTestIoU'],
 ] as const;
 
 function Scores({ values }: { values: Record<string, number> }) {
@@ -84,12 +86,17 @@ export function ModelLab() {
                 <span>{t(`labState_${record.status}`)}</span>
                 <small>
                   {record.id} ·{' '}
-                  {record.splits.test
-                    ? t('labTestCount', { test: record.splits.test })
-                    : t('labSplitCounts', {
+                  {[
+                    (record.splits.train !== undefined || record.splits.val !== undefined) &&
+                      t('labSplitCounts', {
                         train: record.splits.train ?? 0,
                         val: record.splits.val ?? 0,
-                      })}
+                      }),
+                    record.splits.test !== undefined &&
+                      t('labTestCount', { test: record.splits.test }),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </small>
               </div>
             ))}

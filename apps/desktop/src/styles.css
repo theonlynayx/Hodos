@@ -136,6 +136,64 @@
   height: 100%;
   pointer-events: none;
 }
+.studio-media .studio-semantic-overlay,
+.studio-geometry-capture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.studio-semantic-overlay {
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+.studio-geometry-capture {
+  background: transparent;
+  border: 0;
+  cursor: crosshair;
+}
+.studio-geometry-controls {
+  padding: 8px 0;
+  border: 0;
+  min-width: 0;
+}
+.studio-geometry-item,
+.studio-layer-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.studio-geometry-item span {
+  margin-inline-end: auto;
+}
+.studio-semantic-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: start;
+  gap: 4px 12px;
+  padding: 5px 0 8px;
+  margin: 0;
+  list-style: none;
+}
+.studio-semantic-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio-semantic-legend li span {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+}
+.studio-track-details {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
 .studio-detections h3 {
   font-weight: 650;
   margin: 8px 0;

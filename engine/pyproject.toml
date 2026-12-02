@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hodos-engine"
-version = "0.3.0.dev0"
+version = "0.4.0.dev0"
 description = "Local research engine for Hodos"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -31,8 +31,10 @@ cuda = [
 ]
 training = [
     { include-group = "cuda" },
+    "lap==0.5.12",
     "opencv-python==4.12.0.88; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
     "torchvision==0.23.0; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
+    "transformers==4.57.6",
     "ultralytics==8.3.252; platform_machine == 'AMD64' or platform_machine == 'x86_64'",
 ]
 

@@ -1,0 +1,16 @@
+{
+  "id": "coco2017-yolo11n-seg-pilot",
+  "dataset_id": "coco2017-road-mask-pilot",
+  "architecture": "yolo11n-seg",
+  "initialization": "yolo11n-seg-upstream",
+  "epochs": 2,
+  "batch": 8,
+  "imgsz": 512,
+  "workers": 2,
+  "seed": 42,
+  "amp": false,
+  "learning_rate": 0.0004,
+  "warmup_epochs": 1,
+  "warmup_bias_lr": 0,
+  "preserve_classifier": true
+}

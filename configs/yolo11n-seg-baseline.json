@@ -1,0 +1,9 @@
+{
+  "id": "coco2017-yolo11n-seg-baseline",
+  "dataset_id": "coco2017-road-mask-main",
+  "architecture": "yolo11n-seg",
+  "batch": 8,
+  "imgsz": 512,
+  "workers": 2,
+  "seed": 42
+}

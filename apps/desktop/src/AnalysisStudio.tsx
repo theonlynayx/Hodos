@@ -2,17 +2,26 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, FolderOpen, Play, RefreshCw, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AnalysisRequestError, readEngine } from './engine';
+import { GeometryControls, type GeometryDraft } from './CountingGeometry';
 import type {
   AnalysisConfig,
   AnalysisJob,
   AnalysisResult,
+  AnalysisTask,
+  CameraMode,
+  CountingLine,
+  CountingRegion,
   DetectionFrame,
   ModelChoice,
+  ScenePoint,
+  Track,
 } from './analysis-types';
 
 const terminal = new Set(['completed', 'failed', 'cancelled', 'interrupted']);
 const imageExtensions = new Set(['jpg', 'jpeg', 'png', 'webp']);
 const videoExtensions = new Set(['mp4', 'mov', 'avi', 'webm', 'ogv']);
+const tasks: AnalysisTask[] = ['detect', 'track', 'instance', 'track_instance', 'semantic'];
+const trackingTasks = new Set<AnalysisTask>(['track', 'track_instance']);
 
 async function connection() {
   const engine = await readEngine();
@@ -34,7 +43,27 @@ function useMediaUrl(file: File | null) {
   return value;
 }
 
-function Overlay({ frame }: { frame: DetectionFrame | undefined }) {
+function Overlay({
+  frame,
+  tracks,
+  lines,
+  regions,
+  draft,
+  boxes,
+  masks,
+  trajectories,
+  opacity,
+}: {
+  frame: DetectionFrame | undefined;
+  tracks: Track[];
+  lines: CountingLine[];
+  regions: CountingRegion[];
+  draft: GeometryDraft | null;
+  boxes: boolean;
+  masks: boolean;
+  trajectories: boolean;
+  opacity: number;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const { t } = useTranslation();
   useEffect(() => {
@@ -43,26 +72,72 @@ function Overlay({ frame }: { frame: DetectionFrame | undefined }) {
     if (!element || !ctx) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, element.width, element.height);
-    if (!frame) return;
-    const scale = Math.min(1, 2000 / Math.max(frame.width, frame.height));
-    element.width = Math.max(1, Math.round(frame.width * scale));
-    element.height = Math.max(1, Math.round(frame.height * scale));
-    ctx.setTransform(element.width / frame.width, 0, 0, element.height / frame.height, 0, 0);
-    const unit = Math.max(1, frame.width / 500);
+    const width = frame?.width ?? 1000;
+    const height = frame?.height ?? 1000;
+    const scale = Math.min(1, 2000 / Math.max(width, height));
+    element.width = Math.max(1, Math.round(width * scale));
+    element.height = Math.max(1, Math.round(height * scale));
+    ctx.setTransform(element.width / width, 0, 0, element.height / height, 0, 0);
+    const unit = Math.max(1, width / 500);
     ctx.lineWidth = 2 * unit;
     ctx.font = `${13 * unit}px sans-serif`;
-    for (const item of frame.detections) {
+    function drawPath(points: ScenePoint[], closed: boolean, color: string) {
+      if (!ctx || points.length === 0) return;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      points.forEach(([x, y], index) =>
+        index === 0 ? ctx.moveTo(x * width, y * height) : ctx.lineTo(x * width, y * height),
+      );
+      if (closed) ctx.closePath();
+      ctx.stroke();
+      for (const [x, y] of points) {
+        ctx.beginPath();
+        ctx.arc(x * width, y * height, 2.8 * unit, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    lines.forEach((line) => drawPath([line.start, line.end], false, '#ffcc65'));
+    regions.forEach((region) => drawPath(region.points, true, '#69b7ff'));
+    if (draft) drawPath(draft.points, draft.kind === 'region', '#fff1bb');
+    if (frame && trajectories) {
+      for (const track of tracks) {
+        ctx.beginPath();
+        for (const point of track.trajectory) {
+          if (point.frame_index > frame.frame_index) break;
+          const [x, y] = point.anchor;
+          if (point.continuous) ctx.lineTo(x * width, y * height);
+          else ctx.moveTo(x * width, y * height);
+        }
+        ctx.strokeStyle = '#ff8fb6';
+        ctx.stroke();
+      }
+    }
+    for (const item of frame?.detections ?? []) {
+      if (masks && item.mask) {
+        ctx.globalAlpha = opacity;
+        ctx.fillStyle = '#47e8cd';
+        for (const ring of item.mask) {
+          ctx.beginPath();
+          ring.forEach(([x, y], index) => (index === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      if (!boxes) continue;
       const { x1, y1, x2, y2 } = item.box;
       ctx.strokeStyle = '#48efcd';
       ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
-      const label = `${t(`class_${item.label}`)} ${Math.round(item.confidence * 100)}%`;
+      const identity = item.track_id ? `#${item.track_id} ` : '';
+      const label = `${identity}${t(`class_${item.label}`)} ${Math.round(item.confidence * 100)}%`;
       const y = Math.max(15 * unit, y1);
       ctx.fillStyle = '#08272e';
       ctx.fillRect(x1, y - 15 * unit, ctx.measureText(label).width + 8 * unit, 15 * unit);
       ctx.fillStyle = '#eafffa';
       ctx.fillText(label, x1 + 4 * unit, y - 3 * unit);
     }
-  }, [frame, t]);
+  }, [frame, t, tracks, lines, regions, draft, boxes, masks, trajectories, opacity]);
   return <canvas ref={canvas} aria-hidden="true" className="studio-overlay" />;
 }
 
@@ -74,6 +149,17 @@ export function AnalysisStudio() {
   const [file, setFile] = useState<File | null>(null);
   const [confidence, setConfidence] = useState(0.25);
   const [sampleHz, setSampleHz] = useState(1);
+  const [task, setTask] = useState<AnalysisTask>('detect');
+  const [camera, setCamera] = useState<CameraMode>('unknown');
+  const [lines, setLines] = useState<CountingLine[]>([]);
+  const [regions, setRegions] = useState<CountingRegion[]>([]);
+  const [draft, setDraft] = useState<GeometryDraft | null>(null);
+  const [lostSeconds, setLostSeconds] = useState(1);
+  const [trackId, setTrackId] = useState<number | null>(null);
+  const [boxLayer, setBoxLayer] = useState(true);
+  const [maskLayer, setMaskLayer] = useState(true);
+  const [pathLayer, setPathLayer] = useState(true);
+  const [opacity, setOpacity] = useState(0.55);
   const [device, setDevice] = useState<'cuda' | 'cpu'>('cuda');
   const [acknowledged, setAcknowledged] = useState(false);
   const [classes, setClasses] = useState<number[]>([]);
@@ -88,11 +174,18 @@ export function AnalysisStudio() {
   const video = useRef<HTMLVideoElement>(null);
   const upload = useRef<AbortController | null>(null);
   const url = useMediaUrl(file);
-  const chosen = models.find((option) => option.model.id === modelId);
+  const compatible = models.filter((option) => option.tasks.includes(task));
+  const chosen =
+    compatible.find((option) => option.model.id === modelId) ??
+    compatible.find((option) =>
+      ['production_approved', 'evaluated', 'trained'].includes(option.model.lifecycle),
+    ) ??
+    compatible[0];
   const jobId = job?.id;
   const running = job !== null && !terminal.has(job.status);
   const extension = file?.name.split('.').at(-1)?.toLowerCase() ?? '';
   const kind = videoExtensions.has(extension) ? 'video' : 'image';
+  const tracking = trackingTasks.has(task);
   const experimental = chosen?.model.lifecycle !== 'production_approved';
   const source = result?.source;
   const fromCurrentRun = result !== null && result.id === previewJobId;
@@ -131,13 +224,6 @@ export function AnalysisStudio() {
         if (controller.signal.aborted) return;
         setModels(list);
         setRecent(jobs.slice(-8).reverse());
-        const preferred =
-          list.find((option) =>
-            ['production_approved', 'evaluated', 'trained'].includes(option.model.lifecycle),
-          ) ??
-          list.find((option) => option.model.lifecycle === 'pretrained_reference') ??
-          list[0];
-        setModelId((current) => current || preferred?.model.id || '');
       } catch {
         if (!controller.signal.aborted) setError('request_failed');
       }
@@ -196,7 +282,7 @@ export function AnalysisStudio() {
     try {
       const engine = await connection();
       const configuration: AnalysisConfig = {
-        model_id: modelId,
+        model_id: chosen.model.id,
         kind,
         extension,
         confidence,
@@ -204,10 +290,21 @@ export function AnalysisStudio() {
         sample_hz: sampleHz,
         device,
         allow_experimental: acknowledged,
+        image_size: task === 'instance' || task === 'track_instance' ? 512 : 640,
+        task,
+        camera_mode: camera,
+        tracking: tracking
+          ? {
+              lines: camera === 'stationary' ? lines : [],
+              regions: camera === 'stationary' ? regions : [],
+              lost_seconds: lostSeconds,
+            }
+          : undefined,
       };
       const started = await engine.startAnalysis(file, configuration, controller.signal);
       setJob(started);
       setPreviewJobId(started.id);
+      setTrackId(null);
     } catch (failure) {
       if (!controller.signal.aborted) {
         setError(failure instanceof AnalysisRequestError ? failure.code : 'request_failed');
@@ -268,6 +365,39 @@ export function AnalysisStudio() {
       ? frame
       : undefined;
   const alert = error || job?.error;
+  const showsBoxLayer = result?.configuration?.task !== 'semantic';
+  const showsMaskLayer = ['instance', 'track_instance', 'semantic'].includes(
+    result?.configuration?.task ?? 'detect',
+  );
+  const selectedTrack = result?.tracking?.tracks.find((track) => track.id === trackId);
+  const editable = tracking && camera === 'stationary' && !!url;
+  const resultGeometry = previewMatches ? result?.configuration?.tracking : undefined;
+  const shownLines = editable ? lines : (resultGeometry?.lines ?? []);
+  const shownRegions = editable ? regions : (resultGeometry?.regions ?? []);
+  const activeTracks =
+    previewMatches && result?.tracking && result.tracking.camera_mode === 'stationary'
+      ? selectedTrack
+        ? [selectedTrack]
+        : result.tracking.tracks
+      : [];
+
+  function saveGeometry() {
+    if (!draft) return;
+    if (draft.kind === 'line' && draft.points.length === 2) {
+      const [start, end] = draft.points;
+      if (start[0] === end[0] && start[1] === end[1]) return;
+      setLines((items) => [
+        ...items.filter((item) => item.id !== draft.id),
+        { id: draft.id, start, end },
+      ]);
+    } else if (draft.kind === 'region' && draft.points.length >= 3) {
+      setRegions((items) => [
+        ...items.filter((item) => item.id !== draft.id),
+        { id: draft.id, points: draft.points },
+      ]);
+    }
+    setDraft(null);
+  }
 
   return (
     <div className="studio-grid">
@@ -306,13 +436,45 @@ export function AnalysisStudio() {
               setFingerprint(null);
               setPreviewJobId('');
               setVideoTime(0);
+              setDraft(null);
+              setLines([]);
+              setRegions([]);
+              if (!videoExtensions.has(suffix) && tracking) {
+                setTask('detect');
+                setAcknowledged(false);
+                setClasses([]);
+              }
             }}
           />
         </label>
         <label className="studio-field">
+          {t('studioTask')}
+          <select
+            data-analysis-task
+            value={task}
+            disabled={running || uploading}
+            onChange={(event) => {
+              setTask(event.target.value as AnalysisTask);
+              setModelId('');
+              setAcknowledged(false);
+              setClasses([]);
+              setDraft(null);
+            }}
+          >
+            {tasks
+              .filter((item) => kind === 'video' || !trackingTasks.has(item))
+              .map((item) => (
+                <option key={item} value={item}>
+                  {t(`studioTask_${item}`)}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label className="studio-field">
           {t('studioModel')}
           <select
-            value={modelId}
+            data-analysis-model
+            value={chosen?.model.id ?? ''}
             disabled={running || uploading}
             onChange={(event) => {
               setModelId(event.target.value);
@@ -320,8 +482,8 @@ export function AnalysisStudio() {
               setAcknowledged(false);
             }}
           >
-            {models.length === 0 && <option value="">{t('labEmpty')}</option>}
-            {models.map(({ model }) => (
+            {compatible.length === 0 && <option value="">{t('labEmpty')}</option>}
+            {compatible.map(({ model }) => (
               <option key={model.id} value={model.id}>
                 {model.id} · {t(`labState_${model.lifecycle}`)}
               </option>
@@ -346,21 +508,25 @@ export function AnalysisStudio() {
           </label>
         )}
         <div className="studio-options">
-          <label className="studio-field">
-            {t('studioConfidence')}
-            <input
-              type="number"
-              min="0.01"
-              max="1"
-              step="0.05"
-              value={confidence}
-              disabled={running || uploading}
-              onChange={(event) => setConfidence(Number(event.target.value))}
-            />
-          </label>
+          {task !== 'semantic' && (
+            <label className="studio-field">
+              {t('studioConfidence')}
+              <input
+                type="number"
+                data-analysis-confidence
+                min="0.01"
+                max="1"
+                step="0.05"
+                value={confidence}
+                disabled={running || uploading}
+                onChange={(event) => setConfidence(Number(event.target.value))}
+              />
+            </label>
+          )}
           <label className="studio-field">
             {t('studioDevice')}
             <select
+              data-analysis-device
               value={device}
               disabled={running || uploading}
               onChange={(event) => setDevice(event.target.value as 'cuda' | 'cpu')}
@@ -374,6 +540,7 @@ export function AnalysisStudio() {
               {t('studioSample')}
               <input
                 type="number"
+                data-analysis-sample
                 min="0.1"
                 max="30"
                 step="0.1"
@@ -384,6 +551,57 @@ export function AnalysisStudio() {
             </label>
           )}
         </div>
+        {tracking && (
+          <>
+            <div className="studio-options">
+              <label className="studio-field">
+                {t('studioCamera')}
+                <select
+                  data-analysis-camera
+                  value={camera}
+                  disabled={running || uploading}
+                  onChange={(event) => {
+                    setCamera(event.target.value as CameraMode);
+                    setDraft(null);
+                  }}
+                >
+                  {(['unknown', 'stationary', 'mobile'] as const).map((mode) => (
+                    <option key={mode} value={mode}>
+                      {t(`studioCamera_${mode}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="studio-field">
+                {t('studioTrackGap')}
+                <input
+                  type="number"
+                  min="0.1"
+                  max="10"
+                  step="0.1"
+                  value={lostSeconds}
+                  disabled={running || uploading}
+                  onChange={(event) => setLostSeconds(Number(event.target.value))}
+                />
+              </label>
+            </div>
+            {camera !== 'stationary' && <p className="muted">{t('studioCameraLimits')}</p>}
+            <GeometryControls
+              lines={lines}
+              regions={regions}
+              draft={draft}
+              disabled={running || uploading}
+              disabledReason={!editable}
+              onDraft={setDraft}
+              onSave={saveGeometry}
+              onRemove={(id) => {
+                setLines((items) => items.filter((item) => item.id !== id));
+                setRegions((items) => items.filter((item) => item.id !== id));
+                setDraft(null);
+              }}
+            />
+          </>
+        )}
         {chosen && (
           <fieldset className="studio-classes" disabled={running || uploading}>
             <legend>{t('studioClasses')}</legend>
@@ -419,7 +637,9 @@ export function AnalysisStudio() {
               confidence <= 0 ||
               confidence > 1 ||
               sampleHz < 0.1 ||
-              sampleHz > 30
+              sampleHz > 30 ||
+              (tracking && (lostSeconds <= 0 || lostSeconds > 10)) ||
+              draft !== null
             }
           >
             <Play size={16} />
@@ -474,6 +694,7 @@ export function AnalysisStudio() {
                   setError('');
                   setResult(null);
                   setJob(item);
+                  setTrackId(null);
                 }
               }}
             >
@@ -501,6 +722,53 @@ export function AnalysisStudio() {
             <Download size={17} />
           </button>
         </div>
+        {result && (
+          <div className="studio-layer-controls">
+            {showsBoxLayer && (
+              <label className="studio-check">
+                <input
+                  type="checkbox"
+                  checked={boxLayer}
+                  onChange={(event) => setBoxLayer(event.target.checked)}
+                />
+                {t('studioBoxes')}
+              </label>
+            )}
+            {showsMaskLayer && (
+              <label className="studio-check">
+                <input
+                  type="checkbox"
+                  checked={maskLayer}
+                  onChange={(event) => setMaskLayer(event.target.checked)}
+                />
+                {t('studioMasks')}
+              </label>
+            )}
+            {result.tracking?.camera_mode === 'stationary' && (
+              <label className="studio-check">
+                <input
+                  type="checkbox"
+                  checked={pathLayer}
+                  onChange={(event) => setPathLayer(event.target.checked)}
+                />
+                {t('studioTrajectories')}
+              </label>
+            )}
+            {showsMaskLayer && (
+              <label className="studio-check">
+                {t('studioOpacity')}
+                <input
+                  type="range"
+                  min="0.1"
+                  max="1"
+                  step="0.05"
+                  value={opacity}
+                  onChange={(event) => setOpacity(Number(event.target.value))}
+                />
+              </label>
+            )}
+          </div>
+        )}
         {url ? (
           <div className="studio-media">
             {kind === 'image' ? (
@@ -514,7 +782,54 @@ export function AnalysisStudio() {
                 onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
               />
             )}
-            <Overlay frame={overlayFrame} />
+            {overlayFrame?.semantic && maskLayer && (
+              <img
+                className="studio-semantic-overlay"
+                alt=""
+                aria-hidden="true"
+                style={{ opacity }}
+                src={`data:image/png;base64,${overlayFrame.semantic.data}`}
+              />
+            )}
+            <Overlay
+              frame={overlayFrame}
+              tracks={activeTracks}
+              lines={shownLines}
+              regions={shownRegions}
+              draft={draft}
+              boxes={boxLayer}
+              masks={maskLayer}
+              trajectories={pathLayer}
+              opacity={opacity}
+            />
+            {draft && editable && (
+              <button
+                type="button"
+                className="studio-geometry-capture"
+                aria-label={t('studioGeometry')}
+                onClick={(event) => {
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const point: ScenePoint = [
+                    Number(
+                      Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)).toFixed(5),
+                    ),
+                    Number(
+                      Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)).toFixed(5),
+                    ),
+                  ];
+                  setDraft(
+                    (entry) =>
+                      entry && {
+                        ...entry,
+                        points:
+                          entry.points.length >= (entry.kind === 'line' ? 2 : 24)
+                            ? [point]
+                            : [...entry.points, point],
+                      },
+                  );
+                }}
+              />
+            )}
           </div>
         ) : (
           <p className="muted">{t('studioNoPreview')}</p>
@@ -530,6 +845,101 @@ export function AnalysisStudio() {
         {previewMismatch && <p className="muted">{t('studioPreviewMismatch')}</p>}
         {result?.warnings.includes('timestamps_nominal_fps') && (
           <p className="muted">{t('studioNominalTime')}</p>
+        )}
+        {result?.semantic_taxonomy && frame?.semantic && (
+          <div className="muted" data-semantic-observed>
+            <div>{t('studioObserved')}</div>
+            <ul className="studio-semantic-legend">
+              {frame.semantic.observed_canonical_ids.map((id) => {
+                const category = result.semantic_taxonomy?.classes?.find((item) => item.id === id);
+                return (
+                  <li key={id}>
+                    {category?.color && (
+                      <span style={{ backgroundColor: category.color }} aria-hidden="true" />
+                    )}
+                    {category ? t(`class_${category.name}`) : String(id)}
+                  </li>
+                );
+              })}
+            </ul>
+            <div>
+              {t('studioUnsupported')}{' '}
+              {result.semantic_taxonomy.unsupported.map((name) => t(`class_${name}`)).join(' · ')}
+            </div>
+          </div>
+        )}
+        {result?.tracking && (
+          <div className="studio-track-details" data-tracking-result>
+            <h3>{t('studioTracks', { count: result.tracking.tracks.length })}</h3>
+            <p className="muted">
+              {Object.entries(result.tracking.unique_tracks)
+                .map(([id, count]) => {
+                  const label = result.tracking?.tracks.find(
+                    (track) => track.canonical_id === Number(id),
+                  )?.label;
+                  return label ? `${t(`class_${label}`)} ${count}` : '';
+                })
+                .join(' · ')}
+            </p>
+            {result.tracking.tracks.length > 0 && (
+              <label className="studio-field">
+                {t('studioInspectTrack')}
+                <select
+                  value={trackId ?? ''}
+                  onChange={(event) =>
+                    setTrackId(event.target.value ? Number(event.target.value) : null)
+                  }
+                >
+                  <option value="">—</option>
+                  {result.tracking.tracks.map((track) => (
+                    <option key={track.id} value={track.id}>
+                      #{track.id} · {t(`class_${track.label}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {selectedTrack && (
+              <p className="muted">
+                {t('studioTrackSummary', {
+                  seconds: format.format(selectedTrack.duration_seconds),
+                  confidence: format.format(selectedTrack.mean_confidence * 100),
+                })}
+                <br />
+                {Object.entries(selectedTrack.dwell_seconds)
+                  .map(
+                    ([id, seconds]) =>
+                      `${id} · ${t('studioDwell', { seconds: format.format(seconds) })}`,
+                  )
+                  .join(' · ')}
+              </p>
+            )}
+            {result.tracking.counting_enabled && (
+              <div>
+                <h3>{t('studioPassages')}</h3>
+                {Object.entries(result.tracking.passage_counts).flatMap(([id, directions]) =>
+                  Object.entries(directions).map(([direction, classes]) => (
+                    <p key={`${id}-${direction}`}>
+                      {id} · {t(`studioDirection_${direction}`)} ·{' '}
+                      {Object.entries(classes)
+                        .map(([category, count]) => {
+                          const label = result.tracking?.tracks.find(
+                            (track) => track.canonical_id === Number(category),
+                          )?.label;
+                          return label ? `${t(`class_${label}`)} ${count}` : String(count);
+                        })
+                        .join(' · ')}
+                    </p>
+                  )),
+                )}
+                <p className="muted">
+                  {t('studioRegionEvents', {
+                    count: result.tracking.events.filter((item) => item.kind !== 'crossing').length,
+                  })}
+                </p>
+              </div>
+            )}
+          </div>
         )}
         {frames.length > 1 && (
           <label className="studio-field">
@@ -555,13 +965,16 @@ export function AnalysisStudio() {
             </select>
           </label>
         )}
-        {frame && (
+        {frame && showsBoxLayer && (
           <div className="studio-detections">
             <h3>{t('studioFrameDetections', { count: frame.detections.length })}</h3>
             {frame.detections.map((item, index) => (
               <div className="lab-record" key={index}>
                 <strong>{t(`class_${item.label}`)}</strong>
-                <span>{format.format(item.confidence * 100)}%</span>
+                <span>
+                  {item.track_id ? `#${item.track_id} · ` : ''}
+                  {format.format(item.confidence * 100)}%
+                </span>
                 <small>
                   {[item.box.x1, item.box.y1, item.box.x2, item.box.y2]
                     .map((n) => format.format(n))

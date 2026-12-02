@@ -18,7 +18,6 @@ from zipfile import ZipFile
 from PIL import Image, ImageOps
 
 from hodos.datasets import retrieve, safe_zip
-from hodos.detection import original_box
 from hodos.research import (
     ClassDefinition,
     DatasetRecord,
@@ -136,6 +135,8 @@ def coco_fingerprints(root: Path, canvas: Path) -> tuple[set[str], list[int], di
 
 
 def decode_labels(data: bytes, width: int, height: int) -> tuple[list[dict], list[dict]]:
+    from hodos.detection import original_box
+
     boxes, ignore = [], []
     for line in data.decode("ascii").splitlines():
         fields = line.split()

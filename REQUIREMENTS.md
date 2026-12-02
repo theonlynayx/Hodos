@@ -17,8 +17,10 @@
 | DATA-02 | Keep licensed independent annotated public test media and qualitative demonstration media separate from train and validation | KITTI manifests, exact and perceptual overlap checks, published boxes, asset attribution and independent [evaluation protocol](docs/datasets/public-road-scenes.md) |
 | SCI-01 | Verify independent road-scene performance and document the limits of the evidence | Phase D public results by class, annotation review workflow, and evaluation provenance. Future Jinju claims require separate evidence. |
 | LAB-01 | Local model, dataset, and experiment records with minimal read-only desktop visibility | Registry and API tests, Model Lab frontend and Windows native smoke |
-| AI-02 | Detect road users, track/count, segment relevant classes and preserve unknown observations | Phase D original-coordinate YOLO11 detection and verified output schema. Tracking and segmentation follow. |
-| RES-01 | Provenanced traffic statistics, trajectories and spatial relationships with calibration controls | Planned analytics and calibration fixtures |
+| AI-02 | Detect road users, track/count, segment relevant classes and preserve unknown observations | Phases D and E, real YOLO11 inference, ByteTrack, original-coordinate instance contours and indexed semantic masks |
+| AI-03 | Train YOLO11 instance segmentation and semantic segmentation in Hodos and retain real evaluation | Phase E COCO mask comparison and held-out KITTI pixel evaluation |
+| SCI-02 | Preserve benchmark scopes, annotation provenance and comparable tracking and mask metrics | Phase E KITTI identity panel, COCO mask conversion audit, KITTI semantic split audit and per-class results |
+| RES-01 | Provenanced traffic statistics, trajectories and spatial relationships with calibration controls | Phase E stationary line/ROI counting contract and mobile restrictions. Calibrated physical measurements follow. |
 | RISK-01 | Configurable SRRI, missing-data policy, sensitivity analysis and independent DQI | Planned formula and sensitivity tests, study review |
 | REC-01 | Evidence-linked priorities and improvement recommendations, GIS view and structured exports | Planned review and export round trip |
 | JOB-01 | Persistent jobs with progress, cancellation, failures and interruption recovery | Phase D SQLite recovery, authenticated progress polling and job lifecycle tests. CUDA jobs share a device lease. |

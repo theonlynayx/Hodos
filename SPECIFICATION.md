@@ -8,4 +8,6 @@ The planned workflow creates or opens a portable project, confirms a study locat
 
 The buffer is a research boundary. Infrastructure observations distinguish detected, manually confirmed, and unknown. Speed and physical distance require adequate calibration. Behavioral observations describe what the evidence supports, with no legal determination. Recommendations link to evidence, observation quality, and uncertainty.
 
+Analysis Studio supports detection, video tracking, instance masks, joint instance masks and tracking, and semantic masks. Session-local IDs support visual observation. Fixed-camera analyses can use normalized counting lines and regions. Mobile and unknown camera modes support image-space tracking and withhold flow and dwell indicators. Semantic labels distinguish supported classes, observed predictions, unknown evidence and areas outside coverage.
+
 See [requirements](REQUIREMENTS.md) for IDs and gates, [status](STATUS.md) for current availability, and [methodology](docs/scientific-methodology/index.md) for research decisions.

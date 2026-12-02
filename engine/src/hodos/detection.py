@@ -18,8 +18,13 @@ from hodos.detection_types import (
     FrameResult,
     MediaInfo,
     ModelSnapshot,
+    SemanticLayer,
 )
+from hodos.instance_masks import mask_contours
 from hodos.research import ExperimentRecord, ModelRecord, Registry, now, sha256
+from hodos.semantic import PALETTE, semantic_predictor
+from hodos.semantic_data import IGNORE, NAMES, SUPPORTED, TAXONOMY, UNSUPPORTED
+from hodos.tracking import TrackSession
 from hodos.training import offline_runtime, trusted_weight
 
 MAX_PIXELS = 40_000_000
@@ -46,6 +51,18 @@ def model_snapshot(model: ModelRecord) -> ModelSnapshot:
 
 
 def canonical_classes(model: ModelRecord) -> list[dict]:
+    if model.architecture == "segformer-b0":
+        expected = [
+            {"id": NAMES.index(name), "name": name, "model_id": index}
+            for index, name in enumerate(SUPPORTED)
+        ]
+        present = [
+            {"id": item.canonical_id, "name": item.name, "model_id": item.model_id}
+            for item in model.classes
+        ]
+        if present != expected:
+            raise MediaError("model_taxonomy")
+        return expected
     if model.status == "pretrained_reference":
         # The upstream COCO-80 IDs differ from dataset category IDs and local dense IDs.
         lookup = {
@@ -81,17 +98,23 @@ def canonical_classes(model: ModelRecord) -> list[dict]:
     return result
 
 
+def model_tasks(model: ModelRecord) -> tuple[str, ...]:
+    if model.task == "detect" and model.architecture in {"yolo11n", "yolo11s"}:
+        return "detect", "track"
+    if model.task == "segment" and model.architecture == "yolo11n-seg":
+        return "instance", "track_instance"
+    if model.task == "segment" and model.architecture == "segformer-b0":
+        return ("semantic",)
+    return ()
+
+
 def resolve_model(root: Path, config: DetectionConfig) -> tuple[ModelRecord, Path, list[dict]]:
     registry = Registry(root)
     try:
         model = registry.read("models", config.model_id, ModelRecord)
     except (OSError, ValueError) as exc:
         raise MediaError("model_unavailable") from exc
-    if (
-        model.task != "detect"
-        or model.architecture not in {"yolo11n", "yolo11s"}
-        or model.status == "rejected"
-    ):
+    if config.task not in model_tasks(model) or model.status == "rejected":
         raise MediaError("model_unavailable")
     if model.status != "production_approved" and not config.allow_experimental:
         raise MediaError("experimental_confirmation")
@@ -121,7 +144,7 @@ def available_models(root: Path) -> list[dict]:
     for model in Registry(root).listing("models"):
         if (
             not isinstance(model, ModelRecord)
-            or model.task != "detect"
+            or not model_tasks(model)
             or model.status == "rejected"
         ):
             continue
@@ -129,7 +152,16 @@ def available_models(root: Path) -> list[dict]:
             classes = canonical_classes(model)
         except MediaError:
             continue
-        items.append({"model": model_snapshot(model).model_dump(), "classes": classes})
+        items.append(
+            {
+                "model": model_snapshot(model).model_dump(),
+                "classes": [
+                    item | {"color": "#{:02x}{:02x}{:02x}".format(*PALETTE[item["model_id"]])}
+                    for item in classes
+                ],
+                "tasks": model_tasks(model),
+            }
+        )
     return items
 
 
@@ -213,7 +245,9 @@ def inference_runtime(root: Path, config: DetectionConfig, weights: Path, classe
         raise MediaError("cuda_unavailable")
     if config.device == "cpu":
         torch.set_num_threads(min(4, torch.get_num_threads()))
-    network = ultra.YOLO(str(weights), task="detect")
+    instance = config.task in {"instance", "track_instance"}
+    track = config.task in {"track", "track_instance"}
+    network = ultra.YOLO(str(weights), task="segment" if instance else "detect")
     by_id = {item["model_id"]: item for item in classes}
     if any(
         network.names.get(key, "").replace(" ", "_") != item["name"] for key, item in by_id.items()
@@ -228,7 +262,9 @@ def inference_runtime(root: Path, config: DetectionConfig, weights: Path, classe
             image,
             device=0 if config.device == "cuda" else "cpu",
             imgsz=config.image_size,
-            conf=config.confidence,
+            conf=min(config.confidence, config.tracking.low_threshold)
+            if track
+            else config.confidence,
             iou=config.iou,
             classes=filters,
             max_det=300,
@@ -240,7 +276,12 @@ def inference_runtime(root: Path, config: DetectionConfig, weights: Path, classe
         output = []
         if result.boxes is None:
             return output
-        for row in result.boxes.data.detach().cpu().tolist():
+        masks = (
+            result.masks.data.detach().cpu().numpy()
+            if instance and result.masks is not None
+            else None
+        )
+        for index, row in enumerate(result.boxes.data.detach().cpu().tolist()):
             x1, y1, x2, y2, confidence, cls = row
             item = by_id.get(int(cls))
             box = original_box([x1, y1, x2, y2], width, height)
@@ -252,6 +293,9 @@ def inference_runtime(root: Path, config: DetectionConfig, weights: Path, classe
                         label=item["name"],
                         confidence=confidence,
                         box=box,
+                        mask=mask_contours(masks[index], width, height)
+                        if masks is not None
+                        else None,
                     )
                 )
         return output
@@ -286,6 +330,9 @@ def analyze(
     warnings: list[str] = []
     errors: list[str] = []
     runtime = {"python": python_version(), "device": config.device}
+    tracker = None
+    segment = config.task == "semantic"
+    tracked = config.task in {"track", "track_instance"}
     decoded = detections = 0
     status = "completed"
 
@@ -293,23 +340,65 @@ def analyze(
         if not progress(decoded, len(frames), total, detections):
             raise StopAnalysis
 
+    def start_predictor():
+        if segment:
+            try:
+                predict, info = semantic_predictor(
+                    weights,
+                    "cuda:0" if config.device == "cuda" else "cpu",
+                    config.classes,
+                )
+            except ModuleNotFoundError as exc:
+                raise MediaError("inference_dependencies") from exc
+            return predict, {"python": python_version()} | info
+        return inference_runtime(root, config, weights, classes)
+
+    def predict_frame(predict, image, index, width, height, at=None, clock=None):
+        semantic = None
+        if segment:
+            boxes = []
+            semantic = SemanticLayer.model_validate(predict(image))
+        else:
+            boxes = predict(image, width, height)
+        if tracker is not None and at is not None:
+            associations = tracker.update(boxes, width, height, index, at)
+            for offset, item in enumerate(boxes):
+                item.track_id = associations.get(offset)
+            boxes = [
+                item for item in boxes if item.confidence >= config.confidence or item.track_id
+            ]
+        return FrameResult(
+            frame_index=index,
+            timestamp_seconds=at,
+            timestamp_source=clock,
+            width=width,
+            height=height,
+            detections=boxes,
+            semantic=semantic,
+        )
+
     try:
         tick(None)
         if config.kind == "image":
             image, source = image_inputs(path, digest)
-            predict, runtime = inference_runtime(root, config, weights, classes)
+            predict, runtime = start_predictor()
             tick(1)
-            boxes = predict(image, image.width, image.height)
-            decoded, detections = 1, len(boxes)
-            frames.append(
-                FrameResult(frame_index=0, width=image.width, height=image.height, detections=boxes)
-            )
+            frame = predict_frame(predict, image, 0, image.width, image.height)
+            decoded, detections = 1, len(frame.detections)
+            frames.append(frame)
             tick(1)
         else:
             with video_capture(path) as (capture, cv, fps, total):
                 if total and min(total, int(total / fps * config.sample_hz)) > MAX_SAMPLES:
                     raise MediaError("sample_limit")
-                predict, runtime = inference_runtime(root, config, weights, classes)
+                predict, runtime = start_predictor()
+                if tracked:
+                    tracker = TrackSession(
+                        config.tracking, config.camera_mode, min(fps, config.sample_hz)
+                    )
+                    runtime["tracker"] = "Ultralytics ByteTrack"
+                    if config.camera_mode != "stationary":
+                        warnings.append("tracking_image_space_only")
                 tick(total)
                 previous, sample_at = -1.0, 0.0
                 used_fallback = False
@@ -342,18 +431,9 @@ def analyze(
                     if at + 1e-6 >= sample_at:
                         if len(frames) >= MAX_SAMPLES:
                             raise MediaError("sample_limit")
-                        boxes = predict(image, width, height)
-                        detections += len(boxes)
-                        frames.append(
-                            FrameResult(
-                                frame_index=index,
-                                timestamp_seconds=at,
-                                timestamp_source=clock,
-                                width=width,
-                                height=height,
-                                detections=boxes,
-                            )
-                        )
+                        frame = predict_frame(predict, image, index, width, height, at, clock)
+                        detections += len(frame.detections)
+                        frames.append(frame)
                         sample_at = (int(at * config.sample_hz + 1e-6) + 1) / config.sample_hz
                         tick(total)
                     elif decoded % 10 == 0:
@@ -372,6 +452,7 @@ def analyze(
         errors.append("inference_failed")
         raise MediaError("inference_failed") from exc
     return AnalysisResult(
+        schema_version=1 if config.task == "detect" else 2,
         id=run_id,
         source=source,
         model=snapshot,
@@ -384,4 +465,15 @@ def analyze(
         frames=frames,
         warnings=warnings,
         errors=errors,
+        tracking=tracker.finish(status) if tracker else None,
+        semantic_taxonomy={
+            "version": TAXONOMY,
+            "classes": classes,
+            "ignore_index": IGNORE,
+            "unsupported": UNSUPPORTED,
+            "unobserved": ("not_detected", "unknown", "outside_observable_area"),
+            "checkpoint": snapshot.checkpoint_sha256,
+        }
+        if segment
+        else None,
     )

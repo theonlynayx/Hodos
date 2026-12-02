@@ -12,4 +12,10 @@ Open Analysis Studio and select a registered detector. For an experimental check
 
 Start the job and check progress, frame counts and errors in the job list. Cancel a pending or running job when needed. Inspect image overlays directly. For video, move the playhead through analyzed timestamps to inspect sampled frames. If you reopen the app, select the job to inspect its result and reselect the same local file to recover the preview. Export the [versioned JSON result](../architecture/detection.md) to retain the observations.
 
-Project storage, tracking, infrastructure analysis, GIS and recommendations are planned. See [development](../development/index.md) for startup and [storage and privacy](../project/storage-privacy.md) before collecting observations.
+## Track and segment
+
+Choose local media and an analysis task. The model menu shows checkpoints compatible with the task. Choose a camera mode for video tracking. For a fixed camera, add a counting line by clicking two endpoints, or add a region by clicking three or more vertices in order. Save the geometry before starting. Edit a shape by replacing its points, or remove it. The order of the line endpoints defines its two signed sides. Use a sample rate that preserves motion between observations.
+
+The result shows unique track IDs separately from directional passages. Select a track to inspect duration, average confidence and observed time in regions. Change the mask opacity or hide mask, box or trajectory layers as needed. Semantic results list classes predicted in the selected frame and classes outside the model taxonomy. Treat unobserved classes as unknown when interpreting infrastructure. See the [tracking and segmentation contract](../architecture/tracking-and-segmentation.md).
+
+Project storage, fused infrastructure analysis, GIS and recommendations are planned. See [development](../development/index.md) for startup and [storage and privacy](../project/storage-privacy.md) before collecting observations.

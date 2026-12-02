@@ -698,6 +698,18 @@ def prepare(
     return metadata
 
 
+def polygon_area(points: list[tuple[float, float]]) -> float:
+    return (
+        abs(
+            sum(
+                ax * by - bx * ay
+                for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1], strict=True)
+            )
+        )
+        / 2
+    )
+
+
 def validate(root: Path, record: DatasetRecord) -> dict[str, int]:
     manifest = within(root, Path(record.local_paths["manifest"]))
     config = within(root, Path(record.local_paths["config"]))
@@ -729,6 +741,16 @@ def validate(root: Path, record: DatasetRecord) -> dict[str, int]:
         for line in labels.read_text(encoding="utf-8").splitlines():
             category, *coordinates = line.split()
             values = [float(value) for value in coordinates]
+            if record.task == "segment":
+                if (
+                    not 0 <= int(category) < len(record.classes)
+                    or len(values) < 6
+                    or len(values) % 2
+                    or not all(0 <= value <= 1 for value in values)
+                    or polygon_area(list(zip(values[::2], values[1::2], strict=True))) <= 0
+                ):
+                    raise ValueError("Invalid normalized polygon in prepared data")
+                continue
             if len(values) != 4 or not all(0 <= value <= 1 for value in values):
                 raise ValueError("Invalid normalized annotation in prepared data")
             if not (0 <= int(category) < len(record.classes) and min(values[2:]) > 0):

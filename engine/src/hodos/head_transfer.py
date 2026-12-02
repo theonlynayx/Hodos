@@ -46,10 +46,11 @@ def transfer_classifier(target, source, class_ids: list[int]) -> dict:
     return {"classifier_output_rows": rows, "classifier_state_tensors": classifier_tensors}
 
 
-def preserving_trainer(expected_names: list[str], observations: dict):
-    vendor = import_module("ultralytics.models.yolo.detect.train")
+def preserving_trainer(expected_names: list[str], observations: dict, task: str = "detect"):
+    vendor = import_module(f"ultralytics.models.yolo.{task}.train")
+    base = vendor.SegmentationTrainer if task == "segment" else vendor.DetectionTrainer
 
-    class HeadPreservingTrainer(vendor.DetectionTrainer):
+    class HeadPreservingTrainer(base):
         def get_model(self, cfg=None, weights=None, verbose=True):
             model = super().get_model(cfg, weights, verbose)
             if weights is None:

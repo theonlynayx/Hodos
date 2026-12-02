@@ -9,7 +9,11 @@ from pydantic import BaseModel
 from hodos.datasets import acquire_coco_annotations, import_bdd, prepare, validate
 from hodos.public_data import verify_kitti
 from hodos.research import DatasetRecord, ExperimentRecord, Registry, workspace
-from hodos.training import TrainingConfig, evaluate, register_reference, train
+from hodos.semantic_data import DATASET as SEMANTIC_DATASET
+from hodos.semantic_data import read_semantic
+from hodos.tracking_eval import PANEL as TRACKING_PANEL
+from hodos.tracking_eval import tracking_manifest
+from hodos.training import YOLO_ARCHITECTURES, TrainingConfig, evaluate, register_reference, train
 
 
 def run(arguments: list[str]) -> int:
@@ -32,7 +36,7 @@ def run(arguments: list[str]) -> int:
     verify = commands.add_parser("validate")
     verify.add_argument("id")
     reference = commands.add_parser("register-reference")
-    reference.add_argument("architecture", choices=("yolo11n", "yolo11s"))
+    reference.add_argument("architecture", choices=sorted(YOLO_ARCHITECTURES))
     reference.add_argument("sha256")
     training = commands.add_parser("train")
     training.add_argument("config", type=Path)
@@ -63,11 +67,18 @@ def run(arguments: list[str]) -> int:
                 args.dry_run,
             )
         case "validate":
-            result = (
-                verify_kitti(root)
-                if args.id == "kitti-road-independent"
-                else validate(root, registry.read("datasets", args.id, DatasetRecord))
-            )
+            if args.id == "kitti-road-independent":
+                result = verify_kitti(root)
+            else:
+                dataset = registry.read("datasets", args.id, DatasetRecord)
+                if args.id == SEMANTIC_DATASET:
+                    read_semantic(root, dataset)
+                    result = dataset.splits
+                elif args.id == TRACKING_PANEL:
+                    tracking_manifest(root, dataset)
+                    result = dataset.splits
+                else:
+                    result = validate(root, dataset)
         case "register-reference":
             result = register_reference(root, args.architecture, args.sha256)
         case "train":

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.0-dev
+
+- Added anonymous ByteTrack, stationary camera lines and polygonal regions, track lifecycle, directional passages and observed dwell.
+- Fine-tuned YOLO11n-seg on licensed, reused COCO imagery and trained SegFormer B0 on KITTI semantic annotations.
+- Added selectable analysis tasks, image and video mask overlays, trajectory inspection, editable counting geometry and version 2 JSON results.
+- Measured KITTI tracking ID accuracy, same-split COCO box and mask metrics, and held-out KITTI semantic IoU.
+
 ## v0.3.0-dev
 
 - Added measured CUDA training configuration, preservation of pretrained classifier rows, and a verified optimizer checkpoint resume.

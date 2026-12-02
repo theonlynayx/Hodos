@@ -1,0 +1,10 @@
+{
+  "id": "kitti-segformer-b0-pilot",
+  "epochs": 3,
+  "width": 384,
+  "height": 160,
+  "batch": 8,
+  "learning_rate": 0.0006,
+  "seed": 42,
+  "pilot": true
+}

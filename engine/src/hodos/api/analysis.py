@@ -29,7 +29,7 @@ def analysis_router(jobs: AnalysisJobs) -> APIRouter:
     async def submit(request: Request) -> JobView:
         try:
             header = request.headers.get("x-hodos-analysis", "")
-            if len(header) > 4096:
+            if len(header) > 12000:
                 raise ValueError
             config = DetectionConfig.model_validate_json(header)
             limit = IMAGE_LIMIT if config.kind == "image" else VIDEO_LIMIT

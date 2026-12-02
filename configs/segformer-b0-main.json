@@ -1,0 +1,9 @@
+{
+  "id": "kitti-segformer-b0-main",
+  "epochs": 30,
+  "width": 384,
+  "height": 160,
+  "batch": 8,
+  "learning_rate": 0.0006,
+  "seed": 42
+}

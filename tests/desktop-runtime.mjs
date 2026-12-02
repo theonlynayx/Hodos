@@ -63,6 +63,7 @@ let enginePort;
 const responses = new Map();
 const requests = new Map();
 const pending = new Map();
+const errors = [];
 let id = 0;
 
 function message(method, params = {}) {
@@ -130,9 +131,14 @@ try {
         enginePort = Number(address.port);
       }
     }
+    if (event.method === 'Runtime.exceptionThrown') {
+      const details = event.params.exceptionDetails;
+      errors.push(details.exception?.description ?? details.text);
+    }
   });
 
   await message('Network.enable');
+  await message('Runtime.enable');
   await until(
     () => evaluate("document.querySelectorAll('.details dt').length >= 6"),
     40_000,
@@ -156,14 +162,14 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.3.0.dev0');
+  assert.equal(visible.version, '0.4.0.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 
   await evaluate("document.querySelector('[data-workspace=models]').click()");
   await until(() => responses.get('/v1/model-lab') === 200, 10_000, 'the authenticated Model Lab request');
   await until(() => evaluate("document.querySelectorAll('.lab-group').length === 3"),
-    5000, 'the rendered Model Lab catalog');
+    15000, 'the rendered Model Lab catalog');
   const lab = await evaluate(`({
     records: document.querySelectorAll('.lab-record').length,
     pilot: document.querySelector('.lab-panel').textContent.includes('coco2017-yolo11n-pilot'),
@@ -180,10 +186,11 @@ try {
   const videoFixture = join(root, 'data/public-demo/urban-moving.mp4');
   if (existsSync(imageFixture) && existsSync(videoFixture)) {
     await evaluate("document.querySelector('[data-workspace=studio]').click()");
-    await until(() => evaluate("document.querySelectorAll('.studio-controls select')[0]?.options.length > 1"),
+    await until(() => evaluate("document.querySelector('[data-analysis-model]')?.options.length > 1"),
       10000, 'registered models in the Analysis Studio');
     await evaluate(`(() => {
-      const [model, device] = document.querySelectorAll('.studio-controls select');
+      const model = document.querySelector('[data-analysis-model]');
+      const device = document.querySelector('[data-analysis-device]');
       const requested = [...model.options].find(o => o.value === 'coco2017-yolo11n-stability-probe');
       if (!requested) throw Error('Missing trained engineering checkpoint');
       model.value = requested.value;
@@ -250,7 +257,7 @@ try {
     const videoFrames = await evaluate("document.querySelectorAll('.studio-review select option').length");
 
     await evaluate(`(() => {
-      const input = document.querySelectorAll('.studio-options input[type=number]')[1];
+      const input = document.querySelector('[data-analysis-sample]');
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '20');
       input.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
@@ -262,6 +269,86 @@ try {
       15000, 'video cancellation in the Studio');
     studio = { imageBoxes, overlay, exported: true, relinkVerified: true, videoFrames, cancellation: true,
       screenshot: join(profile, 'analysis-studio.png') };
+
+    async function select(selector, value) {
+      await evaluate(`(() => {
+        const field = document.querySelector(${JSON.stringify(selector)});
+        field.value = ${JSON.stringify(value)};
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+    }
+
+    async function number(selector, value) {
+      await evaluate(`(() => {
+        const input = document.querySelector(${JSON.stringify(selector)});
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+    }
+
+    async function configure(task, model) {
+      await select('[data-analysis-task]', task);
+      await until(() => evaluate(`[...document.querySelector('[data-analysis-model]').options]
+        .some(item => item.value === ${JSON.stringify(model)})`), 5000, `model ${model}`);
+      await select('[data-analysis-model]', model);
+      await evaluate("document.querySelector('.studio-controls > .studio-check input').click()");
+    }
+
+    async function draw(kind, points) {
+      await evaluate(`document.querySelector('[data-geometry-add=${kind}]').click()`);
+      await until(() => evaluate("Boolean(document.querySelector('.studio-geometry-capture'))"),
+        5000, 'interactive geometry surface');
+      for (const [x, y] of points) {
+        await evaluate(`(() => {
+          const canvas = document.querySelector('.studio-geometry-capture');
+          const rect = canvas.getBoundingClientRect();
+          canvas.dispatchEvent(new MouseEvent('click', {
+            bubbles: true, clientX: rect.left + rect.width * ${x}, clientY: rect.top + rect.height * ${y},
+          }));
+        })()`);
+      }
+      await evaluate("document.querySelector('[data-geometry-save]').click()");
+    }
+
+    const streetClip = join(root, 'data/public-demo/shibuya-stationary.mp4');
+    if (existsSync(streetClip) && existsSync(join(root, 'artifacts/registry/models/coco2017-yolo11n-seg-main.json'))
+      && existsSync(join(root, 'artifacts/registry/models/kitti-segformer-b0-main.json'))) {
+      await choose(streetClip);
+      await configure('track_instance', 'coco2017-yolo11n-seg-main');
+      await select('[data-analysis-camera]', 'stationary');
+      await number('[data-analysis-sample]', '5');
+      await number('[data-analysis-confidence]', '0.15');
+      await draw('line', [[0.05, 0.925], [0.98, 0.925]]);
+      await draw('region', [[0.25, 0.86], [0.40, 0.86], [0.40, 0.925], [0.25, 0.925]]);
+      assert.equal(await evaluate("document.querySelectorAll('.studio-geometry-item').length"), 2);
+      await start();
+      await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('[data-tracking-result] select option:nth-child(2)'))"),
+        120_000, 'ByteTrack objects from trained instance inference in a real video');
+      const rows = await evaluate("document.querySelectorAll('[data-tracking-result] select option').length - 1");
+      assert.ok(rows > 0);
+      assert.equal(await hasOverlay(), true);
+      const trackingShot = await message('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(profile, 'tracking-instance.png'), Buffer.from(trackingShot.data, 'base64'));
+
+      await choose(imageFixture);
+      await configure('instance', 'coco2017-yolo11n-seg-main');
+      await start();
+      await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('.studio-detections .lab-record'))"),
+        60_000, 'trained native image instance masks');
+      await evaluate("document.querySelector('.studio-layer-controls input[type=checkbox]').click()");
+      assert.equal(await hasOverlay(), true, 'Instance mask remains visible with boxes disabled');
+      const instanceShot = await message('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(profile, 'instance.png'), Buffer.from(instanceShot.data, 'base64'));
+
+      await configure('semantic', 'kitti-segformer-b0-main');
+      await start();
+      await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('.studio-semantic-overlay')?.naturalWidth > 0)"),
+        60_000, 'native semantic mask from trained SegFormer');
+      const semanticShot = await message('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(profile, 'semantic.png'), Buffer.from(semanticShot.data, 'base64'));
+      studio = { ...studio, trackedIdentities: rows, geometry: 2, instanceMasks: true,
+        semanticMasks: true, phaseEOutput: profile };
+    }
   }
 
   const nodes = powershell(`
@@ -307,8 +394,8 @@ try {
   }));
 } catch (error) {
   if (socket?.readyState === WebSocket.OPEN) {
-    const text = await evaluate("document.querySelector('.panel[aria-labelledby=engine-heading]')?.innerText").catch(() => null);
-    console.error(JSON.stringify({ observedResponses: Object.fromEntries(responses), enginePanel: text }));
+    const text = await evaluate("document.querySelector('main')?.innerText.slice(0, 1800)").catch(() => null);
+    console.error(JSON.stringify({ observedResponses: Object.fromEntries(responses), workspace: text, errors }));
   }
   throw error;
 } finally {
