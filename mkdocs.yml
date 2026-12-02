@@ -1,0 +1,40 @@
+site_name: Hodos
+site_description: Spatial Intelligence for Safer Roads
+theme:
+  name: material
+  font: false
+strict: true
+validation:
+  nav:
+    omitted_files: warn
+    not_found: warn
+  links:
+    not_found: warn
+    anchors: warn
+nav:
+  - Home: index.md
+  - Project:
+      - Overview: project/index.md
+      - Storage and privacy: project/storage-privacy.md
+  - Architecture: architecture/index.md
+  - Development: development/index.md
+  - Artificial intelligence:
+      - Strategy: artificial-intelligence/index.md
+      - Model card: artificial-intelligence/model-card.md
+  - Datasets:
+      - Acquisition: datasets/index.md
+      - Dataset card: datasets/dataset-card.md
+  - Scientific methodology: scientific-methodology/index.md
+  - Experiments:
+      - Evidence: experiments/index.md
+      - Experiment record: experiments/experiment-record.md
+  - Validation:
+      - Verification: validation/index.md
+      - Validation report: validation/validation-report.md
+      - Phase A: validation/phase-a.md
+  - Decisions:
+      - Index: decisions/index.md
+      - Local engine: decisions/0001-local-engine.md
+      - Project format: decisions/0002-project-format.md
+      - Licensing: decisions/0003-licensing.md
+  - User guide: user-guide/index.md

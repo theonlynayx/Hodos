@@ -1,0 +1,5 @@
+# Architecture decision records
+
+- [0001 Local engine and trust boundary](0001-local-engine.md)
+- [0002 Portable project structure](0002-project-format.md)
+- [0003 Repository and AI licensing](0003-licensing.md)

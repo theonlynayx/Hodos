@@ -1,0 +1,7 @@
+cff-version: 1.2.0
+message: "If you use Hodos, please cite this software."
+title: Hodos
+type: software
+authors:
+  - name: Hodos contributors
+repository-code: https://github.com/theonlynayx/Hodos
