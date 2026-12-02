@@ -6,4 +6,6 @@ Phase B Windows foundation passed the [acceptance checks](docs/validation/phase-
 
 Phase C passed after acquiring and converting COCO 2017 data as the fallback for BDD100K. A genuine YOLO11n CUDA pilot completed, with measured parameter changes, registered checkpoints, and a successful reload and inference. Model Lab shows live local research records. The 5,000-image training split and 857-image validation split are verified for the main run. See the [acceptance evidence](docs/validation/phase-c.md).
 
-Main training, independent Jinju validation, project persistence, analysis and GIS remain upcoming. The pilot is an engineering result. Repository licensing, DQI methodology, and a matching BDD100K detection label archive remain unresolved.
+Phase D passed the [acceptance checks](docs/validation/phase-d.md). The RTX 5070 completed 30 main YOLO11n epochs and the native Windows Analysis Studio analyzed licensed images and video. The fine-tuned model remains experimental after scoring below the reference on both the COCO validation set and independent KITTI panel. The separate demonstration collection contains licensed stills and clips. See the [experiment record](docs/experiments/yolo11n-main.md) for metrics by class and checkpoint hashes.
+
+Project persistence and GIS remain upcoming. Repository licensing, DQI methodology, and a matching BDD100K detection label archive remain unresolved. The Jinju academic case study is deferred beyond current development acceptance.

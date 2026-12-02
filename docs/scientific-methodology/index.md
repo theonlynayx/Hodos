@@ -2,6 +2,10 @@
 
 Measure road users and exposure, safety infrastructure, road environment, and traffic interactions. Keep observation unit, collection conditions, copy of relevant model and data IDs, and calibration status with every derived indicator.
 
+## Independent validation
+
+Use provider training and validation splits for model development. Freeze a separate licensed public test set, class crosswalk and evaluation protocol before scoring. Verify exact and perceptual image overlap and retain annotations, ignore rules, checkpoint hashes, per-class support and limits. Published labels or documented human-reviewed annotations qualify for quantitative scoring. Use unannotated demonstration scenes for functional and qualitative checks. The [public road-scene datasets](../datasets/public-road-scenes.md) document current evidence and geographic scope. A future Jinju study must collect its own appropriate evidence before making local performance claims.
+
 ## School Road Risk Index
 
 SRRI ranges from 0 to 100 and describes relative intervention priority. The provisional formula uses normalized scores T, I, E, and C for traffic exposure, infrastructure insufficiency, environmental constraints, and potential conflicts.

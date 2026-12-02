@@ -2,7 +2,7 @@
 
 **Spatial Intelligence for Safer Roads.** Hodos takes its name from the Greek ὁδός, meaning road, path, or way.
 
-Hodos is a local-first desktop research application for road safety assessment with computer vision and GIS. The initial case study concerns roads within 500 meters of middle and high schools in Jinju, South Korea. Windows is the primary platform and Linux is secondary. The product uses English, French, and Korean.
+Hodos is a local-first desktop research application for road safety assessment with computer vision and GIS. Current development uses independent public road scenes. The future academic case study concerns roads within 500 meters of middle and high schools in Jinju, South Korea. Windows is the primary platform and Linux is secondary. The product uses English, French, and Korean.
 
 - [Current status](STATUS.md) and [milestones](ROADMAP.md)
 - [Specification](SPECIFICATION.md), [requirements](REQUIREMENTS.md), and [architecture](ARCHITECTURE.md)

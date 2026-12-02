@@ -81,7 +81,7 @@ def test_unapproved_browser_origin_is_rejected(client, auth, origin):
     assert "access-control-allow-origin" not in response.headers
 
 
-def test_preflight_only_allows_the_configured_read_request(client):
+def test_preflight_allows_configured_reads_and_local_analysis_writes(client):
     headers = {
         "Origin": ORIGIN,
         "Access-Control-Request-Method": "GET",
@@ -90,7 +90,7 @@ def test_preflight_only_allows_the_configured_read_request(client):
     assert client.options("/v1/health", headers=headers).status_code == 200
     assert (
         client.options(
-            "/v1/health", headers=headers | {"Access-Control-Request-Method": "POST"}
+            "/v1/health", headers=headers | {"Access-Control-Request-Method": "DELETE"}
         ).status_code
         == 400
     )

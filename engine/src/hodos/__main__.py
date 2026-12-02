@@ -62,7 +62,7 @@ def serve() -> None:
             access_log=False,
             proxy_headers=False,
             server_header=False,
-            lifespan="off",
+            lifespan="on",
             timeout_graceful_shutdown=2,
         )
     )

@@ -12,6 +12,6 @@
 | Permitted use | Engineering tests and model comparison while repository and distribution terms are reviewed |
 | Evaluation | [Pilot experiment](../experiments/yolo11n-pilot.md), precision 0.943, recall 0.0464, mAP50 0.0719 and mAP50–95 0.0403 on matched standalone validation |
 
-The pilot's recall is low. Detector output needs independent Jinju validation before use in road safety measurement. COCO's person class includes broader appearances than pedestrian, and stop sign covers a narrower concept than traffic sign. Rider, generic traffic sign, and other infrastructure classes are unsupported. A prediction count does not establish absence, distance, speed, or legal behavior.
+The pilot's recall is low. The current validation scope is [independent public road scenes](../datasets/public-road-scenes.md). Future claims about Jinju require local evidence. COCO's person class includes broader appearances than pedestrian, and stop sign covers a narrower concept than traffic sign. Rider, generic traffic sign, and other infrastructure classes are unsupported. A prediction count does not establish absence, distance, speed, or legal behavior.
 
 The registry retains the upstream checkpoint as a separate `pretrained_reference`. The pilot remains `pilot_trained` after evaluation. Artifact redistribution and corresponding source obligations remain subject to the [licensing decision](../decisions/0003-licensing.md).

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "portland-crossing",
+    "title": "Bike and pedestrian crossing in Portland, Oregon.jpg",
+    "author": "nickfalbo",
+    "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+    "sha256": "7c3dd7e7e9a70b05c5b1732bb6f151869040e9b69c500f54a024da02924b9582",
+    "redistribution": "Credit nickfalbo, link CC BY-SA 2.0, identify any changes, and share adaptations under CC BY-SA.",
+    "scene": "bicycle and pedestrian crossing infrastructure",
+    "extension": "jpg"
+  },
+  {
+    "id": "paris-rain",
+    "title": "Cycling through Paris in the rain (48565821286).jpg",
+    "author": "Steve McDonald",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "sha256": "90f8fa59fe26d62e6af145ee0a832ebaa3c20dedc6b2edb50ee54be07c20f022",
+    "redistribution": "Credit Steve McDonald, link CC BY 2.0, and identify any changes.",
+    "scene": "urban cyclist in rain",
+    "extension": "jpg"
+  },
+  {
+    "id": "shibuya-stationary",
+    "title": "Shibuya Crossing.ogv",
+    "author": "Emran Kassim",
+    "license": "https://creativecommons.org/licenses/by/2.0/",
+    "sha256": "68f0d2f3b7acd107c462ac14ba30c7ffce7572594b30fe576c45f68ad1b43d42",
+    "redistribution": "Credit Emran Kassim, link CC BY 2.0, and identify any changes, including the excerpt.",
+    "scene": "stationary view of mixed urban crossing traffic",
+    "extension": "ogv",
+    "clip_start": 15
+  },
+  {
+    "id": "urban-moving",
+    "title": "Dashcam Recording (urban).ogv",
+    "author": "Fernost",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "adc81709b01e3028cffe69039d300ddc74edb385a8afb66b982dd067a7ca4363",
+    "redistribution": "CC0 imposes no copyright conditions. Hodos retains the author credit and provenance.",
+    "scene": "moving camera in urban traffic",
+    "extension": "ogv",
+    "clip_start": 10
+  }
+]

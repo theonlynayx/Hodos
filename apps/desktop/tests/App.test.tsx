@@ -53,6 +53,12 @@ describe('desktop shell', () => {
 
   it('presents data returned by the engine without assuming GPU readiness', async () => {
     vi.mocked(readEngine).mockResolvedValue({
+      detectionModels: vi.fn(),
+      analysisJobs: vi.fn(),
+      startAnalysis: vi.fn(),
+      analysisEvents: vi.fn(),
+      cancelAnalysis: vi.fn(),
+      analysisResult: vi.fn(),
       verify: async () => '0.1.0.dev0',
       capabilities: async () => ({
         os_name: 'Windows',
@@ -81,6 +87,12 @@ describe('desktop shell', () => {
 
   it('shows registered research records, lifecycle status and reported metrics', async () => {
     vi.mocked(readEngine).mockResolvedValue({
+      detectionModels: vi.fn(),
+      analysisJobs: vi.fn(),
+      startAnalysis: vi.fn(),
+      analysisEvents: vi.fn(),
+      cancelAnalysis: vi.fn(),
+      analysisResult: vi.fn(),
       verify: async () => '0.2.0.dev0',
       capabilities: async () => {
         throw new Error('no capability fixture');

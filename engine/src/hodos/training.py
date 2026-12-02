@@ -17,11 +17,14 @@ from contextlib import contextmanager
 from pathlib import Path
 from threading import Event, Thread
 from time import perf_counter
+from typing import Literal
 
 import psutil
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from hodos.datasets import validate
+from hodos.gpu_lock import gpu_lease
+from hodos.head_transfer import preserving_trainer
 from hodos.research import (
     GIB,
     ClassDefinition,
@@ -42,7 +45,7 @@ from hodos.research import (
 ULTRALYTICS_SOURCE = "https://github.com/ultralytics/assets/releases/download/v8.3.0/"
 YOLO11N_UPSTREAM_SHA256 = "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
 LIMITATIONS = [
-    "Engineering experiment on provider splits. Jinju validation is pending.",
+    "Development experiment on provider splits. Independent public test evidence is required.",
     "COCO provider validation may overlap the upstream YOLO11 pretraining corpus.",
 ]
 
@@ -63,6 +66,10 @@ class TrainingConfig(BaseModel):
     optimizer: str = "AdamW"
     patience: int = Field(default=10, ge=0, le=500)
     amp: bool = False
+    preserve_classifier: bool = False
+    warmup_epochs: float = Field(default=3.0, ge=0, le=10)
+    warmup_bias_lr: float = Field(default=0.1, ge=0, le=1, allow_inf_nan=False)
+    cache_images: Literal[False, "ram", "disk"] = False
     save_period: int = Field(default=-1, ge=-1)
     output_directory: str = "artifacts/experiments"
     kind: str = "pilot"
@@ -137,7 +144,7 @@ def trusted_weight(root: Path, model: ModelRecord) -> Path:
     return path
 
 
-def runtime(root: Path, device: int):
+def offline_runtime(root: Path):
     yolo_config = within(root, Path("cache/ultralytics"))
     state = yolo_config / "Ultralytics"
     state.mkdir(parents=True, exist_ok=True)
@@ -157,13 +164,6 @@ def runtime(root: Path, device: int):
     os.environ["MPLCONFIGDIR"] = str(matplotlib_config)
     ultralytics = importlib.import_module("ultralytics")
     torch = importlib.import_module("torch")
-    if not torch.cuda.is_available() or torch.cuda.device_count() <= device:
-        raise RuntimeError(f"Expected the requested CUDA device {device}")
-    with torch.cuda.device(device):
-        check = torch.tensor([2.0, 3.0], device=f"cuda:{device}").square().sum()
-        torch.cuda.synchronize()
-        if float(check.item()) != 13.0:
-            raise RuntimeError("CUDA tensor verification failed before experiment")
     disabled = (
         "sync",
         "clearml",
@@ -176,7 +176,23 @@ def runtime(root: Path, device: int):
         "tensorboard",
         "wandb",
     )
-    ultralytics.settings.update({key: False for key in disabled if key in ultralytics.settings})
+    settings: dict[str, str | bool] = {
+        key: False for key in disabled if key in ultralytics.settings
+    }
+    settings["weights_dir"] = str(within(root, Path("artifacts/initialization")))
+    ultralytics.settings.update(settings)
+    return ultralytics, torch
+
+
+def runtime(root: Path, device: int):
+    ultralytics, torch = offline_runtime(root)
+    if not torch.cuda.is_available() or torch.cuda.device_count() <= device:
+        raise RuntimeError(f"Expected the requested CUDA device {device}")
+    with torch.cuda.device(device):
+        check = torch.tensor([2.0, 3.0], device=f"cuda:{device}").square().sum()
+        torch.cuda.synchronize()
+        if float(check.item()) != 13.0:
+            raise RuntimeError("CUDA tensor verification failed before experiment")
     return ultralytics, torch
 
 
@@ -191,7 +207,13 @@ def create_experiment(
 ) -> ExperimentRecord:
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     source_checksums = {}
-    for filename in ("training.py", "datasets.py", "research.py"):
+    for filename in (
+        "training.py",
+        "datasets.py",
+        "research.py",
+        "head_transfer.py",
+        "gpu_lock.py",
+    ):
         source = Path(__file__).with_name(filename)
         relative = f"engine/src/hodos/{filename}"
         snapshot = run / "source" / relative
@@ -330,6 +352,8 @@ def mapped_classes(names: dict[int, str], classes: list[ClassDefinition]) -> dic
 def baseline_validator(mapping: dict[int, int], classes: list[ClassDefinition]):
     detector = importlib.import_module("ultralytics.models.yolo.detect.val")
     confusion = importlib.import_module("ultralytics.utils.metrics").ConfusionMatrix
+    source_classes = sorted(mapping, key=mapping.__getitem__)
+    channels = [0, 1, 2, 3, *(4 + model_id for model_id in source_classes)]
 
     class MappedValidator(detector.DetectionValidator):
         def init_metrics(self, model):
@@ -341,17 +365,8 @@ def baseline_validator(mapping: dict[int, int], classes: list[ClassDefinition]):
             self.confusion_matrix = confusion(names=self.names)
 
         def postprocess(self, preds):
-            rows = super().postprocess(preds)
-            for index, item in enumerate(rows):
-                source_ids = item["cls"].long()
-                target_ids = source_ids.new_full(source_ids.shape, -1)
-                for source, target in mapping.items():
-                    target_ids[source_ids == source] = target
-                keep = target_ids >= 0
-                mapped = {key: value[keep] for key, value in item.items()}
-                mapped["cls"] = target_ids[keep].to(item["cls"].dtype)
-                rows[index] = mapped
-            return rows
+            prediction = preds[0] if isinstance(preds, (list, tuple)) else preds
+            return super().postprocess(prediction[:, channels, :])
 
     return MappedValidator
 
@@ -378,6 +393,11 @@ def metrics_report(metrics, classes: list[ClassDefinition]) -> dict:
 
 
 def evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRecord:
+    with gpu_lease(root, config.device):
+        return _evaluate(root, config, model_id)
+
+
+def _evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRecord:
     registry = Registry(root)
     dataset = registry.read("datasets", config.dataset_id, DatasetRecord)
     model = registry.read("models", model_id, ModelRecord)
@@ -400,7 +420,7 @@ def evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRec
         {"model_id": model_id, "sha256": model.weight_sha256},
         torch,
     )
-    with record_execution(registry, record):
+    with record_execution(registry, record), Samples(config.device) as samples:
         network = ultra.YOLO(str(weight), task="detect")
         options = {}
         if baseline:
@@ -411,6 +431,9 @@ def evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRec
             }
         elif model.classes != dataset.classes:
             raise ValueError("Checkpoint taxonomy does not match the evaluation dataset")
+        protocol = {"conf": 0.001, "iou": 0.7, "max_det": 300, "half": False}
+        torch.cuda.reset_peak_memory_stats(config.device)
+        started = perf_counter()
         result = network.val(
             data=str(within(root, Path(dataset.local_paths["config"]))),
             imgsz=config.imgsz,
@@ -423,19 +446,63 @@ def evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRec
             exist_ok=True,
             plots=True,
             seed=config.seed,
+            **protocol,
             **options,
         )
+        elapsed = perf_counter() - started
         report = metrics_report(result, dataset.classes)
+        evaluated = dataset.splits["val"]
+        record.observations.update(
+            {
+                "evaluation_protocol": protocol,
+                "evaluated_images": evaluated,
+                "checkpoint_bytes": weight.stat().st_size,
+                "elapsed_seconds": elapsed,
+                "images_per_second_end_to_end": evaluated / elapsed,
+                "torch_peak_allocated_bytes": torch.cuda.max_memory_allocated(config.device),
+                "torch_peak_reserved_bytes": torch.cuda.max_memory_reserved(config.device),
+                "peak_device_memory_used_mib": max(
+                    (row.get("gpu_memory_used_mib", 0) for row in samples.rows), default=0
+                ),
+            }
+        )
+        curves = [
+            {
+                "name": name,
+                "x": x.tolist(),
+                "y": y.tolist(),
+                "x_axis": x_name,
+                "y_axis": y_name,
+            }
+            for name, (x, y, x_name, y_name) in zip(
+                result.curves, result.curves_results, strict=True
+            )
+        ]
+        write_json(run / "evaluation-curves.json", curves)
+        write_json(run / "resource-samples.json", list(samples.rows))
+        report["measurements"] = record.observations
         write_json(run / "evaluation.json", report)
         record.metrics = report["aggregate"]
-        record.observations["evaluated_images"] = dataset.splits["val"]
         model.evaluation_status = "evaluated"
         model.metrics = record.metrics
         registry.put("models", model)
     return record
 
 
-def train(root: Path, config: TrainingConfig, resume: bool = False) -> ExperimentRecord:
+def train(
+    root: Path, config: TrainingConfig, resume: bool = False, stop_after: int | None = None
+) -> ExperimentRecord:
+    if stop_after is not None and (
+        resume or config.kind != "pilot" or not 1 <= stop_after < config.epochs
+    ):
+        raise ValueError("A controlled interruption requires a separate incomplete pilot")
+    with gpu_lease(root, config.device):
+        return _train(root, config, resume, stop_after)
+
+
+def _train(
+    root: Path, config: TrainingConfig, resume: bool, stop_after: int | None
+) -> ExperimentRecord:
     registry = Registry(root)
     dataset = registry.read("datasets", config.dataset_id, DatasetRecord)
     validate(root, dataset)
@@ -455,8 +522,9 @@ def train(root: Path, config: TrainingConfig, resume: bool = False) -> Experimen
         record = registry.read("experiments", config.id, ExperimentRecord)
         if record.status == "completed" or record.manifest_sha256 != dataset.checksums["manifest"]:
             raise ValueError("Resume requires an interrupted experiment with the original dataset")
-        checkpoint = within(run, Path("train/weights/last.pt"))
-        verify_hash(checkpoint, record.checkpoints.get("last", ""))
+        role = "resume" if "resume" in record.checkpoints else "last"
+        checkpoint = within(run, Path(f"train/weights/{role}.pt"))
+        verify_hash(checkpoint, record.checkpoints.get(role, ""))
         network = ultra.YOLO(str(checkpoint), task="detect")
         if not network.ckpt or network.ckpt.get("optimizer") is None:
             raise ValueError("The verified checkpoint does not contain resumable optimizer state")
@@ -484,7 +552,7 @@ def train(root: Path, config: TrainingConfig, resume: bool = False) -> Experimen
 
     steps = 0
     tracked = {}
-    epochs = []
+    epochs = list(record.observations.get("epochs", []))
     epoch_started = 0.0
     started = perf_counter()
 
@@ -506,6 +574,19 @@ def train(root: Path, config: TrainingConfig, resume: bool = False) -> Experimen
             {"name": name, "before": parameter.detach().cpu().clone(), "parameter": parameter}
         )
         trainer.optimizer.register_step_post_hook(optimizer_step)
+        record.observations["runtime_training"] = {
+            "device": str(trainer.device),
+            "amp": bool(trainer.amp),
+            "initial_accumulation": int(trainer.accumulate),
+            "batch": int(trainer.batch_size),
+            "start_epoch": int(trainer.start_epoch) + 1,
+            "trainable_parameter_elements": sum(
+                p.numel() for p in trainer.model.parameters() if p.requires_grad
+            ),
+            "frozen_names": [
+                name for name, p in trainer.model.named_parameters() if not p.requires_grad
+            ],
+        }
         torch.cuda.reset_peak_memory_stats(config.device)
 
     def epoch_end(trainer):
@@ -520,7 +601,24 @@ def train(root: Path, config: TrainingConfig, resume: bool = False) -> Experimen
             for role, path in (("last", trainer.last), ("best", trainer.best))
             if Path(path).is_file()
         }
+        last = Path(trainer.last)
+        backup = last.with_name("resume.pt")
+        staged = last.with_name("resume.pt.partial")
+        shutil.copyfile(last, staged)
+        staged.replace(backup)
+        record.checkpoints["resume"] = sha256(backup)
+        epoch = int(trainer.epoch) + 1
+        if not epochs or epochs[-1]["epoch"] != epoch:
+            epochs.append({"epoch": epoch, "seconds": perf_counter() - epoch_started})
+        record.observations.update({"completed_epochs": epoch, "epochs": epochs})
+        record.metrics = {
+            str(key): float(value)
+            for key, value in trainer.metrics.items()
+            if math.isfinite(float(value))
+        }
         registry.put("experiments", record)
+        if stop_after == epoch:
+            raise KeyboardInterrupt("Controlled resume verification after a complete checkpoint")
 
     with record_execution(registry, record), Samples(config.device) as samples:
         if network is None:
@@ -543,6 +641,12 @@ def train(root: Path, config: TrainingConfig, resume: bool = False) -> Experimen
             "workers": config.workers,
             "save_period": config.save_period,
         }
+        if config.preserve_classifier:
+            if source is None:
+                raise ValueError("Classifier preservation requires transfer initialization")
+            options["trainer"] = preserving_trainer(
+                [entry.name for entry in dataset.classes], record.observations
+            )
         if resume:
             result = network.train(resume=str(checkpoint), **options)
         else:
@@ -557,7 +661,9 @@ def train(root: Path, config: TrainingConfig, resume: bool = False) -> Experimen
                 project=str(run),
                 name="train",
                 exist_ok=True,
-                cache=False,
+                cache=config.cache_images,
+                warmup_epochs=config.warmup_epochs,
+                warmup_bias_lr=config.warmup_bias_lr,
                 plots=True,
                 pretrained=source is not None,
                 **options,
@@ -637,4 +743,5 @@ def train(root: Path, config: TrainingConfig, resume: bool = False) -> Experimen
             limitations=record.limitations,
         )
         registry.put("models", model)
+        (weight_dir / "resume.pt").unlink(missing_ok=True)
     return record

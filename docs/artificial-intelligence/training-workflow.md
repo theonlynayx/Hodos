@@ -48,7 +48,7 @@ Use a new experiment ID when recreating a completed run. Pass a separate JSON co
 
 ## Main run and resume
 
-Start the main run with the prepared main split:
+The [Phase D experiment](../experiments/yolo11n-main.md) records the throughput, stability and resume measurements that selected the main preset. The main preset uses the 5,000/857 COCO split, 640 px, batch 16, two workers, FP32 and no image cache. AdamW starts at 0.001 with one warmup epoch and zero bias warmup rate. Classifier transfer preserves the upstream branch weights and selects the output rows by class name.
 
 ~~~powershell
 node scripts/hodos.mjs research train configs/yolo11n-main.json
@@ -60,7 +60,15 @@ Resume an interrupted main run after at least one complete saved epoch:
 node scripts/hodos.mjs research resume coco2017-yolo11n-main
 ~~~
 
-Run one CUDA experiment per device at a time. Resume uses the recorded config and checksum of `last.pt` in the same workspace. It checks the dataset manifest, rejects completed runs, and requires checkpoint optimizer state. If no resumable checkpoint exists, keep the partial evidence and use a new experiment ID for another run. Best and last are retained by default. A positive `save_period` explicitly opts into periodic checkpoints.
+Run one CUDA experiment per device at a time. Resume reads the latest recorded `train/weights/resume.pt` and verifies its SHA-256 and the dataset manifest. The per-epoch backup contains optimizer state even when the training framework strips finished weights. Completed runs keep verified best and last checkpoints. A positive `save_period` opts into periodic checkpoints.
+
+Use the experiment registry record and `train/results.csv` to monitor elapsed time, epoch metrics and line-by-line progress in `console.log`. After training, run the comparison on the same COCO validation images and the independent KITTI panel.
+
+~~~powershell
+node scripts/hodos.mjs research evaluate configs/yolo11n-main-baseline.json yolo11n-upstream
+node scripts/hodos.mjs research evaluate configs/yolo11n-main-eval.json coco2017-yolo11n-main
+engine/.venv/Scripts/python.exe -m hodos.independent_eval coco2017-yolo11n-main --device cpu
+~~~
 
 ## Local records and UI
 

@@ -1,7 +1,7 @@
 // Windows acceptance check against the actual Tauri executable and WebView2.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createServer, isIP } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -72,7 +72,7 @@ function message(method, params = {}) {
       pending.delete(key);
       reject(new Error(`WebView2 did not answer ${method}`));
     }, 5000);
-    pending.set(key, { resolve, reject, timer });
+    pending.set(key, { resolve, reject, timer, method });
     socket.send(JSON.stringify({ id: key, method, params }));
   });
 }
@@ -112,7 +112,7 @@ try {
       if (!entry) return;
       clearTimeout(entry.timer);
       pending.delete(event.id);
-      if (event.error) entry.reject(new Error(event.error.message));
+      if (event.error) entry.reject(new Error(`${entry.method}: ${event.error.message}`));
       else entry.resolve(event.result);
     }
     if (event.method === 'Network.requestWillBeSent') {
@@ -156,7 +156,7 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.2.0.dev0');
+  assert.equal(visible.version, '0.3.0.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 
@@ -174,6 +174,95 @@ try {
   }
   const labShot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'model-lab.png'), Buffer.from(labShot.data, 'base64'));
+
+  let studio = {};
+  const imageFixture = join(root, 'data/public-demo/paris-rain.jpg');
+  const videoFixture = join(root, 'data/public-demo/urban-moving.mp4');
+  if (existsSync(imageFixture) && existsSync(videoFixture)) {
+    await evaluate("document.querySelector('[data-workspace=studio]').click()");
+    await until(() => evaluate("document.querySelectorAll('.studio-controls select')[0]?.options.length > 1"),
+      10000, 'registered models in the Analysis Studio');
+    await evaluate(`(() => {
+      const [model, device] = document.querySelectorAll('.studio-controls select');
+      const requested = [...model.options].find(o => o.value === 'coco2017-yolo11n-stability-probe');
+      if (!requested) throw Error('Missing trained engineering checkpoint');
+      model.value = requested.value;
+      model.dispatchEvent(new Event('change', { bubbles: true }));
+      device.value = 'cpu';
+      device.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+
+    async function choose(path) {
+      const document = await message('DOM.getDocument');
+      const { nodeId } = await message('DOM.querySelector', {
+        nodeId: document.root.nodeId, selector: '.studio-file input[type=file]',
+      });
+      await message('DOM.setFileInputFiles', { nodeId, files: [path] });
+      await until(() => evaluate("document.querySelector('.studio-media img, .studio-media video')?.src.startsWith('blob:')"),
+        5000, 'a real local media preview');
+    }
+
+    async function start() {
+      await evaluate("document.querySelector('.studio-action.primary').click()");
+    }
+
+    await choose(imageFixture);
+    await evaluate("document.querySelector('.studio-controls input[type=checkbox]').click()");
+    await start();
+    await until(() => evaluate("document.querySelector('[data-analysis-status=completed]') && document.querySelectorAll('.studio-detections .lab-record').length > 0"),
+      60_000, 'completed native image inference with detections');
+    const imageBoxes = await evaluate("document.querySelectorAll('.studio-detections .lab-record').length");
+    const overlay = await evaluate(`(() => {
+      const canvas = document.querySelector('.studio-overlay');
+      return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+        .data.some((value, index) => index % 4 === 3 && value > 0);
+    })()`);
+    assert.equal(overlay, true);
+    const studioShot = await message('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(join(profile, 'analysis-studio.png'), Buffer.from(studioShot.data, 'base64'));
+
+    const downloads = join(profile, 'downloads');
+    mkdirSync(downloads);
+    await message('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads })
+      .catch(() => message('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads }));
+    await evaluate("document.querySelector('.studio-review .icon-button').click()");
+    const saved = await until(() => readdirSync(downloads).find((file) => file.endsWith('.json')),
+      10000, 'exported analysis JSON');
+    const exported = JSON.parse(readFileSync(join(downloads, saved), 'utf8'));
+    assert.equal(exported.schema_version, 1);
+    assert.equal(exported.frames[0].detections.length, imageBoxes);
+
+    await choose(videoFixture);
+    await until(() => evaluate("Boolean(document.querySelector('.studio-media video'))"),
+      5000, 'switching the preview to a different media file');
+    const hasOverlay = () => evaluate(`(() => {
+      const canvas = document.querySelector('.studio-overlay');
+      return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+        .data.some((value, index) => index % 4 === 3 && value > 0);
+    })()`);
+    assert.equal(await hasOverlay(), false);
+    await choose(imageFixture);
+    await until(hasOverlay, 10_000, 'artifact overlay restored after checking the media SHA-256');
+    await choose(videoFixture);
+    await start();
+    await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('.studio-review select option:nth-child(3)'))"),
+      60_000, 'completed native video inference across multiple frames');
+    const videoFrames = await evaluate("document.querySelectorAll('.studio-review select option').length");
+
+    await evaluate(`(() => {
+      const input = document.querySelectorAll('.studio-options input[type=number]')[1];
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '20');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await start();
+    await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=running]'))"),
+      15000, 'the second real video analysis running');
+    await evaluate("document.querySelector('.studio-action:not(.primary)').click()");
+    await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=cancelled]'))"),
+      15000, 'video cancellation in the Studio');
+    studio = { imageBoxes, overlay, exported: true, relinkVerified: true, videoFrames, cancellation: true,
+      screenshot: join(profile, 'analysis-studio.png') };
+  }
 
   const nodes = powershell(`
     $pending = @(${app.pid})
@@ -212,7 +301,7 @@ try {
     fetch(`http://127.0.0.1:${enginePort}/v1/health`, { signal: AbortSignal.timeout(1500) }),
   );
   console.log(JSON.stringify({
-    ...visible, lab, responses: Object.fromEntries(responses), listener,
+    ...visible, lab, studio, responses: Object.fromEntries(responses), listener,
     unauthenticatedStatus: unauthorized.status, stoppedPythonProcesses: ids.length,
     screenshot: join(profile, 'hodos.png'), modelLabScreenshot: join(profile, 'model-lab.png'),
   }));

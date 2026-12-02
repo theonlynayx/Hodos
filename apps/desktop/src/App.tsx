@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AnalysisStudio } from './AnalysisStudio';
 import { ModelLab } from './ModelLab';
 import { useTranslation } from 'react-i18next';
 import {
@@ -50,7 +51,6 @@ const links = [
 const blankPages = {
   project: 'projectEmpty',
   media: 'mediaEmpty',
-  studio: 'studioEmpty',
   analytics: 'analyticsEmpty',
   risk: 'riskEmpty',
   map: 'mapEmpty',
@@ -327,7 +327,13 @@ export function App() {
             </>
           )}
 
-          {page !== 'home' && page !== 'settings' && page !== 'models' && (
+          {page === 'studio' && (
+            <>
+              <h1 className="page-title">{t('studio')}</h1>
+              <AnalysisStudio />
+            </>
+          )}
+          {page !== 'home' && page !== 'settings' && page !== 'models' && page !== 'studio' && (
             <>
               <h1 className="page-title">{t(page)}</h1>
               <section className="panel empty-state">

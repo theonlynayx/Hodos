@@ -19,7 +19,7 @@ The quality command runs formatting, lint, static typing, unit and integration t
 
 ### Windows graphical check
 
-After the quality command, run `node tests/desktop-runtime.mjs` from an interactive Windows session. The check launches the embedded Windows executable with an isolated WebView2 profile, observes actual HTTP responses in the rendered webview, checks authentication and bind address, closes the window normally, and checks its engine processes and port have exited. It uses a temporary loopback DevTools endpoint. The screenshot stays in `cache/`.
+After the quality command, run `node tests/desktop-runtime.mjs` from an interactive Windows session. The check launches the embedded Windows executable with an isolated WebView2 profile, observes actual HTTP responses in the rendered webview, checks authentication and bind address, closes the window normally, and checks its engine processes and port have exited. When the [licensed demo media](../datasets/public-road-scenes.md) are available, the check also uses the locally trained `coco2017-yolo11n-stability-probe` checkpoint for image inference, overlays, checksum-based preview recovery, video inference, JSON export and cancellation. The check uses a temporary loopback DevTools endpoint and saves screenshots in `cache/`.
 
 For manual verification, launch via `node scripts/hodos.mjs dev`, check the Home engine badge, engine version and live capabilities, then close Hodos and verify its Python engine process has ended. The Windows embedded binary in `cache/tauri-target/debug/hodos.exe` can also be launched after setting `HODOS_ENGINE_PYTHON` to the absolute project interpreter path.
 

@@ -1,6 +1,7 @@
 """Create the authenticated local HTTP service."""
 
 import logging
+from contextlib import asynccontextmanager
 from secrets import compare_digest
 from typing import Literal
 
@@ -13,9 +14,12 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
 
 from hodos import __version__
+from hodos.analysis_jobs import AnalysisJobs
+from hodos.api.analysis import analysis_router
 from hodos.api.model_lab import ModelLab, model_lab
 from hodos.core.capabilities import SystemCapabilities, collect_capabilities
 from hodos.core.config import LOOPBACK, EngineSettings
+from hodos.research import workspace
 
 LOGGER = logging.getLogger(__name__)
 
@@ -30,7 +34,17 @@ class Version(BaseModel):
 
 
 def create_app(settings: EngineSettings) -> ASGIApp:
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    jobs = AnalysisJobs(workspace())
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        jobs.start()
+        try:
+            yield
+        finally:
+            jobs.close()
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     expected = b"Bearer " + settings.token.get_secret_value().encode("ascii")
 
     @app.middleware("http")
@@ -64,12 +78,13 @@ def create_app(settings: EngineSettings) -> ASGIApp:
         return collect_capabilities()
 
     app.get("/v1/model-lab", response_model=ModelLab)(model_lab)
+    app.include_router(analysis_router(jobs))
 
     cors = CORSMiddleware(
         app,
         allow_origins=[settings.origin],
-        allow_methods=["GET"],
-        allow_headers=["Authorization"],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type", "X-Hodos-Analysis"],
         max_age=0,
     )
     return TrustedHostMiddleware(cors, allowed_hosts=[LOOPBACK])

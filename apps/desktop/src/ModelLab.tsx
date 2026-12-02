@@ -84,10 +84,12 @@ export function ModelLab() {
                 <span>{t(`labState_${record.status}`)}</span>
                 <small>
                   {record.id} ·{' '}
-                  {t('labSplitCounts', {
-                    train: record.splits.train ?? 0,
-                    val: record.splits.val ?? 0,
-                  })}
+                  {record.splits.test
+                    ? t('labTestCount', { test: record.splits.test })
+                    : t('labSplitCounts', {
+                        train: record.splits.train ?? 0,
+                        val: record.splits.val ?? 0,
+                      })}
                 </small>
               </div>
             ))}

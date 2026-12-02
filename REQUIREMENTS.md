@@ -11,13 +11,15 @@
 | DEV-01 | Repeatable setup, launch, quality gates and lockfiles | Frozen installs and public CPU CI |
 | PRJ-01 | Create, open, save and export portable local projects with linked media | Planned project round-trip and migration tests |
 | GIS-01 | Confirm school locations, acquire/cache roads and compute fixed 500 m metric buffers | Planned CRS, cache and offline fixtures |
-| MED-01 | Import images/videos, support stationary and simplified mobile surveys | Planned supported-media and acquisition checks |
-| AI-01 | Real reproducible Hodos YOLO11 training and production eligibility rules | Phase C CUDA pilot, actual optimizer updates, verified checkpoint reload and inference. Independent production validation remains planned. |
-| DATA-01 | Acquire, convert, select, and verify licensed detection data under storage constraints | Phase C COCO 2017 subsets, SHA-256 manifests, verified split isolation and storage tests |
+| MED-01 | Import permitted images and videos for detection, with stationary and simplified mobile survey workflows as later milestones | Phase D real-media image and video checks |
+| AI-01 | Reproducible Hodos training or fine-tuning for every production model, with YOLO11 first | Phase C CUDA pilot and Phase D controlled resume, main training, checkpoint verification and comparable evaluations |
+| DATA-01 | Acquire, select and verify licensed detection data under storage constraints | COCO SHA-256 manifests, split isolation and storage tests |
+| DATA-02 | Keep licensed independent annotated public test media and qualitative demonstration media separate from train and validation | KITTI manifests, exact and perceptual overlap checks, published boxes, asset attribution and independent [evaluation protocol](docs/datasets/public-road-scenes.md) |
+| SCI-01 | Verify independent road-scene performance and document the limits of the evidence | Phase D public results by class, annotation review workflow, and evaluation provenance. Future Jinju claims require separate evidence. |
 | LAB-01 | Local model, dataset, and experiment records with minimal read-only desktop visibility | Registry and API tests, Model Lab frontend and Windows native smoke |
-| AI-02 | Detect road users, track/count, segment relevant classes and preserve unknown observations | Planned per-class validation, tracking and annotation audits |
+| AI-02 | Detect road users, track/count, segment relevant classes and preserve unknown observations | Phase D original-coordinate YOLO11 detection and verified output schema. Tracking and segmentation follow. |
 | RES-01 | Provenanced traffic statistics, trajectories and spatial relationships with calibration controls | Planned analytics and calibration fixtures |
 | RISK-01 | Configurable SRRI, missing-data policy, sensitivity analysis and independent DQI | Planned formula and sensitivity tests, study review |
 | REC-01 | Evidence-linked priorities and improvement recommendations, GIS view and structured exports | Planned review and export round trip |
-| JOB-01 | Persistent jobs with progress, cancellation, failures and interruption recovery | Planned lifecycle test, one GPU job by default |
+| JOB-01 | Persistent jobs with progress, cancellation, failures and interruption recovery | Phase D SQLite recovery, authenticated progress polling and job lifecycle tests. CUDA jobs share a device lease. |
 | PRIV-01 | No telemetry or required paid service, protect original media and sensitive evidence | Dependency review, data flow audit and staged-file audit |

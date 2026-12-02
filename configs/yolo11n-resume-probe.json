@@ -1,0 +1,17 @@
+{
+  "id": "coco2017-yolo11n-resume-probe",
+  "dataset_id": "coco2017-road-pilot",
+  "architecture": "yolo11n",
+  "initialization": "yolo11n-upstream",
+  "epochs": 2,
+  "imgsz": 640,
+  "batch": 8,
+  "workers": 2,
+  "seed": 42,
+  "optimizer": "AdamW",
+  "learning_rate": 0.001,
+  "preserve_classifier": true,
+  "warmup_epochs": 1,
+  "amp": false,
+  "kind": "pilot"
+}

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.0-dev
+
+- Added measured CUDA training configuration, preservation of pretrained classifier rows, and a verified optimizer checkpoint resume.
+- Added licensed public KITTI evaluation and a separate road-scene demonstration collection with per-asset provenance.
+- Added registered-model YOLO11 detection for images and video, authenticated persistent analysis jobs, and versioned JSON results.
+- Added Analysis Studio in English, French and Korean with model eligibility checks, progress, cancellation, overlays and result export.
+
 ## v0.2.0-dev
 
 - Added licensed COCO fallback acquisition, BDD100K import and conversion, seeded subset selection, split verification and storage guards.

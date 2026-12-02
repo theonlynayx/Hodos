@@ -6,4 +6,4 @@ The implemented [YOLO11 research workflow](training-workflow.md) produced a [CUD
 
 Production eligibility requires a Hodos-trained or fine-tuned checkpoint, a reproducible run record, data and weight provenance, documented licensing, and validation on an independent sample. Baselines use a separate designation. Load serialized weights only from sources the operator has explicitly trusted and verified.
 
-Start with 640 px inputs, fixed seeds, early stopping and mixed precision after compatibility testing. Estimate run time from a measured smoke run. Plan real data and independent Jinju observations using the [acquisition guide](../datasets/index.md). Record model behavior in a [model card](model-card.md).
+Start with 640 px inputs, fixed seeds and early stopping. Measure throughput and numeric stability before choosing precision. Use the [independent public road-scene protocol](../datasets/public-road-scenes.md) and record model behavior in a [model card](model-card.md).

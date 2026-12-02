@@ -1,0 +1,9 @@
+{
+  "id": "coco2017-yolo11n-main-eval",
+  "dataset_id": "coco2017-road-main",
+  "architecture": "yolo11n",
+  "imgsz": 640,
+  "batch": 16,
+  "workers": 2,
+  "seed": 42
+}

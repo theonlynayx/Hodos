@@ -7,6 +7,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from hodos.datasets import acquire_coco_annotations, import_bdd, prepare, validate
+from hodos.public_data import verify_kitti
 from hodos.research import DatasetRecord, ExperimentRecord, Registry, workspace
 from hodos.training import TrainingConfig, evaluate, register_reference, train
 
@@ -35,6 +36,7 @@ def run(arguments: list[str]) -> int:
     reference.add_argument("sha256")
     training = commands.add_parser("train")
     training.add_argument("config", type=Path)
+    training.add_argument("--probe-stop-after", type=int)
     evaluation = commands.add_parser("evaluate")
     evaluation.add_argument("config", type=Path)
     evaluation.add_argument("model")
@@ -61,11 +63,19 @@ def run(arguments: list[str]) -> int:
                 args.dry_run,
             )
         case "validate":
-            result = validate(root, registry.read("datasets", args.id, DatasetRecord))
+            result = (
+                verify_kitti(root)
+                if args.id == "kitti-road-independent"
+                else validate(root, registry.read("datasets", args.id, DatasetRecord))
+            )
         case "register-reference":
             result = register_reference(root, args.architecture, args.sha256)
         case "train":
-            result = train(root, TrainingConfig.model_validate_json(args.config.read_bytes()))
+            result = train(
+                root,
+                TrainingConfig.model_validate_json(args.config.read_bytes()),
+                stop_after=args.probe_stop_after,
+            )
         case "evaluate":
             result = evaluate(
                 root, TrainingConfig.model_validate_json(args.config.read_bytes()), args.model

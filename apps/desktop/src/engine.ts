@@ -1,4 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import type { AnalysisConfig, AnalysisJob, AnalysisResult, ModelChoice } from './analysis-types';
 
 type Connection =
   | { status: 'starting' }
@@ -16,6 +17,12 @@ export type EngineError = NativeError | 'desktop_required' | 'request_failed' | 
 
 export class EngineConnectionError extends Error {
   constructor(readonly code: EngineError) {
+    super(code);
+  }
+}
+
+export class AnalysisRequestError extends Error {
+  constructor(readonly code: string) {
     super(code);
   }
 }
@@ -76,17 +83,21 @@ export async function readEngine() {
     throw new EngineConnectionError('startup_protocol');
   }
 
-  async function request<T>(
-    path: 'health' | 'version' | 'capabilities' | 'model-lab',
-    signal: AbortSignal,
-  ) {
+  async function request<T>(path: string, signal: AbortSignal, options?: RequestInit) {
     const response = await fetch(`http://127.0.0.1:${port}/v1/${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      ...options,
+      headers: { ...options?.headers, Authorization: `Bearer ${token}` },
       cache: 'no-store',
       credentials: 'omit',
       redirect: 'error',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(options?.body ? 120_000 : 15_000)]),
     });
+    if (!response.ok && (path.startsWith('analysis') || path === 'detection-models')) {
+      const error = (await response.json().catch(() => ({}))) as { detail?: unknown };
+      throw new AnalysisRequestError(
+        typeof error.detail === 'string' ? error.detail : 'request_failed',
+      );
+    }
     if (!response.ok) throw new EngineConnectionError('request_failed');
     return (await response.json()) as T;
   }
@@ -108,5 +119,22 @@ export async function readEngine() {
     modelLab(signal: AbortSignal) {
       return request<ModelLabSummary>('model-lab', signal);
     },
+    detectionModels: (signal: AbortSignal) => request<ModelChoice[]>('detection-models', signal),
+    analysisJobs: (signal: AbortSignal) => request<AnalysisJob[]>('analysis', signal),
+    startAnalysis: (file: File, configuration: AnalysisConfig, signal: AbortSignal) =>
+      request<AnalysisJob>('analysis', signal, {
+        method: 'POST',
+        body: file,
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'X-Hodos-Analysis': JSON.stringify(configuration),
+        },
+      }),
+    analysisEvents: (id: string, after: number, signal: AbortSignal) =>
+      request<AnalysisJob[]>(`analysis/${id}/events?after=${after}`, signal),
+    cancelAnalysis: (id: string, signal: AbortSignal) =>
+      request<AnalysisJob>(`analysis/${id}/cancel`, signal, { method: 'POST' }),
+    analysisResult: (id: string, signal: AbortSignal) =>
+      request<AnalysisResult>(`analysis/${id}/result`, signal),
   };
 }

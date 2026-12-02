@@ -6,4 +6,10 @@ Use the navigation to explore the planned workspaces. Fold the sidebar using the
 
 Model Lab shows registered local datasets, model lifecycle states, experiments, recorded metrics and GPU diagnostics. Use its refresh button after a CLI run to read the latest records.
 
-Project storage, observation import, scientific analysis, visualization, and recommendations are planned. See [development](../development/index.md) for startup and [storage and privacy](../project/storage-privacy.md) before collecting observations.
+## Analyze an image or video
+
+Open Analysis Studio and select a registered detector. For an experimental checkpoint, read and confirm the acknowledgment. Choose a local image or video and configure the confidence threshold and optional class filters. For videos, choose the sample rate. Use explicit CPU analysis when another Hodos task owns the GPU or CUDA is unavailable.
+
+Start the job and check progress, frame counts and errors in the job list. Cancel a pending or running job when needed. Inspect image overlays directly. For video, move the playhead through analyzed timestamps to inspect sampled frames. If you reopen the app, select the job to inspect its result and reselect the same local file to recover the preview. Export the [versioned JSON result](../architecture/detection.md) to retain the observations.
+
+Project storage, tracking, infrastructure analysis, GIS and recommendations are planned. See [development](../development/index.md) for startup and [storage and privacy](../project/storage-privacy.md) before collecting observations.

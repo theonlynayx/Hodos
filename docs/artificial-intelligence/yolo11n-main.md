@@ -1,0 +1,14 @@
+# YOLO11n main model card
+
+| Item | Detail |
+| --- | --- |
+| Model candidate | `coco2017-yolo11n-main`, YOLO11n initialized from verified Ultralytics release |
+| Intended use | Local experimental road-object detection in still images and sampled video |
+| Classes | COCO person, bicycle, motorcycle, car, bus, truck, traffic light and stop sign |
+| Data | [COCO 2017 road-object subsets](../datasets/coco2017-road.md) for training and validation. [Independent KITTI public panel](../datasets/public-road-scenes.md) for cars and trucks. |
+| Configuration | 640 px, FP32, batch 16, two workers, AdamW 0.001, seed 42 |
+| Lifecycle | Evaluated, experimental. The checkpoint completed 30 epochs and underwent comparable COCO and independent KITTI testing. It scored below the upstream reference on aggregate AP in both evaluations. See the [experiment record](../experiments/yolo11n-main.md). |
+
+Person includes appearances outside the pedestrian concept. Stop sign is a single sign subtype. The detector has no rider, pavement, crosswalk, sidewalk or other general infrastructure class. Varied weather, lighting, geography, camera motion and occlusion can affect performance. The independent panel measures two classes in its observed domain. The qualitative demo collection supplies functional evidence. Jinju performance requires a future study.
+
+The [licensing decision](../decisions/0003-licensing.md) documents Ultralytics and model artifact considerations.
