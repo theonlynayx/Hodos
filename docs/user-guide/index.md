@@ -19,3 +19,9 @@ Choose local media and an analysis task. The model menu shows checkpoints compat
 The result shows unique track IDs separately from directional passages. Select a track to inspect duration, average confidence and observed time in regions. Change the mask opacity or hide mask, box or trajectory layers as needed. Semantic results list classes predicted in the selected frame and classes outside the model taxonomy. Treat unobserved classes as unknown when interpreting infrastructure. See the [tracking and segmentation contract](../architecture/tracking-and-segmentation.md).
 
 Project storage, fused infrastructure analysis, GIS and recommendations are planned. See [development](../development/index.md) for startup and [storage and privacy](../project/storage-privacy.md) before collecting observations.
+
+## Inspect a scene
+
+Choose Scene understanding, a trained instance model and a semantic model. The instance boxes supply objects by default. Select an additional trained detector when you want visible comparison evidence. For a video, set the camera mode and semantic interval. Aged masks can support fixed-camera review with an age label. Mobile and unknown modes only use semantic masks from the sampled frame.
+
+Inspect a relationship to highlight its source patch or choose a persistent observation to seek to its start. The models and limitations panel documents provenance and interpretation limits. Export scene analysis as version 3 JSON.

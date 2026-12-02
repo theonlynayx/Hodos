@@ -10,9 +10,16 @@ export interface ModelChoice {
   model: AnalysisModel;
   classes: Array<{ id: number; name: string; model_id: number }>;
   tasks: AnalysisTask[];
+  preferred?: boolean;
 }
 
-export type AnalysisTask = 'detect' | 'track' | 'instance' | 'track_instance' | 'semantic';
+export type AnalysisTask =
+  | 'detect'
+  | 'track'
+  | 'instance'
+  | 'track_instance'
+  | 'semantic'
+  | 'scene';
 export type CameraMode = 'stationary' | 'mobile' | 'unknown';
 export type ScenePoint = [number, number];
 export interface CountingLine {
@@ -57,6 +64,12 @@ export interface AnalysisConfig {
   task?: AnalysisTask;
   camera_mode?: CameraMode;
   tracking?: { lines: CountingLine[]; regions: CountingRegion[]; lost_seconds?: number };
+  scene?: {
+    semantic_model_id: string;
+    detector_model_id?: string;
+    semantic_interval_seconds: number;
+    semantic_max_age_seconds: number;
+  };
 }
 
 export interface AnalysisJob {
@@ -96,6 +109,53 @@ export interface DetectionFrame {
     data: string;
     observed_canonical_ids: number[];
   } | null;
+  scene?: SceneFrame | null;
+}
+
+export type SceneState =
+  | 'observed'
+  | 'uncertain'
+  | 'not_detected'
+  | 'unknown'
+  | 'unsupported'
+  | 'not_applicable';
+export interface SceneObservation {
+  id: string;
+  kind: string;
+  state: SceneState;
+  completeness: 'complete' | 'partial' | 'unavailable';
+  object_ids: number[];
+  track_ids: number[];
+  models: string[];
+  region: string | null;
+  reasons: string[];
+  surface?: {
+    label: string | null;
+    fraction: number | null;
+    sample_box: [number, number, number, number];
+    anchor: ScenePoint;
+  } | null;
+}
+export interface SceneFrame {
+  identity: { index: number; seconds: number | null };
+  stages: Record<string, { status: string; code?: string | null }>;
+  semantic: { status: 'current' | 'aged' | 'unavailable'; age_seconds: number | null };
+  objects: Array<{ id: number; association: string; track_id: number | null }>;
+  observations: SceneObservation[];
+}
+export interface SceneResult {
+  models: Record<string, AnalysisModel & { limits: string[]; reliability: Record<string, number> }>;
+  capabilities: Record<string, SceneState>;
+  events: Array<{
+    id: number;
+    kind: string;
+    state: SceneState;
+    start_seconds: number;
+    end_seconds: number;
+    duration_seconds: number;
+    track_ids: number[];
+  }>;
+  limits: string[];
 }
 
 export interface AnalysisResult {
@@ -107,6 +167,7 @@ export interface AnalysisResult {
     bytes: number;
     sha256: string;
     duration_seconds: number | null;
+    fps?: number | null;
     format: string;
   } | null;
   frames: DetectionFrame[];
@@ -132,4 +193,5 @@ export interface AnalysisResult {
       seconds: number;
     }>;
   } | null;
+  scene?: SceneResult | null;
 }

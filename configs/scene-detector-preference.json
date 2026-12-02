@@ -1,0 +1,5 @@
+{
+  "model_id": "coco2017-yolo11n-v05-lower-lr",
+  "evaluation_id": "coco2017-yolo11n-v05-lower-lr-eval",
+  "selection_basis": "COCO development comparison against the previous Hodos detector. AP50-95 improved for all eight classes, person and traffic-light recall improved, and bicycle recall stayed flat. Car, bus and truck recall fell. The selected detector remains experimental."
+}

@@ -194,6 +194,19 @@
   border-top: 1px solid var(--line);
   padding: 12px 0;
 }
+.scene-evidence {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.scene-observation {
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: 10px;
+}
+.scene-evidence p {
+  margin: 2px 0;
+}
 .studio-detections h3 {
   font-weight: 650;
   margin: 8px 0;

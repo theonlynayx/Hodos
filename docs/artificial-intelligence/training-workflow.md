@@ -103,3 +103,13 @@ engine/.venv/Scripts/python.exe -m hodos.tracking_eval evaluate
 ```
 
 For a random initialization YOLO11n-seg control, set `initialization` to null and `preserve_classifier` to false in a separate configuration. Use the existing YOLO `research resume <id>` workflow for interrupted instance training. Resume interrupted SegFormer training with `python -m hodos.semantic_training <original-config> --resume`. The last semantic checkpoint includes optimizer state and the best checkpoint includes only the model and identity metadata. Each resumed run checks the saved checksum and original data manifest. See the [measured tracking and segmentation experiments](../experiments/tracking-and-segmentation.md).
+
+## Full-size detector rate control and scene checks
+
+```powershell
+node scripts/hodos.mjs research train configs/yolo11n-v05-lower-lr-main.json
+node scripts/hodos.mjs research evaluate configs/yolo11n-v05-lower-lr-eval.json coco2017-yolo11n-v05-lower-lr
+engine/.venv/Scripts/python.exe tests/scene-real.py --device cpu
+```
+
+The real-media check uses the recorded public demonstration checksums. Set `--device cuda` to verify the model adapters on the GPU and `--detector` to select the optional trained detector for the comparison scenes. Keep the CLI results and the native Windows test results as qualitative evidence. See the [detector rate-control report](../experiments/yolo11n-v05-rate-control.md).

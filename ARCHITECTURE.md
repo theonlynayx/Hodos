@@ -8,6 +8,8 @@ The analysis endpoint stages uploads into app-managed local storage and enqueues
 
 The same queue supports ByteTrack and the instance and semantic inference adapters. Combined instance tracking reuses YOLO11n-seg predictions. See the [tracking and segmentation contract](docs/architecture/tracking-and-segmentation.md).
 
+Scene jobs coordinate these adapters over one decoded source and append a versioned spatial and temporal evidence layer. See the [scene fusion contract](docs/architecture/scene-fusion.md).
+
 The research CLI owns dataset preparation, run execution and checkpoint verification. It writes separate local JSON registry records for datasets, models and experiments. The authenticated Model Lab endpoint returns these statuses and aggregate metrics. Raw media, checkpoint files and private experiment paths stay on the engine side of the boundary.
 
 See the [desktop boundary](docs/architecture/index.md), [project format](schemas/README.md), and [decisions](docs/decisions/index.md).

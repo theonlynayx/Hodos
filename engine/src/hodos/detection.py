@@ -1,5 +1,6 @@
 """Offline model resolution, image orientation, video sampling and detection."""
 
+import json
 from collections.abc import Callable
 from contextlib import contextmanager
 from importlib import import_module, metadata
@@ -22,6 +23,8 @@ from hodos.detection_types import (
 )
 from hodos.instance_masks import mask_contours
 from hodos.research import ExperimentRecord, ModelRecord, Registry, now, sha256
+from hodos.scene import FAILURES, SceneSession
+from hodos.scene_types import FrameIdentity, ModelRole, SceneModel
 from hodos.semantic import PALETTE, semantic_predictor
 from hodos.semantic_data import IGNORE, NAMES, SUPPORTED, TAXONOMY, UNSUPPORTED
 from hodos.tracking import TrackSession
@@ -102,7 +105,15 @@ def model_tasks(model: ModelRecord) -> tuple[str, ...]:
     if model.task == "detect" and model.architecture in {"yolo11n", "yolo11s"}:
         return "detect", "track"
     if model.task == "segment" and model.architecture == "yolo11n-seg":
-        return "instance", "track_instance"
+        return (
+            ("instance", "track_instance")
+            if model.status == "pretrained_reference"
+            else (
+                "instance",
+                "track_instance",
+                "scene",
+            )
+        )
     if model.task == "segment" and model.architecture == "segformer-b0":
         return ("semantic",)
     return ()
@@ -140,6 +151,12 @@ def resolve_model(root: Path, config: DetectionConfig) -> tuple[ModelRecord, Pat
 
 
 def available_models(root: Path) -> list[dict]:
+    try:
+        preferred = json.loads((root / "configs/scene-detector-preference.json").read_bytes())[
+            "model_id"
+        ]
+    except (OSError, ValueError, KeyError, TypeError):
+        preferred = None
     items = []
     for model in Registry(root).listing("models"):
         if (
@@ -158,11 +175,67 @@ def available_models(root: Path) -> list[dict]:
                 "classes": [
                     item | {"color": "#{:02x}{:02x}{:02x}".format(*PALETTE[item["model_id"]])}
                     for item in classes
-                ],
+                ]
+                if model.architecture == "segformer-b0"
+                else classes,
                 "tasks": model_tasks(model),
+                "preferred": (
+                    model.id == preferred
+                    and model.task == "detect"
+                    and model.status in {"trained", "evaluated", "production_approved"}
+                ),
             }
         )
     return items
+
+
+def scene_sources(root: Path, config: DetectionConfig):
+    if config.scene is None:
+        return {}
+    sources = {}
+    for role, key in (
+        ("semantic", config.scene.semantic_model_id),
+        ("detector", config.scene.detector_model_id),
+    ):
+        if key is None:
+            continue
+        if role == "semantic":
+            adapter = config.model_copy(
+                update={
+                    "model_id": key,
+                    "task": "semantic",
+                    "classes": [],
+                    "scene": None,
+                }
+            )
+        else:
+            adapter = config.model_copy(
+                update={
+                    "model_id": key,
+                    "task": "track" if config.kind == "video" else "detect",
+                    "scene": None,
+                    "image_size": 640,
+                }
+            )
+        resolved = resolve_model(root, adapter)
+        if resolved[0].status == "pretrained_reference":
+            raise MediaError("scene_trained_models")
+        sources[role] = (adapter, *resolved)
+    return sources
+
+
+def semantic_taxonomy(classes: list[dict], snapshot: ModelSnapshot) -> dict:
+    return {
+        "version": TAXONOMY,
+        "classes": [
+            item | {"color": "#{:02x}{:02x}{:02x}".format(*PALETTE[item["model_id"]])}
+            for item in classes
+        ],
+        "ignore_index": IGNORE,
+        "unsupported": UNSUPPORTED,
+        "unobserved": ("not_detected", "unknown", "outside_observable_area"),
+        "checkpoint": snapshot.checkpoint_sha256,
+    }
 
 
 def original_box(values: list[float], width: int, height: int) -> Box | None:
@@ -319,10 +392,16 @@ def analyze(
     progress: Callable[[int, int, int | None, int], bool],
     digest: str | None = None,
     expected_model: ModelSnapshot | None = None,
+    expected_scene_models: dict[ModelRole, ModelSnapshot] | None = None,
 ) -> AnalysisResult:
     model, weights, classes = resolve_model(root, config)
     snapshot = model_snapshot(model)
     if expected_model is not None and snapshot != expected_model:
+        raise MediaError("checkpoint_changed")
+    auxiliary = scene_sources(root, config)
+    if expected_scene_models is not None and expected_scene_models != {
+        role: model_snapshot(spec[1]) for role, spec in auxiliary.items()
+    }:
         raise MediaError("checkpoint_changed")
     started = now()
     source = None
@@ -331,6 +410,7 @@ def analyze(
     errors: list[str] = []
     runtime = {"python": python_version(), "device": config.device}
     tracker = None
+    scene_session: SceneSession | None = None
     segment = config.task == "semantic"
     tracked = config.task in {"track", "track_instance"}
     decoded = detections = 0
@@ -340,24 +420,74 @@ def analyze(
         if not progress(decoded, len(frames), total, detections):
             raise StopAnalysis
 
-    def start_predictor():
-        if segment:
+    def start_adapter(adapter, weight, taxonomy):
+        if adapter.task == "semantic":
             try:
                 predict, info = semantic_predictor(
-                    weights,
-                    "cuda:0" if config.device == "cuda" else "cpu",
-                    config.classes,
+                    weight,
+                    "cuda:0" if adapter.device == "cuda" else "cpu",
+                    adapter.classes,
                 )
             except ModuleNotFoundError as exc:
                 raise MediaError("inference_dependencies") from exc
-            return predict, {"python": python_version()} | info
-        return inference_runtime(root, config, weights, classes)
+            return (lambda image, *_: predict(image)), {"python": python_version()} | info
+        return inference_runtime(root, adapter, weight, taxonomy)
 
-    def predict_frame(predict, image, index, width, height, at=None, clock=None):
+    def start_predictor(total):
+        nonlocal scene_session
+        if config.scene is None:
+            return start_adapter(config, weights, classes)
+        primary = config.model_copy(
+            update={
+                "task": "track_instance" if config.kind == "video" else "instance",
+                "scene": None,
+            }
+        )
+        specs = {"instance": (primary, model, weights, classes), **auxiliary}
+        predictors = {}
+        failures = {}
+        provenance = {}
+        info = {"python": python_version(), "device": config.device}
+        for role, (adapter, active_model, weight, taxonomy) in specs.items():
+            metrics = active_model.metrics
+            scope = (
+                "KITTI semantic held-out test; per-class IoU has class-dependent support"
+                if role == "semantic"
+                else "COCO development validation; experimental checkpoint"
+            )
+            if role == "semantic" and active_model.id == "kitti-segformer-b0-main":
+                metrics = metrics | {"road_iou": 0.7607, "sidewalk_iou": 0.2675}
+            provenance[role] = SceneModel(
+                **model_snapshot(active_model).model_dump(),
+                limits=active_model.limitations,
+                reliability=metrics,
+                reliability_scope=scope,
+            )
+            tick(total)
+            try:
+                predictors[role], details = start_adapter(adapter, weight, taxonomy)
+                info.update({f"{role}.{key}": value for key, value in details.items()})
+            except FAILURES as exc:
+                failures[role] = str(exc) if isinstance(exc, MediaError) else type(exc).__name__
+        scene_session = SceneSession(config, predictors, failures, provenance)
+        return None, info
+
+    def predict_frame(predict, image, index, width, height, at=None, clock=None, total=None):
+        if scene_session is not None:
+            assert source is not None
+            identity = FrameIdentity(
+                source_sha256=source.sha256,
+                index=index,
+                seconds=at,
+                clock=clock,
+                width=width,
+                height=height,
+            )
+            return scene_session.frame(identity, image, lambda: tick(total))
         semantic = None
         if segment:
             boxes = []
-            semantic = SemanticLayer.model_validate(predict(image))
+            semantic = SemanticLayer.model_validate(predict(image, width, height))
         else:
             boxes = predict(image, width, height)
         if tracker is not None and at is not None:
@@ -381,9 +511,9 @@ def analyze(
         tick(None)
         if config.kind == "image":
             image, source = image_inputs(path, digest)
-            predict, runtime = start_predictor()
+            predict, runtime = start_predictor(1)
             tick(1)
-            frame = predict_frame(predict, image, 0, image.width, image.height)
+            frame = predict_frame(predict, image, 0, image.width, image.height, total=1)
             decoded, detections = 1, len(frame.detections)
             frames.append(frame)
             tick(1)
@@ -391,7 +521,10 @@ def analyze(
             with video_capture(path) as (capture, cv, fps, total):
                 if total and min(total, int(total / fps * config.sample_hz)) > MAX_SAMPLES:
                     raise MediaError("sample_limit")
-                predict, runtime = start_predictor()
+                predict, runtime = start_predictor(total)
+                if scene_session is not None:
+                    scene_session.start_tracking(fps)
+                    runtime["tracker"] = "Ultralytics ByteTrack"
                 if tracked:
                     tracker = TrackSession(
                         config.tracking, config.camera_mode, min(fps, config.sample_hz)
@@ -431,7 +564,9 @@ def analyze(
                     if at + 1e-6 >= sample_at:
                         if len(frames) >= MAX_SAMPLES:
                             raise MediaError("sample_limit")
-                        frame = predict_frame(predict, image, index, width, height, at, clock)
+                        frame = predict_frame(
+                            predict, image, index, width, height, at, clock, total
+                        )
                         detections += len(frame.detections)
                         frames.append(frame)
                         sample_at = (int(at * config.sample_hz + 1e-6) + 1) / config.sample_hz
@@ -451,8 +586,25 @@ def analyze(
     except (OSError, RuntimeError, ValueError) as exc:
         errors.append("inference_failed")
         raise MediaError("inference_failed") from exc
+    if scene_session is not None:
+        if status == "completed" and not any(
+            scene_session.stage_counts.get(role, {}).get("ok", 0)
+            for role in ("instance", "detector", "semantic")
+        ):
+            status = "failed"
+            errors.append("scene_models_failed")
+        if any(counts.get("failed") for counts in scene_session.stage_counts.values()):
+            warnings.append("scene_partial_outputs")
+        tracker = scene_session.tracker
+    semantic_info = (
+        semantic_taxonomy(auxiliary["semantic"][3], model_snapshot(auxiliary["semantic"][1]))
+        if "semantic" in auxiliary
+        else semantic_taxonomy(classes, snapshot)
+        if segment
+        else None
+    )
     return AnalysisResult(
-        schema_version=1 if config.task == "detect" else 2,
+        schema_version=3 if config.scene is not None else 1 if config.task == "detect" else 2,
         id=run_id,
         source=source,
         model=snapshot,
@@ -466,14 +618,6 @@ def analyze(
         warnings=warnings,
         errors=errors,
         tracking=tracker.finish(status) if tracker else None,
-        semantic_taxonomy={
-            "version": TAXONOMY,
-            "classes": classes,
-            "ignore_index": IGNORE,
-            "unsupported": UNSUPPORTED,
-            "unobserved": ("not_detected", "unknown", "outside_observable_area"),
-            "checkpoint": snapshot.checkpoint_sha256,
-        }
-        if segment
-        else None,
+        semantic_taxonomy=semantic_info,
+        scene=scene_session.finish(status) if scene_session is not None else None,
     )

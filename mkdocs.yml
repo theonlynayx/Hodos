@@ -16,11 +16,15 @@ nav:
   - Project:
       - Overview: project/index.md
       - Storage and privacy: project/storage-privacy.md
+      - Known issues: project/known-issues.md
   - Architecture:
       - Overview: architecture/index.md
       - Detection and results: architecture/detection.md
       - Tracking and segmentation: architecture/tracking-and-segmentation.md
-  - Development: development/index.md
+      - Scene fusion: architecture/scene-fusion.md
+  - Development:
+      - Workflow: development/index.md
+      - Engineering journal: development/journal.md
   - Artificial intelligence:
       - Strategy: artificial-intelligence/index.md
       - Model card: artificial-intelligence/model-card.md
@@ -41,6 +45,8 @@ nav:
       - YOLO11n pilot: experiments/yolo11n-pilot.md
       - YOLO11n main: experiments/yolo11n-main.md
       - Tracking and segmentation: experiments/tracking-and-segmentation.md
+      - Research journal: experiments/journal.md
+      - Detector rate control: experiments/yolo11n-v05-rate-control.md
   - Validation:
       - Verification: validation/index.md
       - Validation report: validation/validation-report.md
@@ -49,9 +55,11 @@ nav:
       - Phase C: validation/phase-c.md
       - Phase D: validation/phase-d.md
       - Phase E: validation/phase-e.md
+      - Phase F: validation/phase-f.md
   - Decisions:
       - Index: decisions/index.md
       - Local engine: decisions/0001-local-engine.md
       - Project format: decisions/0002-project-format.md
       - Licensing: decisions/0003-licensing.md
+      - Scene evidence: decisions/0004-scene-evidence.md
   - User guide: user-guide/index.md

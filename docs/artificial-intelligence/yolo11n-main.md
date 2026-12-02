@@ -11,4 +11,8 @@
 
 Person includes appearances outside the pedestrian concept. Stop sign is a single sign subtype. The detector has no rider, pavement, crosswalk, sidewalk or other general infrastructure class. Varied weather, lighting, geography, camera motion and occlusion can affect performance. The independent panel measures two classes in its observed domain. The qualitative demo collection supplies functional evidence. Jinju performance requires a future study.
 
+## Phase F experimental preference
+
+`coco2017-yolo11n-v05-lower-lr` uses the same architecture, class mapping and development data with AdamW initialized at 0.00025. It is the preferred trained detector for local experimental analysis. The [controlled comparison](../experiments/yolo11n-v05-rate-control.md) records its checkpoint hashes, aggregate and class-specific gains, and recall losses for cars, buses and trucks. Independent KITTI metrics on this card belong to `coco2017-yolo11n-main`. The newer detector ran on permitted public scenes for qualitative verification.
+
 The [licensing decision](../decisions/0003-licensing.md) documents Ultralytics and model artifact considerations.

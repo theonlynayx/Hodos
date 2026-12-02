@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.5.0-dev
+
+- Added same-source frame synchronization, optional detector fusion with trained object and semantic models, and bounded semantic reuse for fixed cameras.
+- Added original-coordinate spatial evidence, timestamped observations, persistent events and version 3 scene exports.
+- Extended Analysis Studio with scene model selection, synchronized overlays, evidence inspection and model provenance.
+- Completed the 30-epoch learning-rate control on the full COCO development split and selected a preferred experimental YOLO11n detector using class-level AP and recall.
+
 ## v0.4.0-dev
 
 - Added anonymous ByteTrack, stationary camera lines and polygonal regions, track lifecycle, directional passages and observed dwell.

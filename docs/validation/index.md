@@ -1,5 +1,5 @@
 # Validation
 
-Use PASS, CONDITIONAL PASS, FAIL, and NOT TESTED. A conditional pass records an outstanding prerequisite. Include the environment, exact command or procedure, observed outcomes and evidence location. See [Phase A](phase-a.md), [Phase B](phase-b.md), [Phase C](phase-c.md), [Phase D](phase-d.md), [Phase E](phase-e.md), and the [scientific validation template](validation-report.md).
+Use PASS, CONDITIONAL PASS, FAIL, and NOT TESTED. A conditional pass records an outstanding prerequisite. Include the environment, exact command or procedure, observed outcomes and evidence location. See [Phase A](phase-a.md), [Phase B](phase-b.md), [Phase C](phase-c.md), [Phase D](phase-d.md), [Phase E](phase-e.md), [Phase F](phase-f.md), and the [scientific validation template](validation-report.md).
 
 Scientific validation requires genuinely independent observations. Report sampling, annotation quality, held-out groups, per-class results, realistic failure cases and the implications for reported indices. Preserve missed detections and label uncertainty. Compare candidates under the same evaluation contract. A successful build does not establish graphical runtime, a hardware listing does not establish CUDA computation, and a training smoke test does not establish independent performance.

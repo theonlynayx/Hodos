@@ -7,7 +7,7 @@ from pathlib import Path
 from threading import Event, Thread
 from uuid import uuid4
 
-from hodos.detection import MediaError, analyze, model_snapshot, resolve_model
+from hodos.detection import MediaError, analyze, model_snapshot, resolve_model, scene_sources
 from hodos.detection_types import DetectionConfig, JobStatus, JobView, Progress
 from hodos.gpu_lock import GpuBusy, gpu_lease, runtime_lease
 from hodos.research import now, storage_guard, within, write_json
@@ -64,6 +64,10 @@ class AnalysisJobs:
             status="pending",
             configuration=config,
             model=model_snapshot(model),
+            scene_models={
+                role: model_snapshot(spec[1])
+                for role, spec in scene_sources(self.root, config).items()
+            },
             progress=Progress(updated_at=now()),
         )
         directory = self.job_directory(job.id)
@@ -233,6 +237,7 @@ class AnalysisJobs:
                 job.configuration,
                 publish,
                 expected_model=job.model,
+                expected_scene_models=job.scene_models if job.configuration.scene else None,
             )
             try:
                 storage_guard(self.root, 128 * 1024**2)

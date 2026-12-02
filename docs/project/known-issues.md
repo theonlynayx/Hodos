@@ -1,0 +1,9 @@
+# Known issues
+
+| Scope | Known limitation |
+| --- | --- |
+| Detection and masks | The checkpoints remain experimental. The preferred detector gained AP on COCO and lost recall on cars, buses and trucks at the reported summary points. Consult the [controlled comparison](../experiments/yolo11n-v05-rate-control.md) and [segmentation experiments](../experiments/tracking-and-segmentation.md) for the measured limits. |
+| Tracking and counting | Fragmentation and ID switches affect identity, duration and counts. Public stationary counts have functional evidence. Annotated stationary counting accuracy remains open. |
+| Scene interpretation | Curbs and crosswalks are outside the selected semantic taxonomy. Physical speeds, distances and local performance in Jinju require separate evidence. |
+| Fusion and time | No independent public dataset currently measures the accuracy of Hodos's fused relationships. Low-IoU duplicates can survive association. Camera mode is operator-supplied, and apparent stationary counts have unverified accuracy. |
+| Distribution | Repository and model distribution licensing review remains open. See the [licensing decision](../decisions/0003-licensing.md). |

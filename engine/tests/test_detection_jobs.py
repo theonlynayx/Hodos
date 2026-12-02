@@ -251,7 +251,7 @@ def test_persistent_events_cancellation_failure_and_result_export(tmp_path, monk
     gate = Event()
     started = Event()
 
-    def analyze_fixture(root, key, path, config, progress, expected_model=None):
+    def analyze_fixture(root, key, path, config, progress, expected_model=None, **kwargs):
         assert expected_model is not None
         if path.read_bytes() == b"broken":
             raise MediaError("video_decode")

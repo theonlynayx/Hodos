@@ -162,7 +162,7 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.4.0.dev0');
+  assert.equal(visible.version, '0.5.0.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 
@@ -348,6 +348,71 @@ try {
       writeFileSync(join(profile, 'semantic.png'), Buffer.from(semanticShot.data, 'base64'));
       studio = { ...studio, trackedIdentities: rows, geometry: 2, instanceMasks: true,
         semanticMasks: true, phaseEOutput: profile };
+
+      await configure('scene', 'coco2017-yolo11n-seg-main');
+      await select('[data-scene-detector]', 'coco2017-yolo11n-main');
+      await evaluate("document.querySelector('.studio-controls > .studio-check input').click()");
+      await start();
+      await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('[data-scene-mask=current]') && document.querySelector('.studio-semantic-overlay')?.naturalWidth > 0)"),
+        60000, 'native synchronized still-image scene fusion');
+      assert.equal(await hasOverlay(), true);
+      const selectable = await evaluate("document.querySelector('[data-scene-observation] option:nth-child(2)')?.value");
+      assert.ok(selectable);
+      await select('[data-scene-observation]', selectable);
+      await until(() => evaluate("Boolean(document.querySelector('[data-scene-observation-detail]'))"),
+        5000, 'selected scene relationship');
+      const sceneShot = await message('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(profile, 'scene.png'), Buffer.from(sceneShot.data, 'base64'));
+      const beforeSceneExport = new Set(readdirSync(downloads));
+      await evaluate("document.querySelector('.studio-review .icon-button').click()");
+      const sceneFile = await until(
+        () => readdirSync(downloads).find((file) => file.endsWith('.json') && !beforeSceneExport.has(file)),
+        10000, 'version 3 scene export',
+      );
+      const sceneExport = JSON.parse(readFileSync(join(downloads, sceneFile), 'utf8'));
+      assert.equal(sceneExport.schema_version, 3);
+      assert.equal(Object.keys(sceneExport.scene.models).length, 3);
+      assert.equal(sceneExport.frames[0].scene.semantic.origin.source_sha256, sceneExport.source.sha256);
+      assert.ok(sceneExport.frames[0].scene.objects.some((object) => object.association === 'matched'));
+
+      await choose(streetClip);
+      await select('[data-analysis-camera]', 'stationary');
+      await number('[data-analysis-sample]', '5');
+      await draw('region', [[0.08, 0.76], [0.92, 0.76], [0.92, 0.998], [0.08, 0.998]]);
+      await start();
+      await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=running]'))"),
+        15000, 'native scene job in progress');
+      await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('[data-scene-event]') && document.querySelector('[data-analysis-frame]'))"),
+        120000, 'native video tracking, semantic fusion and temporal observations');
+      await evaluate(`(() => {
+        const video = document.querySelector('.studio-media video');
+        video.pause();
+        video.currentTime = 0.1;
+      })()`);
+      await until(() => evaluate("!document.querySelector('.studio-semantic-overlay')"),
+        5000, 'scene overlay hidden between sampled source frames');
+      const second = await evaluate("document.querySelector('[data-analysis-frame] option:nth-child(2)').value");
+      await select('[data-analysis-frame]', second);
+      await until(() => evaluate("Boolean(document.querySelector('[data-scene-mask=aged]') && document.querySelector('.studio-semantic-overlay')?.naturalWidth > 0)"),
+        5000, 'explicit aged mask aligned at sampled video timestamp');
+      const aligned = await evaluate(`(() => {
+        const video = document.querySelector('.studio-media video').getBoundingClientRect();
+        const mask = document.querySelector('.studio-semantic-overlay').getBoundingClientRect();
+        return ['left', 'top', 'width', 'height'].every(key => Math.abs(video[key] - mask[key]) < 2);
+      })()`);
+      assert.equal(aligned, true);
+      await choose(videoFixture);
+      await select('[data-analysis-camera]', 'mobile');
+      await number('[data-analysis-sample]', '20');
+      await start();
+      await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=running]'))"),
+        15000, 'mobile scene job ready to cancel');
+      await evaluate("document.querySelector('[data-analysis-cancel]').click()");
+      await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=cancelled]'))"),
+        20000, 'scene cancellation in the native Studio');
+      studio = { ...studio, sceneModels: Object.keys(sceneExport.scene.models).length,
+        sceneExport: true, sceneObservation: true, sceneProgress: true, sceneAlignment: aligned,
+        sceneBetweenSamplesHidden: true, sceneCancellation: true };
     }
   }
 

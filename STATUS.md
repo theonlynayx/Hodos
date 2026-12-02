@@ -10,4 +10,6 @@ Phase D passed the [acceptance checks](docs/validation/phase-d.md). The RTX 5070
 
 Phase E passed the [acceptance checks](docs/validation/phase-e.md). It adds anonymous ByteTrack sessions, fixed-camera counting, trained YOLO11n instance masks and trained SegFormer B0 semantic masks. Both main runs completed. Their measured accuracy and the public tracking panel's ID errors limit the models to experimental use. See the [experiment evidence](docs/experiments/tracking-and-segmentation.md).
 
+Phase F passed the [acceptance checks](docs/validation/phase-f.md). The synchronized scene job records spatial and temporal evidence with explicit uncertainty in native Windows and version 3 exports. The full reduced-rate YOLO11n experiment improved aggregate COCO development AP and produced the preferred experimental detector. The [controlled comparison](docs/experiments/yolo11n-v05-rate-control.md) preserves the original detector evidence and documents class-level recall tradeoffs.
+
 Project persistence and GIS remain upcoming. Repository licensing, DQI methodology, and a matching BDD100K detection label archive remain unresolved. The Jinju academic case study is deferred beyond current development acceptance.

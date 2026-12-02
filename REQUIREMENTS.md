@@ -19,7 +19,9 @@
 | LAB-01 | Local model, dataset, and experiment records with minimal read-only desktop visibility | Registry and API tests, Model Lab frontend and Windows native smoke |
 | AI-02 | Detect road users, track/count, segment relevant classes and preserve unknown observations | Phases D and E, real YOLO11 inference, ByteTrack, original-coordinate instance contours and indexed semantic masks |
 | AI-03 | Train YOLO11 instance segmentation and semantic segmentation in Hodos and retain real evaluation | Phase E COCO mask comparison and held-out KITTI pixel evaluation |
+| AI-04 | Fuse boxes, instance contours, trajectories and semantic evidence with canonical frame identity | Phase F same-source binding, deterministic association, partial-stage behavior and native scene checks |
 | SCI-02 | Preserve benchmark scopes, annotation provenance and comparable tracking and mask metrics | Phase E KITTI identity panel, COCO mask conversion audit, KITTI semantic split audit and per-class results |
+| SCI-03 | Preserve geometric provenance, time gaps, uncertainty, unsupported classes and camera limitations in scene observations | Phase F version 3 scene results and fixed, mobile and unknown camera verification |
 | RES-01 | Provenanced traffic statistics, trajectories and spatial relationships with calibration controls | Phase E stationary line/ROI counting contract and mobile restrictions. Calibrated physical measurements follow. |
 | RISK-01 | Configurable SRRI, missing-data policy, sensitivity analysis and independent DQI | Planned formula and sensitivity tests, study review |
 | REC-01 | Evidence-linked priorities and improvement recommendations, GIS view and structured exports | Planned review and export round trip |

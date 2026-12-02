@@ -4,13 +4,14 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from hodos.scene_types import ModelRole, ModelSnapshot, SceneConfig, SceneFrame, SceneResult
 from hodos.tracking_types import CameraMode, TrackingConfig, TrackingResult
 
 type JobStatus = Literal[
     "pending", "running", "cancelling", "cancelled", "completed", "failed", "interrupted"
 ]
 type Device = Literal["cuda", "cpu"]
-type AnalysisTask = Literal["detect", "track", "instance", "track_instance", "semantic"]
+type AnalysisTask = Literal["detect", "track", "instance", "track_instance", "semantic", "scene"]
 type Pixel = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
@@ -29,6 +30,7 @@ class DetectionConfig(BaseModel):
     task: AnalysisTask = "detect"
     camera_mode: CameraMode = "unknown"
     tracking: TrackingConfig = Field(default_factory=TrackingConfig)
+    scene: SceneConfig | None = None
 
     @model_validator(mode="after")
     def consistent(self):
@@ -37,10 +39,13 @@ class DetectionConfig(BaseModel):
         if any(value < 0 for value in self.classes) or len(set(self.classes)) != len(self.classes):
             raise ValueError("Class IDs must be unique and nonnegative")
         tracked = self.task in {"track", "track_instance"}
+        if (self.task == "scene") != (self.scene is not None):
+            raise ValueError("Scene analysis requires its model and synchronization settings")
         if tracked and self.kind != "video":
             raise ValueError("Object tracking requires video")
         if (self.tracking.lines or self.tracking.regions) and (
-            not tracked or self.camera_mode != "stationary"
+            not (tracked or (self.task == "scene" and self.kind == "video"))
+            or self.camera_mode != "stationary"
         ):
             raise ValueError("Counting geometry requires stationary-camera tracking")
         return self
@@ -99,9 +104,43 @@ class FrameResult(BaseModel):
     height: int = Field(gt=0)
     detections: list[Detection]
     semantic: SemanticLayer | None = None
+    scene: SceneFrame | None = None
 
     @model_validator(mode="after")
     def coordinate_frame(self):
+        if self.scene is not None:
+            identity = self.scene.identity
+            if (
+                identity.index,
+                identity.seconds,
+                identity.clock,
+                identity.width,
+                identity.height,
+            ) != (
+                self.frame_index,
+                self.timestamp_seconds,
+                self.timestamp_source,
+                self.width,
+                self.height,
+            ) or len(self.scene.objects) != len(self.detections):
+                raise ValueError("Scene evidence is not aligned to this frame")
+            validity = self.scene.semantic
+            if (validity.status == "unavailable") != (self.semantic is None):
+                raise ValueError("Scene semantic overlay and validity disagree")
+            origin, age = validity.origin, validity.age_seconds
+            if validity.status == "current" and origin != identity:
+                raise ValueError("Current semantic mask belongs to another frame")
+            if validity.status == "aged" and (
+                origin is None
+                or origin.index >= identity.index
+                or (origin.source_sha256, origin.width, origin.height)
+                != (identity.source_sha256, identity.width, identity.height)
+                or origin.seconds is None
+                or identity.seconds is None
+                or age is None
+                or abs(identity.seconds - origin.seconds - age) > 1e-6
+            ):
+                raise ValueError("Aged semantic mask has inconsistent provenance")
         if any(item.box.x2 > self.width or item.box.y2 > self.height for item in self.detections):
             raise ValueError("Detection exceeds its original displayed coordinate frame")
         if any(
@@ -113,16 +152,8 @@ class FrameResult(BaseModel):
         return self
 
 
-class ModelSnapshot(BaseModel):
-    id: str
-    version: str
-    architecture: str
-    lifecycle: str
-    checkpoint_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-
-
 class AnalysisResult(BaseModel):
-    schema_version: Literal[1, 2] = 1
+    schema_version: Literal[1, 2, 3] = 1
     id: str
     source: MediaInfo | None = None
     model: ModelSnapshot
@@ -137,6 +168,30 @@ class AnalysisResult(BaseModel):
     errors: list[str]
     tracking: TrackingResult | None = None
     semantic_taxonomy: dict | None = None
+    scene: SceneResult | None = None
+
+    @model_validator(mode="after")
+    def scene_sources(self):
+        if self.scene is not None and (
+            self.schema_version != 3
+            or any(
+                f.scene is None
+                or self.source is None
+                or f.scene.identity.source_sha256 != self.source.sha256
+                or (
+                    f.scene.semantic.status == "aged"
+                    and (
+                        self.configuration.camera_mode != "stationary"
+                        or self.configuration.scene is None
+                        or (f.scene.semantic.age_seconds or 0)
+                        > self.configuration.scene.semantic_max_age_seconds
+                    )
+                )
+                for f in self.frames
+            )
+        ):
+            raise ValueError("Scene output has incompatible source identities")
+        return self
 
 
 class Progress(BaseModel):
@@ -157,3 +212,4 @@ class JobView(BaseModel):
     result_available: bool = False
     error: str | None = None
     waiting_for_gpu: bool = False
+    scene_models: dict[ModelRole, ModelSnapshot] = Field(default_factory=dict)
