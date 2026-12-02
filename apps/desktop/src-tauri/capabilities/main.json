@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "Read the supervised engine connection from the main Hodos window.",
+  "windows": ["main"],
+  "permissions": ["allow-engine-connection"]
+}

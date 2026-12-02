@@ -1,3 +1,3 @@
 # Cross-component tests
 
-Keep component tests with each component. Store repeatable desktop and engine lifecycle investigations and cross-component contract tests here when introduced.
+Component tests live in `apps/desktop/tests/` and `engine/tests/`. Run `node tests/desktop-runtime.mjs` for the Windows graphical and process lifecycle check after building the embedded executable. See the [development guide](../docs/development/index.md).

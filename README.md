@@ -10,4 +10,11 @@ Hodos is a local-first desktop research application for road safety assessment w
 - [Research methodology](docs/scientific-methodology/index.md), [datasets](docs/datasets/index.md), and [validation](docs/validation/index.md)
 - [Security](SECURITY.md), [privacy and storage](docs/project/storage-privacy.md), and [licensing decision](docs/decisions/0003-licensing.md)
 
+```text
+node scripts/hodos.mjs setup
+node scripts/hodos.mjs dev
+```
+
+Install the [development prerequisites](docs/development/index.md) before running these commands.
+
 Repository licensing is an open decision. Cite the project using [CITATION.cff](CITATION.cff).

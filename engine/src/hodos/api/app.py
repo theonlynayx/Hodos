@@ -1,0 +1,72 @@
+"""Create the authenticated local HTTP service."""
+
+import logging
+from secrets import compare_digest
+from typing import Literal
+
+from fastapi import FastAPI, Request
+from pydantic import BaseModel
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.responses import JSONResponse, Response
+from starlette.types import ASGIApp
+
+from hodos import __version__
+from hodos.core.capabilities import SystemCapabilities, collect_capabilities
+from hodos.core.config import LOOPBACK, EngineSettings
+
+LOGGER = logging.getLogger(__name__)
+
+
+class Health(BaseModel):
+    status: Literal["ok"] = "ok"
+
+
+class Version(BaseModel):
+    engine: str = __version__
+    api: Literal[1] = 1
+
+
+def create_app(settings: EngineSettings) -> ASGIApp:
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    expected = b"Bearer " + settings.token.get_secret_value().encode("ascii")
+
+    @app.middleware("http")
+    async def authorize(request: Request, call_next: RequestResponseEndpoint) -> Response:
+        origin = request.headers.getlist("origin")
+        auth = request.headers.getlist("authorization")
+        if origin and origin != [settings.origin]:
+            result = JSONResponse({"detail": "origin_forbidden"}, status_code=403)
+        elif len(auth) != 1 or not compare_digest(auth[0].encode("latin-1"), expected):
+            result = JSONResponse({"detail": "unauthorized"}, status_code=401)
+            result.headers["WWW-Authenticate"] = "Bearer"
+        else:
+            try:
+                result = await call_next(request)
+            except Exception as exc:
+                LOGGER.error("request_failed", extra={"error_type": type(exc).__name__})
+                result = JSONResponse({"detail": "engine_error"}, status_code=500)
+        result.headers["Cache-Control"] = "no-store"
+        return result
+
+    @app.get("/v1/health")
+    def health() -> Health:
+        return Health()
+
+    @app.get("/v1/version")
+    def version() -> Version:
+        return Version()
+
+    @app.get("/v1/capabilities")
+    def capabilities() -> SystemCapabilities:
+        return collect_capabilities()
+
+    cors = CORSMiddleware(
+        app,
+        allow_origins=[settings.origin],
+        allow_methods=["GET"],
+        allow_headers=["Authorization"],
+        max_age=0,
+    )
+    return TrustedHostMiddleware(cors, allowed_hosts=[LOOPBACK])

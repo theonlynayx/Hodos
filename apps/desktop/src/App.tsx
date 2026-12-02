@@ -1,0 +1,333 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Activity,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Clapperboard,
+  FlaskConical,
+  FolderOpen,
+  Gauge,
+  House,
+  Map,
+  PanelLeftClose,
+  PanelLeftOpen,
+  RefreshCw,
+  ScanLine,
+  Settings,
+  ShieldAlert,
+  Signpost,
+} from 'lucide-react';
+import { applyLanguage, applyTheme, getLanguage, getTheme, languages, themes } from './preferences';
+import { useEngine } from './use-engine';
+import type { Language, Theme } from './preferences';
+import type { EngineStatus } from './use-engine';
+import type { Capabilities } from './engine';
+
+const items = [
+  { id: 'home', icon: House },
+  { id: 'project', icon: FolderOpen },
+  { id: 'media', icon: Clapperboard },
+  { id: 'studio', icon: ScanLine },
+  { id: 'analytics', icon: Activity },
+  { id: 'risk', icon: ShieldAlert },
+  { id: 'map', icon: Map },
+  { id: 'recommendations', icon: Signpost },
+  { id: 'models', icon: FlaskConical },
+  { id: 'settings', icon: Settings },
+] as const;
+
+type Page = (typeof items)[number]['id'];
+
+const links = [
+  { page: 'project', text: 'projectStep', icon: FolderOpen },
+  { page: 'media', text: 'mediaStep', icon: Clapperboard },
+  { page: 'models', text: 'modelsStep', icon: FlaskConical },
+] as const;
+
+const blankPages = {
+  project: 'projectEmpty',
+  media: 'mediaEmpty',
+  studio: 'studioEmpty',
+  analytics: 'analyticsEmpty',
+  risk: 'riskEmpty',
+  map: 'mapEmpty',
+  recommendations: 'recommendationsEmpty',
+  models: 'modelsEmpty',
+} as const;
+
+function CapabilitiesList({ data }: { data: Capabilities }) {
+  const { t, i18n } = useTranslation();
+  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
+  const gib = (bytes: number) => `${number.format(bytes / 1024 ** 3)} GiB`;
+
+  return (
+    <dl className="details">
+      <div>
+        <dt>{t('os')}</dt>
+        <dd>
+          {data.os_name} {data.os_release} · {data.architecture}
+        </dd>
+      </div>
+      <div>
+        <dt>{t('python')}</dt>
+        <dd>{data.python_version}</dd>
+      </div>
+      <div>
+        <dt>{t('cpu')}</dt>
+        <dd>{data.logical_cpus === null ? t('unknown') : number.format(data.logical_cpus)}</dd>
+      </div>
+      <div>
+        <dt>{t('memory')}</dt>
+        <dd>
+          {t('memoryValue', {
+            available: gib(data.memory_available_bytes),
+            total: gib(data.memory_total_bytes),
+          })}
+        </dd>
+      </div>
+      <div>
+        <dt>{t('gpu')}</dt>
+        <dd>{t(data.gpu.status)}</dd>
+      </div>
+      {data.gpu.devices.map((device) => (
+        <div key={device.name + device.compute_capability}>
+          <dt>{device.name}</dt>
+          <dd>{gib(device.total_memory_bytes)}</dd>
+        </div>
+      ))}
+      {data.gpu.torch_version && (
+        <p className="muted gpu-detail">
+          {t('cudaDetails', {
+            torch: data.gpu.torch_version,
+            cuda: data.gpu.cuda_runtime ?? t('unknown'),
+          })}
+        </p>
+      )}
+    </dl>
+  );
+}
+
+function Status({ state }: { state: EngineStatus }) {
+  const { t } = useTranslation();
+  return (
+    <span className={`status-pill ${state.status}`} role="status">
+      <i aria-hidden="true" />
+      {t(state.status)}
+    </span>
+  );
+}
+
+function Diagnostics({ state, refresh }: { state: EngineStatus; refresh: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <section className="panel" aria-labelledby="engine-heading">
+      <div className="panel-heading">
+        <h2 id="engine-heading">
+          <Gauge size={19} />
+          {t('engine')}
+        </h2>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={t('retry')}
+          title={t('retry')}
+          onClick={refresh}
+        >
+          <RefreshCw size={17} />
+        </button>
+      </div>
+      {state.status === 'checking' && <p className="muted">{t('checking')}…</p>}
+      {state.status === 'unavailable' && <p className="muted">{t(state.reason)}</p>}
+      {state.status === 'connected' && (
+        <>
+          <dl className="details">
+            <div>
+              <dt>{t('version')}</dt>
+              <dd>{state.version}</dd>
+            </div>
+          </dl>
+          {state.capabilities ? (
+            <CapabilitiesList data={state.capabilities} />
+          ) : (
+            <p className="muted">
+              {t(state.probeFailed ? 'capabilitiesFailed' : 'capabilitiesLoading')}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function App() {
+  const { t, i18n } = useTranslation();
+  const [page, setPage] = useState<Page>('home');
+  const [collapsed, setCollapsed] = useState(false);
+  const [theme, setTheme] = useState<Theme>(getTheme);
+  const [language, setLanguage] = useState<Language>(getLanguage);
+  const { state, refresh } = useEngine();
+  const ActiveIcon = items.find((item) => item.id === page)?.icon ?? House;
+
+  useEffect(() => applyTheme(theme), [theme]);
+  useEffect(() => {
+    applyLanguage(language);
+    void i18n.changeLanguage(language);
+  }, [language, i18n]);
+
+  return (
+    <div className={`desktop ${collapsed ? 'collapsed' : ''}`}>
+      <aside className="sidebar">
+        <div className="brand">
+          <img src="/hodos-mark.png" alt="" width="32" height="32" />
+          <span>Hodos</span>
+        </div>
+        <div className="sidebar-body">
+          <p className="sidebar-label">{t('workspace')}</p>
+          <nav aria-label={t('workspace')}>
+            {items.map(({ id, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className={`nav-item ${page === id ? 'active' : ''}`}
+                title={collapsed ? t(id) : undefined}
+                aria-label={t(id)}
+                aria-current={page === id ? 'page' : undefined}
+                onClick={() => setPage(id)}
+              >
+                <Icon size={18} strokeWidth={1.8} />
+                <span>{t(id)}</span>
+                {page === id && <ChevronRight className="nav-arrow" size={15} />}
+              </button>
+            ))}
+          </nav>
+        </div>
+        <button
+          type="button"
+          className="collapse-button"
+          onClick={() => setCollapsed((value) => !value)}
+          aria-label={t(collapsed ? 'expand' : 'collapse')}
+          title={t(collapsed ? 'expand' : 'collapse')}
+        >
+          {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          <span>{t('collapse')}</span>
+        </button>
+      </aside>
+
+      <div className="workspace">
+        <header className="topbar">
+          <div className="breadcrumbs">
+            {page !== 'home' && (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={t('home')}
+                onClick={() => setPage('home')}
+              >
+                <ChevronLeft size={18} />
+              </button>
+            )}
+            <ActiveIcon size={17} strokeWidth={1.7} />
+            <span>{t(page)}</span>
+          </div>
+          <Status state={state} />
+        </header>
+
+        <main className="workspace-body">
+          {page === 'home' && (
+            <>
+              <section className="hero">
+                <div className="hero-text">
+                  <p className="eyebrow">{t('context')}</p>
+                  <h1>{t('title')}</h1>
+                  <p className="tagline">{t('tagline')}</p>
+                  <p className="hero-description">{t('heroText')}</p>
+                </div>
+                <div className="hero-grid" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </div>
+              </section>
+              <div className="home-columns">
+                <section className="panel" aria-labelledby="workflow-heading">
+                  <div className="panel-heading">
+                    <h2 id="workflow-heading">{t('workflow')}</h2>
+                  </div>
+                  <ul className="workflow-list">
+                    {links.map(({ page: target, text, icon: Icon }) => (
+                      <li key={target}>
+                        <button type="button" onClick={() => setPage(target)}>
+                          <span className="workflow-icon">
+                            <Icon size={19} />
+                          </span>
+                          <span className="workflow-text">{t(text)}</span>
+                          <ArrowUpRight size={16} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+                <Diagnostics state={state} refresh={refresh} />
+              </div>
+            </>
+          )}
+
+          {page === 'settings' && (
+            <>
+              <h1 className="page-title">{t('settings')}</h1>
+              <div className="home-columns">
+                <section className="panel">
+                  <div className="panel-heading">
+                    <h2>{t('preferences')}</h2>
+                  </div>
+                  <div className="preference">
+                    <label htmlFor="language">{t('language')}</label>
+                    <select
+                      id="language"
+                      value={language}
+                      onChange={(event) => setLanguage(event.target.value as Language)}
+                    >
+                      {languages.map((option) => (
+                        <option key={option} value={option}>
+                          {t(`language_${option}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="preference">
+                    <label htmlFor="theme">{t('theme')}</label>
+                    <select
+                      id="theme"
+                      value={theme}
+                      onChange={(event) => setTheme(event.target.value as Theme)}
+                    >
+                      {themes.map((option) => (
+                        <option key={option} value={option}>
+                          {t(option)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </section>
+                <Diagnostics state={state} refresh={refresh} />
+              </div>
+            </>
+          )}
+
+          {page !== 'home' && page !== 'settings' && (
+            <>
+              <h1 className="page-title">{t(page)}</h1>
+              <section className="panel empty-state">
+                <ActiveIcon size={25} strokeWidth={1.7} />
+                <h2>{t('planned')}</h2>
+                <p className="muted">{t(blankPages[page])}</p>
+              </section>
+            </>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}
