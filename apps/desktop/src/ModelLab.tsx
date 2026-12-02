@@ -1,0 +1,127 @@
+import { useEffect, useReducer, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { readEngine } from './engine';
+import type { ModelLabSummary } from './engine';
+
+type LabState = { status: 'loading' | 'failed' } | { status: 'ready'; catalog: ModelLabSummary };
+
+const metrics = [
+  ['metrics/precision(B)', 'labPrecision'],
+  ['metrics/recall(B)', 'labRecall'],
+  ['metrics/mAP50(B)', 'labMap50'],
+  ['metrics/mAP50-95(B)', 'labMap5095'],
+] as const;
+
+function Scores({ values }: { values: Record<string, number> }) {
+  const { t, i18n } = useTranslation();
+  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
+  return (
+    <div className="lab-scores">
+      {metrics.map(([key, label]) =>
+        values[key] === undefined ? null : (
+          <span key={key}>
+            {t(label)} <strong>{format.format(values[key])}</strong>
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
+export function ModelLab() {
+  const { t } = useTranslation();
+  const [state, setState] = useState<LabState>({ status: 'loading' });
+  const [generation, refresh] = useReducer((previous: number) => previous + 1, 0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const engine = await readEngine();
+        if (!engine) throw new Error('engine_starting');
+        const catalog = await engine.modelLab(controller.signal);
+        if (!controller.signal.aborted) setState({ status: 'ready', catalog });
+      } catch {
+        if (!controller.signal.aborted) setState({ status: 'failed' });
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [generation]);
+
+  return (
+    <section className="panel lab-panel" aria-labelledby="model-lab-heading">
+      <div className="panel-heading">
+        <h2 id="model-lab-heading">{t('labRecords')}</h2>
+        <button
+          className="icon-button"
+          type="button"
+          aria-label={t('labRefresh')}
+          onClick={refresh}
+        >
+          <RefreshCw size={16} />
+        </button>
+      </div>
+      {state.status === 'loading' && (
+        <p className="muted" role="status">
+          {t('labLoading')}
+        </p>
+      )}
+      {state.status === 'failed' && (
+        <p className="muted" role="alert">
+          {t('labUnavailable')}
+        </p>
+      )}
+      {state.status === 'ready' && (
+        <>
+          <div className="lab-group">
+            <h3>{t('labDatasets')}</h3>
+            {state.catalog.datasets.length === 0 && <p className="muted">{t('labEmpty')}</p>}
+            {state.catalog.datasets.map((record) => (
+              <div className="lab-record" key={record.id}>
+                <strong>{record.name}</strong>
+                <span>{t(`labState_${record.status}`)}</span>
+                <small>
+                  {record.id} ·{' '}
+                  {t('labSplitCounts', {
+                    train: record.splits.train ?? 0,
+                    val: record.splits.val ?? 0,
+                  })}
+                </small>
+              </div>
+            ))}
+          </div>
+          <div className="lab-group">
+            <h3>{t('labModels')}</h3>
+            {state.catalog.models.length === 0 && <p className="muted">{t('labEmpty')}</p>}
+            {state.catalog.models.map((record) => (
+              <div className="lab-record" key={record.id}>
+                <strong>{record.id}</strong>
+                <span>{t(`labState_${record.status}`)}</span>
+                <small>
+                  {record.architecture} · {t(`labState_${record.evaluation_status}`)}
+                </small>
+                <Scores values={record.metrics} />
+              </div>
+            ))}
+          </div>
+          <div className="lab-group">
+            <h3>{t('labExperiments')}</h3>
+            {state.catalog.experiments.length === 0 && <p className="muted">{t('labEmpty')}</p>}
+            {state.catalog.experiments.map((record) => (
+              <div className="lab-record" key={record.id}>
+                <strong>{record.id}</strong>
+                <span>{t(`labState_${record.status}`)}</span>
+                <small>
+                  {t(`labKind_${record.kind}`)} · {record.dataset_id}
+                </small>
+                <Scores values={record.metrics} />
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

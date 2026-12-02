@@ -12,6 +12,7 @@ const env = {
   UV_PYTHON_INSTALL_DIR: join(root, 'cache', 'python'),
   CARGO_HOME: join(root, 'cache', 'cargo'),
   CARGO_TARGET_DIR: join(root, 'cache', 'tauri-target'),
+  HODOS_WORKSPACE: root,
 };
 const bootstrapUv = join(root, 'cache', 'bootstrap', 'bin', 'uv.exe');
 const uv = process.env.HODOS_UV ?? (windows && existsSync(bootstrapUv) ? bootstrapUv : 'uv');
@@ -35,16 +36,16 @@ const pnpm = (...args) => run('pnpm', ['--dir', 'apps/desktop', ...args]);
 const cargo = (...args) => run('cargo', args);
 const python = (...args) => run(enginePython, args);
 
-if (!['setup', 'dev', 'check', 'environment', 'gpu'].includes(action) ||
-    (flag !== undefined && !(action === 'setup' && flag === '--cuda')) || extra.length) {
-  console.error('Usage: node scripts/hodos.mjs setup [--cuda] | dev | check | environment | gpu');
+if (action !== 'research' && (!['setup', 'dev', 'check', 'environment', 'gpu'].includes(action) ||
+    (flag !== undefined && !(action === 'setup' && ['--cuda', '--training'].includes(flag))) || extra.length)) {
+  console.error('Usage: node scripts/hodos.mjs setup [--cuda|--training] | dev | check | environment | gpu | research');
   process.exit(1);
 }
 
 switch (action) {
   case 'setup': {
     const requestedPython = process.env.HODOS_PYTHON ?? '3.12';
-    const group = flag === '--cuda' ? ['--group', 'cuda'] : [];
+    const group = flag ? ['--group', flag.slice(2)] : [];
     run(uv, ['sync', '--project', 'engine', '--locked', '--python', requestedPython, ...group]);
     if (!existsSync(docsPython)) {
       run(uv, ['venv', 'cache/docs-venv', '--python', requestedPython]);
@@ -99,5 +100,8 @@ switch (action) {
   }
   case 'gpu':
     python('-m', 'hodos', 'capabilities');
+    break;
+  case 'research':
+    python('-m', 'hodos', 'research', ...process.argv.slice(3));
     break;
 }

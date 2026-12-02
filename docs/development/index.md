@@ -25,6 +25,8 @@ For manual verification, launch via `node scripts/hodos.mjs dev`, check the Home
 
 ### CUDA check
 
+For locked Ultralytics training dependencies and dataset commands, see the [YOLO11 research workflow](../artificial-intelligence/training-workflow.md).
+
 Run `node scripts/hodos.mjs setup --cuda`, then `node scripts/hodos.mjs gpu`. The optional group installs a CUDA 12.8 PyTorch build for Windows and Linux x64. The probe executes and synchronizes a CUDA tensor calculation and verifies the scalar result `30.0`. Its exit code is `0` for verified execution, `2` for CUDA unavailable or unsuccessful, and `1` for an engine error. See the [PyTorch wheel reference](https://pytorch.org/get-started/previous-versions/).
 
 ## Documentation

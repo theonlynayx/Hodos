@@ -5,6 +5,7 @@
 /cache/*
 !/cache/README.md
 /apps/desktop/cache/
+/Ultralytics/
 /site/
 **/.venv/
 **/node_modules/

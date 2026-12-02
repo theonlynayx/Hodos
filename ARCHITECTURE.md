@@ -6,4 +6,6 @@ The engine starts on an OS-assigned IPv4 loopback port. Rust sends an ephemeral 
 
 The first engine modules cover API and core configuration. Add `projects`, `media`, `jobs`, `models`, `detection`, `tracking`, `segmentation`, `scene`, `analytics`, `infrastructure`, `risk`, `spatial`, `recommendations`, `validation`, `training`, `persistence`, and `exports` when their features land. Use one active GPU job by default with scheduling interfaces that permit future resource-aware concurrency. Jobs and scientific data stay on the local machine.
 
+The research CLI owns dataset preparation, run execution and checkpoint verification. It writes separate local JSON registry records for datasets, models and experiments. The authenticated Model Lab endpoint returns these statuses and aggregate metrics. Raw media, checkpoint files and private experiment paths stay on the engine side of the boundary.
+
 See the [desktop boundary](docs/architecture/index.md), [project format](schemas/README.md), and [decisions](docs/decisions/index.md).

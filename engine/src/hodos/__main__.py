@@ -83,6 +83,10 @@ def serve() -> None:
 
 
 def main() -> int:
+    if sys.argv[1:2] == ["research"]:
+        from hodos.research_cli import run
+
+        return run(sys.argv[2:])
     parser = argparse.ArgumentParser(description="Hodos local research engine")
     parser.add_argument("mode", choices=("serve", "capabilities"))
     args = parser.parse_args()

@@ -1,0 +1,75 @@
+# YOLO11 research workflow
+
+Hodos uses the optional locked training group on Windows and Linux x64. The development and CI environments can install the core engine without PyTorch. The completed milestone runs are described in the [experiment record](../experiments/yolo11n-pilot.md).
+
+## Setup on Windows
+
+From the repository root:
+
+~~~powershell
+node scripts/hodos.mjs environment
+node scripts/hodos.mjs setup --training
+node scripts/hodos.mjs gpu
+node scripts/hodos.mjs research acquire
+node scripts/hodos.mjs research prepare coco2017-road-pilot --train 256 --val 128 --seed 42
+node scripts/hodos.mjs research validate coco2017-road-pilot
+node scripts/hodos.mjs research prepare coco2017-road-main --train 5000 --val 1000 --seed 42
+node scripts/hodos.mjs research validate coco2017-road-main
+~~~
+
+`prepare` reuses the official annotations and existing source images. It writes a deterministic selection, linked YOLO dataset, and summary. Add `--dry-run` to inspect a selection against already acquired annotation files. Choose a fresh dataset ID to change the source, seed or size. The CUDA and storage checks run before heavy work. Acquisition limits the persistent dataset collection to 15 GiB and checks a 40 GiB free-space floor.
+
+### BDD100K when publisher archives become available
+
+After obtaining the documented 100K stills ZIP and Detection 2020 labels ZIP through an authorized distribution source, supply their local paths:
+
+~~~powershell
+node scripts/hodos.mjs research import-bdd data/downloads/bdd100k_images_100k.zip data/downloads/bdd100k_det_20_labels_trainval.zip
+node scripts/hodos.mjs research prepare bdd100k-road-pilot --source bdd100k --train 256 --val 128 --dry-run
+node scripts/hodos.mjs research prepare bdd100k-road-pilot --source bdd100k --train 256 --val 128
+~~~
+
+Import checks the published MD5s and records local SHA-256s. It reads only the documented train and validation annotation files and corresponding image splits. It rejects escaping paths and verifies ZIP entries while extracting. The converter reads actual dimensions, clips supported boxes with a count, excludes unsafe frames with a reason, and retains annotated empty images. A missing label array has unknown coverage.
+
+### Verify initialization and run the reference
+
+Use the publisher checkpoint with the pinned hash:
+
+~~~powershell
+New-Item -ItemType Directory -Force artifacts/initialization | Out-Null
+curl.exe --fail --location --output artifacts/initialization/yolo11n.pt https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt
+node scripts/hodos.mjs research register-reference yolo11n 0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1
+node scripts/hodos.mjs research evaluate configs/yolo11n-baseline.json yolo11n-upstream
+node scripts/hodos.mjs research train configs/yolo11n-pilot.json
+node scripts/hodos.mjs research evaluate configs/yolo11n-pilot-eval.json coco2017-yolo11n-pilot
+~~~
+
+Use a new experiment ID when recreating a completed run. Pass a separate JSON config with `"initialization": null` to initialize the YOLO11n or YOLO11s architecture randomly. The evaluation pipeline remaps known equivalent prediction classes before matching detections. It rejects a baseline mapping with unrepresented target classes. Run both sides with matching image size, batch and validation split. Exported precision and recall are the evaluator's reported operating point. F1 is derived from those values. Performance timings describe the measured hardware and run.
+
+## Main run and resume
+
+Start the main run with the prepared main split:
+
+~~~powershell
+node scripts/hodos.mjs research train configs/yolo11n-main.json
+~~~
+
+Resume an interrupted main run after at least one complete saved epoch:
+
+~~~powershell
+node scripts/hodos.mjs research resume coco2017-yolo11n-main
+~~~
+
+Run one CUDA experiment per device at a time. Resume uses the recorded config and checksum of `last.pt` in the same workspace. It checks the dataset manifest, rejects completed runs, and requires checkpoint optimizer state. If no resumable checkpoint exists, keep the partial evidence and use a new experiment ID for another run. Best and last are retained by default. A positive `save_period` explicitly opts into periodic checkpoints.
+
+## Local records and UI
+
+~~~powershell
+node scripts/hodos.mjs research list datasets
+node scripts/hodos.mjs research list models
+node scripts/hodos.mjs research list experiments
+~~~
+
+Portable metadata is under `artifacts/registry/`. Durable console logs, CSV metrics, model weights, confusion matrices, per-class results, resource samples and source snapshots are stored under the experiment output directory. Prepared images live in one canonical source store with hard links in YOLO split directories. Model Lab reads the public subset of those records through the existing authenticated loopback API. The API does not serve private paths, source images or checkpoints.
+
+Ultralytics version and artifact licensing are documented in the [licensing decision](../decisions/0003-licensing.md). Use a registered checkpoint with a verified checksum. Production approval requires main training and separate independent evaluation, and this milestone has no promotion command.

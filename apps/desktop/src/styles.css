@@ -1,5 +1,36 @@
 @import 'tailwindcss';
 
+.lab-group + .lab-group {
+  margin-top: 20px;
+}
+.lab-group h3 {
+  margin-block-end: 7px;
+  font-weight: 650;
+}
+.lab-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.lab-record > span,
+.lab-record small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lab-record small,
+.lab-scores {
+  grid-column: 1 / -1;
+}
+.lab-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+}
+
 :root {
   color-scheme: light dark;
   font-family: 'Segoe UI', 'Noto Sans', 'Malgun Gothic', sans-serif;

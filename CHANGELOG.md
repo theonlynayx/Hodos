@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.0-dev
+
+- Added licensed COCO fallback acquisition, BDD100K import and conversion, seeded subset selection, split verification and storage guards.
+- Added a local dataset, model and experiment registry, YOLO11 training and evaluation commands, checkpoint provenance and documented resume.
+- Evaluated the upstream baseline, completed a real RTX 5070 training pilot, and verified checkpoint reload and inference.
+- Added a read-only Model Lab that displays real catalog entries and measured metrics.
+
 ## v0.1.0-dev
 
 - Added the installable FastAPI engine, authenticated loopback diagnostics, structured logs, and real CUDA verification.

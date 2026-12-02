@@ -43,6 +43,28 @@ export interface Capabilities {
   };
 }
 
+type ResearchMetrics = Record<string, number>;
+
+export interface ModelLabSummary {
+  datasets: Array<{ id: string; name: string; status: string; splits: Record<string, number> }>;
+  models: Array<{
+    id: string;
+    architecture: string;
+    status: string;
+    evaluation_status: string;
+    dataset_id: string | null;
+    metrics: ResearchMetrics;
+  }>;
+  experiments: Array<{
+    id: string;
+    kind: string;
+    status: string;
+    dataset_id: string;
+    created_at: string;
+    metrics: ResearchMetrics;
+  }>;
+}
+
 export async function readEngine() {
   if (!isTauri()) throw new EngineConnectionError('desktop_required');
   const connection = await invoke<Connection>('engine_connection');
@@ -54,7 +76,10 @@ export async function readEngine() {
     throw new EngineConnectionError('startup_protocol');
   }
 
-  async function request<T>(path: 'health' | 'version' | 'capabilities', signal: AbortSignal) {
+  async function request<T>(
+    path: 'health' | 'version' | 'capabilities' | 'model-lab',
+    signal: AbortSignal,
+  ) {
     const response = await fetch(`http://127.0.0.1:${port}/v1/${path}`, {
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
@@ -79,6 +104,9 @@ export async function readEngine() {
     },
     capabilities(signal: AbortSignal) {
       return request<Capabilities>('capabilities', signal);
+    },
+    modelLab(signal: AbortSignal) {
+      return request<ModelLabSummary>('model-lab', signal);
     },
   };
 }

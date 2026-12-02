@@ -13,6 +13,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
 
 from hodos import __version__
+from hodos.api.model_lab import ModelLab, model_lab
 from hodos.core.capabilities import SystemCapabilities, collect_capabilities
 from hodos.core.config import LOOPBACK, EngineSettings
 
@@ -61,6 +62,8 @@ def create_app(settings: EngineSettings) -> ASGIApp:
     @app.get("/v1/capabilities")
     def capabilities() -> SystemCapabilities:
         return collect_capabilities()
+
+    app.get("/v1/model-lab", response_model=ModelLab)(model_lab)
 
     cors = CORSMiddleware(
         app,

@@ -1,0 +1,10 @@
+{
+  "id": "coco2017-yolo11n-baseline",
+  "dataset_id": "coco2017-road-pilot",
+  "architecture": "yolo11n",
+  "imgsz": 640,
+  "batch": 4,
+  "device": 0,
+  "workers": 0,
+  "seed": 42
+}

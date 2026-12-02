@@ -6,7 +6,7 @@ Dates are in December 2026, Korea time. Track actual outcomes in [STATUS.md](STA
 | --- | --- | --- |
 | v0.0.0-dev | Dec 2 | Project definition |
 | v0.1.0-dev | Dec 3 | Foundation |
-| v0.2.0-dev | Dec 4 | Dataset and training pipeline |
+| v0.2.0-dev | Dec 4 | Dataset and training pipeline, with COCO fallback and a measured CUDA pilot |
 | v0.3.0-dev | Dec 5 | YOLO11 detection |
 | v0.4.0-dev | Dec 6 | Tracking and segmentation |
 | v0.5.0-dev | Dec 7–8 | Scene understanding |

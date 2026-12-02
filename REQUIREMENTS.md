@@ -12,7 +12,9 @@
 | PRJ-01 | Create, open, save and export portable local projects with linked media | Planned project round-trip and migration tests |
 | GIS-01 | Confirm school locations, acquire/cache roads and compute fixed 500 m metric buffers | Planned CRS, cache and offline fixtures |
 | MED-01 | Import images/videos, support stationary and simplified mobile surveys | Planned supported-media and acquisition checks |
-| AI-01 | Real reproducible Hodos YOLO11 training and production eligibility rules | Planned training records, checksums and independent test results |
+| AI-01 | Real reproducible Hodos YOLO11 training and production eligibility rules | Phase C CUDA pilot, actual optimizer updates, verified checkpoint reload and inference. Independent production validation remains planned. |
+| DATA-01 | Acquire, convert, select, and verify licensed detection data under storage constraints | Phase C COCO 2017 subsets, SHA-256 manifests, verified split isolation and storage tests |
+| LAB-01 | Local model, dataset, and experiment records with minimal read-only desktop visibility | Registry and API tests, Model Lab frontend and Windows native smoke |
 | AI-02 | Detect road users, track/count, segment relevant classes and preserve unknown observations | Planned per-class validation, tracking and annotation audits |
 | RES-01 | Provenanced traffic statistics, trajectories and spatial relationships with calibration controls | Planned analytics and calibration fixtures |
 | RISK-01 | Configurable SRRI, missing-data policy, sensitivity analysis and independent DQI | Planned formula and sensitivity tests, study review |

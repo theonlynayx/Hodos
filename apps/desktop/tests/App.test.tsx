@@ -34,7 +34,7 @@ describe('desktop shell', () => {
     expect(screen.getByRole('button', { name: 'Expand navigation' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Model Lab' }));
     expect(screen.getByRole('heading', { name: 'Model Lab' })).toBeVisible();
-    expect(screen.getByText(/no eligible production models/)).toBeVisible();
+    expect(await screen.findByText(/Research records are unavailable/)).toBeVisible();
   });
 
   it('changes and persists locale and appearance', async () => {
@@ -70,11 +70,57 @@ describe('desktop shell', () => {
           devices: [],
         },
       }),
+      modelLab: async () => ({ datasets: [], models: [], experiments: [] }),
     });
     render(<App />);
     expect(await screen.findByText('PyTorch not installed')).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Connected');
     expect(screen.getByText('0.1.0.dev0')).toBeVisible();
     expect(screen.getByText('8 GiB of 32 GiB')).toBeVisible();
+  });
+
+  it('shows registered research records, lifecycle status and reported metrics', async () => {
+    vi.mocked(readEngine).mockResolvedValue({
+      verify: async () => '0.2.0.dev0',
+      capabilities: async () => {
+        throw new Error('no capability fixture');
+      },
+      modelLab: async () => ({
+        datasets: [
+          {
+            id: 'fixture-data',
+            name: 'Fixture dataset',
+            status: 'validated',
+            splits: { train: 3, val: 2 },
+          },
+        ],
+        models: [
+          {
+            id: 'fixture-model',
+            architecture: 'yolo11n',
+            status: 'pilot_trained',
+            evaluation_status: 'evaluated',
+            dataset_id: 'fixture-data',
+            metrics: { 'metrics/mAP50(B)': 0.42 },
+          },
+        ],
+        experiments: [
+          {
+            id: 'fixture-run',
+            kind: 'pilot',
+            status: 'completed',
+            dataset_id: 'fixture-data',
+            created_at: '2026-12-02Z',
+            metrics: {},
+          },
+        ],
+      }),
+    });
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Model Lab' }));
+    expect(await screen.findByText('Fixture dataset')).toBeVisible();
+    expect(screen.getByText('Pilot-trained')).toBeVisible();
+    expect(screen.getByText('0.42')).toBeVisible();
+    expect(screen.getByText('fixture-run')).toBeVisible();
   });
 });

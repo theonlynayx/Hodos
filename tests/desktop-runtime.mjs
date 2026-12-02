@@ -44,6 +44,7 @@ const app = spawn(executable, [], {
   env: {
     ...process.env,
     HODOS_ENGINE_PYTHON: interpreter,
+    HODOS_WORKSPACE: root,
     WEBVIEW2_USER_DATA_FOLDER: profile,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
       `--remote-debugging-address=127.0.0.1 --remote-debugging-port=${port}`,
@@ -117,14 +118,14 @@ try {
     if (event.method === 'Network.requestWillBeSent') {
       const { request, requestId } = event.params;
       const address = new URL(request.url);
-      if (address.hostname === '127.0.0.1' && /^\/v1\/(health|version|capabilities)$/.test(address.pathname)) {
+      if (address.hostname === '127.0.0.1' && /^\/v1\/(health|version|capabilities|model-lab)$/.test(address.pathname)) {
         requests.set(requestId, request.method);
       }
     }
     if (event.method === 'Network.responseReceived' && requests.get(event.params.requestId) === 'GET') {
       const response = event.params.response;
       const address = new URL(response.url);
-      if (address.hostname === '127.0.0.1' && /^\/v1\/(health|version|capabilities)$/.test(address.pathname)) {
+      if (address.hostname === '127.0.0.1' && /^\/v1\/(health|version|capabilities|model-lab)$/.test(address.pathname)) {
         responses.set(address.pathname, response.status);
         enginePort = Number(address.port);
       }
@@ -155,9 +156,24 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.1.0.dev0');
+  assert.equal(visible.version, '0.2.0.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
+
+  await evaluate("document.querySelector('[data-workspace=models]').click()");
+  await until(() => responses.get('/v1/model-lab') === 200, 10_000, 'the authenticated Model Lab request');
+  await until(() => evaluate("document.querySelectorAll('.lab-group').length === 3"),
+    5000, 'the rendered Model Lab catalog');
+  const lab = await evaluate(`({
+    records: document.querySelectorAll('.lab-record').length,
+    pilot: document.querySelector('.lab-panel').textContent.includes('coco2017-yolo11n-pilot'),
+    metrics: document.querySelector('.lab-panel').textContent.includes('mAP50'),
+  })`);
+  if (existsSync(join(root, 'artifacts/registry/models/coco2017-yolo11n-pilot.json'))) {
+    assert.ok(lab.pilot && lab.metrics && lab.records >= 3);
+  }
+  const labShot = await message('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(join(profile, 'model-lab.png'), Buffer.from(labShot.data, 'base64'));
 
   const nodes = powershell(`
     $pending = @(${app.pid})
@@ -196,9 +212,9 @@ try {
     fetch(`http://127.0.0.1:${enginePort}/v1/health`, { signal: AbortSignal.timeout(1500) }),
   );
   console.log(JSON.stringify({
-    ...visible, responses: Object.fromEntries(responses), listener,
+    ...visible, lab, responses: Object.fromEntries(responses), listener,
     unauthenticatedStatus: unauthorized.status, stoppedPythonProcesses: ids.length,
-    screenshot: join(profile, 'hodos.png'),
+    screenshot: join(profile, 'hodos.png'), modelLabScreenshot: join(profile, 'model-lab.png'),
   }));
 } catch (error) {
   if (socket?.readyState === WebSocket.OPEN) {

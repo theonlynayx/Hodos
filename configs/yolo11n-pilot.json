@@ -1,0 +1,18 @@
+{
+  "id": "coco2017-yolo11n-pilot",
+  "dataset_id": "coco2017-road-pilot",
+  "architecture": "yolo11n",
+  "initialization": "yolo11n-upstream",
+  "epochs": 2,
+  "imgsz": 640,
+  "batch": 4,
+  "device": 0,
+  "workers": 0,
+  "seed": 42,
+  "optimizer": "AdamW",
+  "learning_rate": 0.001,
+  "patience": 10,
+  "amp": false,
+  "save_period": -1,
+  "kind": "pilot"
+}

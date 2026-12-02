@@ -2,6 +2,8 @@
 
 Reviewed December 2, 2026. BDD100K Detection 2020 is the preferred first fine-tuning candidate, subject to matched archive access and terms review. The download and expanded sizes below distinguish provider figures from working estimates. Reserve space for inputs, extracted files, and checkpoints. Use one canonical copy of each image, either selectively extracted or linked from controlled storage.
 
+For Phase C, Hodos acquired and validated [COCO 2017 road-object subsets](coco2017-road.md) after BDD100K Detection 2020 access failed. Use the [research workflow](../artificial-intelligence/training-workflow.md) for exact acquisition, deterministic preparation, evaluation and training commands.
+
 | Candidate | Access and terms | Download and local working allowance | Relevant annotation classes |
 | --- | --- | --- | --- |
 | COCO128 | Public [official ZIP](https://github.com/ultralytics/assets/releases/download/v0.0.0/coco128.zip) and [configuration](https://github.com/ultralytics/ultralytics/blob/main/ultralytics/cfg/datasets/coco128.yaml). Check [COCO terms](https://cocodataset.org/#termsofuse) for annotation and image rights. The published training and validation paths overlap. | Publisher size 7 MB, reserve under 30 MB for archive and extraction. | Person, bicycle, motorcycle, car, bus, truck, traffic light, stop sign. Use the full published config for smoke testing. |
@@ -26,6 +28,14 @@ If verified BDD100K labels stay unavailable, consider a separately approved road
 | 2 bicycle, 3 motorcycle, 4 car, 5 bus, 6 truck | Map equivalent BDD or Cityscapes categories after inspecting source names. Avoid collapsing riders into bicycles, and retain cross-dataset size and subtype differences in the evidence. |
 | 7 traffic_light, 8 traffic_sign | Map BDD and Cityscapes coarse classes. Maintain sign subtype and regulatory interpretation separately. A COCO stop sign is a narrower label. |
 | Deferred | BDD train, ambiguous instances and project-irrelevant labels remain recorded as excluded. Segmentation uses a separate versioned map for road, sidewalk, lane markings, crossings and other classes supported by the chosen source. |
+
+Canonical IDs 9 and 10 are COCO's person and stop sign. They remain distinct from BDD pedestrian and traffic sign. The operational COCO mapping uses dense model IDs linked to these canonical IDs in each dataset and model record.
+
+## Segmentation acquisition priority
+
+Start with the smallest rights-cleared image group containing the infrastructure under study. Mapillary Vistas is the first semantic candidate for pavement, curbs and marked crossings after reviewing its release taxonomy, gated research terms, and archive size. Cityscapes fine annotations are useful for road, sidewalk, pole, lights and signs. Its class list does not give lane markings, stop lines and crosswalk geometry dedicated masks. BDD100K instance masks are useful for traffic actors. The separate BDD lane marking, drivable area and semantic tasks serve different infrastructure needs. For crossing and lane geometry in Korea, use the lightweight sample from AI Hub dataset 197 if its access and terms permit it. Retain a separately approved Jinju sample for independent validation.
+
+Secondary datasets were researched only. Prioritize one source and one target mask taxonomy after documenting rights and reviewing a small sample. Full video and multi-task archives remain deferred.
 
 ## Deterministic subset and conversion
 

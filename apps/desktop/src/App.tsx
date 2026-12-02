@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ModelLab } from './ModelLab';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
@@ -54,7 +55,6 @@ const blankPages = {
   risk: 'riskEmpty',
   map: 'mapEmpty',
   recommendations: 'recommendationsEmpty',
-  models: 'modelsEmpty',
 } as const;
 
 function CapabilitiesList({ data }: { data: Capabilities }) {
@@ -194,6 +194,7 @@ export function App() {
                 title={collapsed ? t(id) : undefined}
                 aria-label={t(id)}
                 aria-current={page === id ? 'page' : undefined}
+                data-workspace={id}
                 onClick={() => setPage(id)}
               >
                 <Icon size={18} strokeWidth={1.8} />
@@ -316,7 +317,17 @@ export function App() {
             </>
           )}
 
-          {page !== 'home' && page !== 'settings' && (
+          {page === 'models' && (
+            <>
+              <h1 className="page-title">{t('models')}</h1>
+              <div className="home-columns">
+                <ModelLab />
+                <Diagnostics state={state} refresh={refresh} />
+              </div>
+            </>
+          )}
+
+          {page !== 'home' && page !== 'settings' && page !== 'models' && (
             <>
               <h1 className="page-title">{t(page)}</h1>
               <section className="panel empty-state">
