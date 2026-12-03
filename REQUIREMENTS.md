@@ -10,7 +10,8 @@
 | ENV-01 | Verified toolchain and real CUDA tensor execution when supported | Environment report and native CUDA probe |
 | DEV-01 | Repeatable setup, launch, quality gates and lockfiles | Frozen installs and public CPU CI |
 | PRJ-01 | Create, open, save and export portable local projects with linked media | Planned project round-trip and migration tests |
-| GIS-01 | Confirm school locations, acquire/cache roads and compute fixed 500 m metric buffers | Planned CRS, cache and offline fixtures |
+| GIS-01 | Confirm school locations, acquire and cache roads, and compute configurable metric buffers with a 500 m default | Phase I projection, real Jinju acquisition, cache fallback and native vector map |
+| GIS-02 | Associate observations with explicit segment provenance and preserve bounds in comparison and exports | Phase I association and overlap tests, illustrative native association, and verified geographic exports |
 | MED-01 | Import permitted images and videos for detection, with stationary and simplified mobile survey workflows as later milestones | Phase D real-media image and video checks |
 | AI-01 | Reproducible Hodos training or fine-tuning for every production model, with YOLO11 first | Phase C CUDA pilot and Phase D controlled resume, main training, checkpoint verification and comparable evaluations |
 | DATA-01 | Acquire, select and verify licensed detection data under storage constraints | COCO SHA-256 manifests, split isolation and storage tests |

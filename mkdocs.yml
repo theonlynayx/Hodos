@@ -24,6 +24,7 @@ nav:
       - Scene fusion: architecture/scene-fusion.md
       - Analytics: architecture/analytics.md
       - Assessment: architecture/assessment.md
+      - Geographic studies: architecture/geography.md
   - Development:
       - Workflow: development/index.md
       - Engineering journal: development/journal.md
@@ -62,6 +63,7 @@ nav:
       - Phase F: validation/phase-f.md
       - Phase G: validation/phase-g.md
       - Phase H: validation/phase-h.md
+      - Phase I: validation/phase-i.md
   - Decisions:
       - Index: decisions/index.md
       - Local engine: decisions/0001-local-engine.md
@@ -70,4 +72,5 @@ nav:
       - Scene evidence: decisions/0004-scene-evidence.md
       - Analytics coverage: decisions/0005-analytics-coverage.md
       - Assessment policy: decisions/0006-assessment.md
+      - Geographic studies: decisions/0007-geographic-studies.md
   - User guide: user-guide/index.md

@@ -16,6 +16,7 @@ from starlette.types import ASGIApp
 from hodos import __version__
 from hodos.analysis_jobs import AnalysisJobs
 from hodos.api.analysis import analysis_router
+from hodos.api.geography import geographic_router
 from hodos.api.model_lab import ModelLab, model_lab
 from hodos.core.capabilities import SystemCapabilities, collect_capabilities
 from hodos.core.config import LOOPBACK, EngineSettings
@@ -79,6 +80,7 @@ def create_app(settings: EngineSettings) -> ASGIApp:
 
     app.get("/v1/model-lab", response_model=ModelLab)(model_lab)
     app.include_router(analysis_router(jobs))
+    app.include_router(geographic_router(jobs))
 
     cors = CORSMiddleware(
         app,

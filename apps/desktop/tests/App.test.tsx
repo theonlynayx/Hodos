@@ -36,6 +36,15 @@ describe('desktop shell', () => {
     expect(screen.queryByRole('button', { name: 'Calculate assessment' })).not.toBeInTheDocument();
   });
 
+  it('shows geographic service failure without enabling online acquisition', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Spatial Map' }));
+    expect(
+      await screen.findByText('The geographic operation could not be completed.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Load roads' })).not.toBeInTheDocument();
+  });
+
   it('navigates to a planned workflow and collapses the navigation with accessible labels', async () => {
     render(<App />);
     await screen.findByText('Open Hodos in the desktop application to connect to its engine.');
@@ -73,6 +82,7 @@ describe('desktop shell', () => {
       assessmentMethod: vi.fn(),
       assess: vi.fn(),
       assessmentCsv: vi.fn(),
+      geography: vi.fn(),
       verify: async () => '0.1.0.dev0',
       capabilities: async () => ({
         os_name: 'Windows',
@@ -114,6 +124,7 @@ describe('desktop shell', () => {
       assessmentMethod: vi.fn(),
       assess: vi.fn(),
       assessmentCsv: vi.fn(),
+      geography: vi.fn(),
       verify: async () => '0.2.0.dev0',
       capabilities: async () => {
         throw new Error('no capability fixture');

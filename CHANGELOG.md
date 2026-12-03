@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.8.0-dev
+
+- Added confirmed geographic sites, metric buffers, cached OSM snapshots and reproducible road segmentation.
+- Added reviewed, approximate, metadata-derived and illustrative scene associations and evidence-preserving segment comparisons.
+- Added the native map workspace, thematic layers, GeoJSON exports, geographic project JSON and CSV summaries.
+
 ## v0.7.0-dev
 
 - Added experimental SRRI contribution, missingness and sensitivity scenarios and a separate DQI evidence checklist.

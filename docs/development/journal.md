@@ -26,3 +26,9 @@
 - The native harness initially tried to serialize a DOM node for a readiness condition. Changed the probe to return a boolean and reran the desktop check.
 - The final native run verified revised weights, an unsupported curb indicator, a missing-evidence sensitivity variant, and both export formats. Archived the source-linked result outside temporary profiles.
 - Replaced the default colored score meters with a common neutral color and withheld scale display for unsupported indicators.
+
+## 2026-12-03 · Geographic studies
+
+- Implemented local geographic persistence, configured provider access, metric area construction and deterministic OSM segmentation.
+- Added offline vector display with bundled MapLibre. Verified Windows site confirmation, cached roads, segment and theme selection, illustrative links and geographic export.
+- Preserved null segment assessments for unobserved and illustrative locations and retained separate source metadata.

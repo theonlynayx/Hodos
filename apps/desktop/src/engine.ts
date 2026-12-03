@@ -97,7 +97,10 @@ export async function readEngine() {
       redirect: 'error',
       signal: AbortSignal.any([signal, AbortSignal.timeout(options?.body ? 120_000 : 15_000)]),
     });
-    if (!response.ok && (path.startsWith('analysis') || path === 'detection-models')) {
+    if (
+      !response.ok &&
+      (path.startsWith('analysis') || path.startsWith('geography') || path === 'detection-models')
+    ) {
       const error = (await response.json().catch(() => ({}))) as { detail?: unknown };
       throw new AnalysisRequestError(
         typeof error.detail === 'string' ? error.detail : 'request_failed',
@@ -141,6 +144,8 @@ export async function readEngine() {
       request<AnalysisJob>(`analysis/${id}/cancel`, signal, { method: 'POST' }),
     analysisResult: (id: string, signal: AbortSignal) =>
       request<AnalysisResult>(`analysis/${id}/result`, signal),
+    geography: <T>(path: string, signal: AbortSignal, options?: RequestInit, plain = false) =>
+      request<T>(`geography/${path}`, signal, options, plain),
     assessmentMethod: <T>(signal: AbortSignal) => request<T>('assessment-method', signal),
     assess: <T>(id: string, body: object, signal: AbortSignal) =>
       request<T>(`analysis/${id}/assessment`, signal, {

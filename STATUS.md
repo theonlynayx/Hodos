@@ -16,4 +16,6 @@ Phase G passed the [acceptance checks](docs/validation/phase-g.md). Analytics re
 
 Phase H passed the [acceptance checks](docs/validation/phase-h.md). Risk recalculates experimental SRRI and independent DQI with explicit evidence coverage, scenario bounds, and sensitivity. The method is documented and provisional. Field calibration, wider human-reviewed evidence and geographic comparability remain open.
 
-Project persistence and GIS remain upcoming. Repository licensing and a matching BDD100K detection label archive remain unresolved. The Jinju academic case study is deferred beyond current development acceptance.
+Phase I passed the [acceptance checks](docs/validation/phase-i.md). Hodos can confirm a geographic study, build a metric buffer, cache and draw OSM road snapshots, and inspect geographically associated evidence. The Jinju demonstration verifies geography. A local road-safety field study remains open.
+
+Portable project persistence and integration remain upcoming. Repository licensing and a matching BDD100K detection label archive remain unresolved.

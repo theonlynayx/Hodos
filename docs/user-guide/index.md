@@ -31,3 +31,6 @@ Open Analytics after completing a scene job in Analysis Studio. Choose a saved s
 ## Assess intervention priorities
 
 Open Risk, choose a saved scene, and calculate the experimental assessment. Expand the configuration to select a counting line, enter reviewed visibility evidence, or adjust the research weights. Read the SRRI available weight and bounds with the dimension contributions. The separate DQI lists the evidence components. Choose a scenario to inspect changes, and export JSON or CSV to retain the configuration and source references. The use and limitations are defined in the [assessment methodology](../scientific-methodology/assessment.md).
+## Explore a geographic study
+
+Open Spatial Map, create a study site with verified coordinates, and confirm the location. Use a configured geocoder to review candidates or pick a point on the map. Load roads once to create the cached snapshot. Select a theme and segment to inspect the available measurements and source attributes, or add an explicitly located observation with a capture time and reference. For a demonstration clip, choose Illustrative location to keep it out of segment assessment. Export the area, road and assessment layers in GeoJSON, or save the geographic data in JSON or CSV. See the [geographic contract](../architecture/geography.md).

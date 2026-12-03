@@ -1,0 +1,1049 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AnalysisRequestError, readEngine } from './engine';
+import { StudyMap, type Collection, type Layer, type Position } from './StudyMap';
+import type { AnalysisJob } from './analysis-types';
+
+type Site = {
+  id: string;
+  label: string;
+  country: string | null;
+  coordinates: Position;
+  bbox: [number, number, number, number];
+  radius_m: number;
+  area_m2: number;
+  source: string;
+  method: string;
+  metric_crs: string;
+  geographic_demo: boolean;
+  confirmed_at: string;
+};
+type Candidate = {
+  id: string;
+  label: string;
+  country: string;
+  coordinates: Position;
+  source: string;
+  osm_ref: string | null;
+};
+type Segment = {
+  segment_id: string;
+  state: string;
+  observations: string[];
+  illustrative_observations: string[];
+  excluded_observations: string[];
+  srri: number | null;
+  srri_bounds: [number, number] | null;
+  dqi: number | null;
+  dqi_bounds: [number, number] | null;
+  eligible_seconds: number | null;
+  coverage: number | null;
+  completeness: number | null;
+  reasons: string[];
+  missing_indicators: string[];
+  capture_dates: string[];
+  camera_modes: string[];
+  pooled: Record<string, { value: number; numerator: number; denominator: number; unit: string }>;
+};
+type Observation = {
+  id: string;
+  method: string;
+  point: Position | null;
+  reference: string;
+  confirmed: boolean;
+  location_quality: string;
+  context: string | null;
+  captured_at: string | null;
+  assessment: {
+    source_analysis_id: string;
+    methodology: string;
+    srri: { lower: number; upper: number };
+    models: Record<string, { id: string; checkpoint_sha256: string }>;
+  };
+};
+type Project = {
+  site: Site;
+  network: {
+    id: string;
+    source: string;
+    osm_timestamp: string | null;
+    acquired_at: string;
+    raw_sha256: string;
+  } | null;
+  snapshots: Array<{ id: string; acquired_at: string; segments: number }>;
+  observations: Observation[];
+  crossings: Array<{ osm_node_id: number; osm_tags: Record<string, string> }>;
+  area: Collection;
+  roads: Collection;
+  assessments: Collection;
+  segments: Segment[];
+};
+type Fields = {
+  label: string;
+  country: string;
+  lon: string;
+  lat: string;
+  radius: string;
+  source: string;
+  confirmed: boolean;
+  method: string;
+  candidate: string;
+};
+type ObservationFields = {
+  analysis: string;
+  method: string;
+  lon: string;
+  lat: string;
+  reference: string;
+  context: string;
+  captured: string;
+  confirmed: boolean;
+};
+const empty: Collection = { type: 'FeatureCollection', features: [] };
+const defaults: Fields = {
+  label: '',
+  country: 'KR',
+  lon: '',
+  lat: '',
+  radius: '500',
+  source: '',
+  confirmed: false,
+  method: 'manual',
+  candidate: '',
+};
+const observationDefaults: ObservationFields = {
+  analysis: '',
+  method: 'unknown',
+  lon: '',
+  lat: '',
+  reference: '',
+  context: '',
+  captured: '',
+  confirmed: false,
+};
+const layers: Layer[] = ['srri', 'dqi', 'completeness', 'coverage', 'unobserved', 'metadata'];
+const cutoff = () => AbortSignal.timeout(65000);
+async function query<T>(path: string, signal: AbortSignal, body?: unknown, plain = false) {
+  const engine = await readEngine();
+  if (!engine) throw new Error();
+  return engine.geography<T>(
+    path,
+    signal,
+    body === undefined
+      ? undefined
+      : {
+          method: 'POST',
+          body: body instanceof File ? body : JSON.stringify(body),
+          headers: {
+            'Content-Type': body instanceof File ? 'application/octet-stream' : 'application/json',
+          },
+        },
+    plain,
+  );
+}
+
+export default function SpatialWorkspace() {
+  const { t, i18n } = useTranslation();
+  const [sites, setSites] = useState<Site[]>([]);
+  const [project, setProject] = useState<Project>();
+  const [site, setSite] = useState('');
+  const [snapshot, setSnapshot] = useState('');
+  const [fields, setFields] = useState<Fields>(defaults);
+  const [observation, setObservation] = useState<ObservationFields>(observationDefaults);
+  const [jobs, setJobs] = useState<AnalysisJob[]>([]);
+  const [search, setSearch] = useState('');
+  const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [geocoder, setGeocoder] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [layer, setLayer] = useState<Layer>('srri');
+  const [selected, setSelected] = useState('');
+  const [joined, setJoined] = useState<string[]>([]);
+  const [pick, setPick] = useState<'site' | 'observation' | null>(null);
+  const [targetSite, setTargetSite] = useState('');
+  const [targetSegment, setTargetSegment] = useState('');
+  const [target, setTarget] = useState<Project>();
+  const [comparison, setComparison] = useState('');
+  const [config, setConfig] = useState<object>();
+  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const coordinate = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 7 });
+  const num = (value: number | null | undefined) =>
+    value == null ? t('analyticsUnavailable') : format.format(value);
+  const span = (value: [number, number] | null) =>
+    value ? value.map(num).join('–') : t('analyticsUnavailable');
+  const label = (id: string) => {
+    const row = project?.roads.features.find((item) => item.id === id);
+    const tags = row?.properties.osm_tags as Record<string, string> | undefined;
+    return (
+      (tags?.name ?? tags?.highway ?? '') +
+      ' · ' +
+      (row?.properties.osm_way_id ?? '') +
+      ' · ' +
+      id.slice(0, 6)
+    );
+  };
+
+  function fail(problem: unknown) {
+    setError(problem instanceof AnalysisRequestError ? problem.code : 'request_failed');
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const engine = await readEngine();
+        if (!engine) throw new Error();
+        const [values, available] = await Promise.all([
+          engine.geography<{ sites: Site[]; geocoder_enabled: boolean }>(
+            'sites',
+            controller.signal,
+          ),
+          engine.analysisJobs(controller.signal),
+        ]);
+        if (controller.signal.aborted) return;
+        setSites(values.sites);
+        setGeocoder(values.geocoder_enabled);
+        setSite(values.sites[0]?.id ?? '');
+        setJobs(
+          available
+            .filter((item) => item.configuration.task === 'scene' && item.result_available)
+            .reverse(),
+        );
+      } catch {
+        if (!controller.signal.aborted) setError('request_failed');
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    })();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    if (site)
+      void query<Project>(
+        'sites/' + site + (snapshot ? '?snapshot=' + snapshot : ''),
+        controller.signal,
+      )
+        .then((value) => {
+          if (!controller.signal.aborted) setProject(value);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setError('request_failed');
+        });
+    return () => controller.abort();
+  }, [site, snapshot]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    if (targetSite)
+      void query<Project>('sites/' + targetSite, controller.signal)
+        .then((value) => {
+          if (!controller.signal.aborted) setTarget(value);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setError('request_failed');
+        });
+    return () => controller.abort();
+  }, [targetSite]);
+
+  function chooseSite(key: string) {
+    if (key === site) return;
+    setSite(key);
+    setSnapshot('');
+    setSelected('');
+    setJoined([]);
+    setProject(undefined);
+    setComparison('');
+    setObservation(observationDefaults);
+    setConfig(undefined);
+  }
+  async function action(operation: () => Promise<void>) {
+    setError('');
+    setBusy(true);
+    try {
+      await operation();
+    } catch (problem) {
+      fail(problem);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const clientPoint = (kind: 'site' | 'observation', [x, y]: Position) => {
+    if (kind === 'site')
+      setFields((old) => ({
+        ...old,
+        lon: x.toFixed(7),
+        lat: y.toFixed(7),
+        method: 'map',
+        candidate: '',
+        confirmed: false,
+      }));
+    else
+      setObservation((old) => ({ ...old, lon: x.toFixed(7), lat: y.toFixed(7), confirmed: false }));
+    setPick(null);
+  };
+  const save = () =>
+    action(async () => {
+      const saved = await query<Site>('sites', cutoff(), {
+        label: fields.label,
+        country: fields.country || null,
+        coordinates: [Number(fields.lon), Number(fields.lat)],
+        radius_m: Number(fields.radius),
+        source: fields.source,
+        method: fields.method,
+        candidate_id: fields.candidate || null,
+        confirmed: fields.confirmed,
+      });
+      setSites((old) => [saved, ...old.filter((item) => item.id !== saved.id)]);
+      chooseSite(saved.id);
+      setFields(defaults);
+      setNotice('site_saved');
+    });
+  const lookup = () =>
+    action(async () => {
+      setCandidates([]);
+      const result = await query<{ state: string; candidates: Candidate[] }>('search', cutoff(), {
+        query: search,
+        country: fields.country || null,
+      });
+      setCandidates(result.candidates);
+      setNotice(result.state);
+    });
+  const acquire = (refresh: boolean) =>
+    action(async () => {
+      const result = await query<{ outcome: string; snapshot_id: string }>(
+        'sites/' + site + '/network?refresh=' + refresh,
+        cutoff(),
+        {},
+      );
+      setSelected('');
+      setJoined([]);
+      setSnapshot('');
+      setProject(await query<Project>('sites/' + site, cutoff()));
+      setNotice(result.outcome);
+    });
+  const associate = () =>
+    action(async () => {
+      const knownPoint = !['unknown', 'metadata'].includes(observation.method);
+      const date = observation.captured ? new Date(observation.captured).toISOString() : null;
+      await query<Observation>('sites/' + site + '/observations', cutoff(), {
+        analysis_id: observation.analysis,
+        snapshot_id: project?.network?.id ?? null,
+        segment_ids:
+          observation.method === 'unknown'
+            ? []
+            : joined.length
+              ? joined
+              : selected
+                ? [selected]
+                : [],
+        point: knownPoint ? [Number(observation.lon), Number(observation.lat)] : null,
+        method: observation.method,
+        reference: observation.reference,
+        context: observation.context || null,
+        captured_at: date,
+        confirmed: observation.confirmed,
+        ...(config ? { configuration: config } : {}),
+      });
+      setProject(
+        await query<Project>('sites/' + site + (snapshot ? '?snapshot=' + snapshot : ''), cutoff()),
+      );
+      setNotice('observation_saved');
+    });
+  const download = (kind: string) =>
+    action(async () => {
+      const data = await query<string>(
+        'sites/' + site + '/export?format=' + kind + (snapshot ? '&snapshot=' + snapshot : ''),
+        cutoff(),
+        undefined,
+        true,
+      );
+      const extension = kind === 'project' ? 'json' : kind === 'csv' ? 'csv' : 'geojson';
+      const url = URL.createObjectURL(
+        new Blob([data], { type: kind === 'csv' ? 'text/csv' : 'application/json' }),
+      );
+      const anchor = document.createElement('a');
+      anchor.download = 'hodos-' + site + '-' + kind + '.' + extension;
+      anchor.href = url;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    });
+  const compare = () =>
+    action(async () => {
+      if (!project?.network || !target?.network) return;
+      const result = await query<{ outcome: string }>('compare', cutoff(), {
+        left: { site, snapshot: project.network.id, segment: selected },
+        right: { site: targetSite, snapshot: target.network.id, segment: targetSegment },
+      });
+      setComparison(result.outcome);
+    });
+  const segment = project?.segments.find((row) => row.segment_id === selected);
+  const road = project?.roads.features.find((row) => row.id === selected);
+  const selectedObservations = project?.observations.filter(
+    (row) =>
+      segment?.observations.includes(row.id) ||
+      segment?.illustrative_observations.includes(row.id) ||
+      segment?.excluded_observations.includes(row.id),
+  );
+  const located = !['unknown', 'metadata'].includes(observation.method);
+
+  return (
+    <div
+      className="analytics-workspace geo-workspace"
+      data-geo-state={loading ? 'loading' : project ? 'ready' : 'empty'}
+    >
+      <section className="panel analytics-controls">
+        <label className="studio-field">
+          {t('geoSite')}
+          <select data-geo-site value={site} onChange={(event) => chooseSite(event.target.value)}>
+            <option value="">{t('geoChoose')}</option>
+            {sites.map((value) => (
+              <option key={value.id} value={value.id}>
+                {value.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="studio-field">
+          {t('geoLayer')}
+          <select
+            data-geo-layer
+            value={layer}
+            onChange={(event) => setLayer(event.target.value as Layer)}
+          >
+            {layers.map((key) => (
+              <option key={key} value={key}>
+                {t('geoLayer_' + key)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {project && (
+          <button
+            type="button"
+            className="geo-action"
+            data-geo-acquire
+            disabled={busy}
+            onClick={() => void acquire(false)}
+          >
+            {t('geoAcquire')}
+          </button>
+        )}
+        {project?.network && (
+          <>
+            <label className="studio-field">
+              {t('geoSnapshot')}
+              <select
+                value={snapshot || project.network.id}
+                onChange={(event) => {
+                  setSnapshot(event.target.value);
+                  setSelected('');
+                  setJoined([]);
+                }}
+              >
+                {project.snapshots.map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.acquired_at.slice(0, 16)} · {row.segments}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="geo-action"
+              disabled={busy}
+              onClick={() => void acquire(true)}
+            >
+              {t('geoRefresh')}
+            </button>
+          </>
+        )}
+      </section>
+      {loading && <p role="status">{t('geoLoading')}</p>}
+      {busy && <p role="status">{t('geoWorking')}</p>}
+      {notice && (
+        <p role="status" data-geo-notice={notice}>
+          {t('geoNotice_' + notice)}
+        </p>
+      )}
+      {error && (
+        <p role="alert">{t('geoError_' + error, { defaultValue: t('geoError_request_failed') })}</p>
+      )}
+      <details className="panel" data-geo-create>
+        <summary>{t('geoCreate')}</summary>
+        <form
+          className="analytics-controls"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void lookup();
+          }}
+        >
+          <label className="studio-field">
+            {t('geoSearch')}
+            <input
+              minLength={3}
+              maxLength={160}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              required
+            />
+          </label>
+          <button className="geo-action" type="submit" disabled={!geocoder || busy}>
+            {t('geoFind')}
+          </button>
+          {!geocoder && <p className="muted">{t('geoGeocoderDisabled')}</p>}
+          <a
+            href="https://operations.osmfoundation.org/policies/nominatim/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('geoProviderTerms')}
+          </a>
+        </form>
+        {candidates.map((candidate) => (
+          <button
+            type="button"
+            className="geo-action"
+            key={candidate.id}
+            onClick={() =>
+              setFields((old) => ({
+                ...old,
+                label: old.label || candidate.label.slice(0, 150),
+                country: candidate.country,
+                lon: String(candidate.coordinates[0]),
+                lat: String(candidate.coordinates[1]),
+                source: candidate.source,
+                method: 'geocoder',
+                candidate: candidate.id,
+                confirmed: false,
+              }))
+            }
+          >
+            {candidate.label}
+          </button>
+        ))}
+        <form
+          className="analytics-controls"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <label className="studio-field">
+            {t('geoSchool')}
+            <input
+              data-geo-field="label"
+              required
+              maxLength={150}
+              value={fields.label}
+              onChange={(event) => setFields({ ...fields, label: event.target.value })}
+            />
+          </label>
+          <label className="studio-field">
+            {t('geoCountry')}
+            <input
+              data-geo-field="country"
+              maxLength={2}
+              pattern="[A-Z]{2}"
+              value={fields.country}
+              onChange={(event) =>
+                setFields({
+                  ...fields,
+                  country: event.target.value.toUpperCase(),
+                  confirmed: false,
+                })
+              }
+            />
+          </label>
+          {(['lon', 'lat'] as const).map((axis) => (
+            <label className="studio-field" key={axis}>
+              {t('geo_' + axis)}
+              <input
+                data-geo-field={axis}
+                type="number"
+                step="any"
+                min={axis === 'lat' ? -85 : -180}
+                max={axis === 'lat' ? 85 : 180}
+                required
+                value={fields[axis]}
+                onChange={(event) =>
+                  setFields({
+                    ...fields,
+                    [axis]: event.target.value,
+                    confirmed: false,
+                    method: 'manual',
+                    candidate: '',
+                  })
+                }
+              />
+            </label>
+          ))}
+          <label className="studio-field">
+            {t('geoRadius')}
+            <input
+              data-geo-field="radius"
+              type="number"
+              min="50"
+              max="2000"
+              step="any"
+              required
+              value={fields.radius}
+              onChange={(event) => setFields({ ...fields, radius: event.target.value })}
+            />
+          </label>
+          <label className="studio-field">
+            {t('geoSource')}
+            <input
+              data-geo-field="source"
+              required
+              maxLength={500}
+              value={fields.source}
+              onChange={(event) => setFields({ ...fields, source: event.target.value })}
+            />
+          </label>
+          <button type="button" className="geo-action" onClick={() => setPick('site')}>
+            {t('geoPickPoint')}
+          </button>
+          <label className="studio-check">
+            <input
+              data-geo-confirm
+              type="checkbox"
+              checked={fields.confirmed}
+              required
+              onChange={(event) => setFields({ ...fields, confirmed: event.target.checked })}
+            />
+            {t('geoConfirmSchool')}
+          </label>
+          <button type="submit" className="geo-action" data-geo-save disabled={busy}>
+            {t('geoSaveSite')}
+          </button>
+        </form>
+      </details>
+      {pick && <p role="status">{t('geoPickHint')}</p>}
+      <StudyMap
+        site={project?.site}
+        area={project?.area ?? empty}
+        roads={project?.assessments ?? empty}
+        layer={layer}
+        selected={selected}
+        choosing={Boolean(pick)}
+        onPoint={(point) => {
+          if (pick) clientPoint(pick, point);
+        }}
+        onSegment={(id) => {
+          setSelected(id);
+          setComparison('');
+        }}
+      />
+      <p className="muted">
+        {t('geoLegend')} · {t('geoResearchBuffer')}
+      </p>
+      {project && (
+        <>
+          <section className="panel" data-geo-summary>
+            <h2>{project.site.label}</h2>
+            <p>
+              {project.site.coordinates.map((value) => coordinate.format(value)).join(', ')} ·{' '}
+              {project.site.metric_crs} · {num(project.site.radius_m)} m ·{' '}
+              {num(project.site.area_m2)} m²
+            </p>
+            <p>
+              {t('geoSource')} · {project.site.source} · {project.site.confirmed_at}
+            </p>
+            {project.site.geographic_demo && <p>{t('geoDemoSite')}</p>}
+            {project.network && (
+              <p>
+                {t('geoNetwork')} · {project.network.source} · {project.network.acquired_at} ·{' '}
+                {project.network.osm_timestamp} · {project.network.raw_sha256}
+              </p>
+            )}
+            {layer === 'metadata' && project.crossings.length > 0 && (
+              <details>
+                <summary>
+                  {t('geoCrossingNodes')} · {project.crossings.length}
+                </summary>
+                {project.crossings.map(({ osm_node_id, osm_tags }) => (
+                  <p key={osm_node_id}>
+                    OSM {osm_node_id} ·{' '}
+                    {Object.entries(osm_tags)
+                      .map(([name, value]) => name + '=' + value)
+                      .join(' · ')}
+                  </p>
+                ))}
+              </details>
+            )}
+            {!project.network && <p>{t('geoNoRoads')}</p>}
+            <div className="analytics-controls">
+              {['area', 'roads', 'assessments', 'project', 'csv'].map((kind) => (
+                <button
+                  type="button"
+                  className="geo-action"
+                  data-geo-export={kind}
+                  key={kind}
+                  disabled={busy}
+                  onClick={() => void download(kind)}
+                >
+                  {t('geoExport_' + kind)}
+                </button>
+              ))}
+            </div>
+          </section>
+          {!!project.segments.length && (
+            <section className="panel">
+              <h2>{t('geoSegment')}</h2>
+              <label className="studio-field">
+                {t('geoSegment')}
+                <select
+                  data-geo-segment
+                  value={selected}
+                  onChange={(event) => {
+                    setSelected(event.target.value);
+                    setComparison('');
+                  }}
+                >
+                  <option value="">{t('geoChoose')}</option>
+                  {project.segments.map((row) => (
+                    <option value={row.segment_id} key={row.segment_id}>
+                      {label(row.segment_id)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {segment && (
+                <div data-geo-inspect>
+                  <p>
+                    {t('geoState_' + segment.state)} · {num(road?.properties.length_m as number)} m
+                  </p>
+                  <p>
+                    SRRI {num(segment.srri)} · {t('riskBounds')} {span(segment.srri_bounds)} · DQI{' '}
+                    {num(segment.dqi)} · {t('riskBounds')} {span(segment.dqi_bounds)}
+                  </p>
+                  <p>
+                    {t('analyticsEligible')} {num(segment.eligible_seconds)} ·{' '}
+                    {t('analyticsCoverage')}{' '}
+                    {num(segment.coverage == null ? null : segment.coverage * 100)} % ·{' '}
+                    {t('riskAvailableWeight')}{' '}
+                    {num(segment.completeness == null ? null : segment.completeness * 100)} %
+                  </p>
+                  {segment.reasons.map((key) => (
+                    <p key={key}>{t('geoReason_' + key)}</p>
+                  ))}
+                  {!!segment.missing_indicators.length && (
+                    <p>
+                      {t('riskMissing')} ·{' '}
+                      {segment.missing_indicators
+                        .map((key) =>
+                          t('riskIndicator_' + key, {
+                            defaultValue: t('metric_' + key, { defaultValue: key }),
+                          }),
+                        )
+                        .join(', ')}
+                    </p>
+                  )}
+                  <details>
+                    <summary>{t('geoMetadata')}</summary>
+                    {Object.entries(
+                      (road?.properties.osm_tags ?? {}) as Record<string, string>,
+                    ).map(([key, value]) => (
+                      <p key={key}>
+                        {key} = {value}
+                      </p>
+                    ))}
+                    <p>{t('geoMetadataLimit')}</p>
+                  </details>
+                  {Object.entries(segment.pooled).map(([key, value]) => (
+                    <p key={key}>
+                      {t('riskIndicator_' + key)} · {num(value.value)} · {num(value.numerator)} /{' '}
+                      {num(value.denominator)}
+                    </p>
+                  ))}
+                  {selectedObservations?.map((row) => (
+                    <details key={row.id}>
+                      <summary>
+                        {t('geoMethod_' + row.method)} · {row.assessment.source_analysis_id}
+                      </summary>
+                      <p>
+                        {row.reference} · {row.captured_at ?? t('analyticsUnavailable')} ·{' '}
+                        {row.context ?? t('analyticsUnavailable')}
+                      </p>
+                      <p>
+                        {row.assessment.methodology} · {t('riskBounds')}{' '}
+                        {num(row.assessment.srri.lower)}–{num(row.assessment.srri.upper)}
+                      </p>
+                      {Object.values(row.assessment.models).map((model) => (
+                        <p key={model.id}>
+                          {model.id} · {model.checkpoint_sha256}
+                        </p>
+                      ))}
+                    </details>
+                  ))}
+                  <div className="analytics-controls">
+                    <label className="studio-field">
+                      {t('geoCompareSite')}
+                      <select
+                        value={targetSite}
+                        onChange={(event) => {
+                          setTargetSite(event.target.value);
+                          setTarget(undefined);
+                          setTargetSegment('');
+                          setComparison('');
+                        }}
+                      >
+                        <option value="">{t('geoChoose')}</option>
+                        {sites.map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {row.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {!!target?.segments.length && (
+                      <label className="studio-field">
+                        {t('geoCompareSegment')}
+                        <select
+                          value={targetSegment}
+                          onChange={(event) => {
+                            setTargetSegment(event.target.value);
+                            setComparison('');
+                          }}
+                        >
+                          <option value="">{t('geoChoose')}</option>
+                          {target.segments
+                            .filter((row) => row.segment_id !== selected)
+                            .map((row) => (
+                              <option key={row.segment_id} value={row.segment_id}>
+                                {String(
+                                  (
+                                    target.roads.features.find((item) => item.id === row.segment_id)
+                                      ?.properties.osm_tags as Record<string, string> | undefined
+                                  )?.name ?? row.segment_id.slice(0, 10),
+                                )}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      className="geo-action"
+                      disabled={busy || !targetSegment}
+                      onClick={() => void compare()}
+                    >
+                      {t('geoCompare')}
+                    </button>
+                  </div>
+                  {comparison && (
+                    <p data-geo-comparison={comparison}>{t('geoComparison_' + comparison)}</p>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+          <details className="panel" data-geo-observation>
+            <summary>{t('geoObservation')}</summary>
+            <form
+              className="analytics-controls"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void associate();
+              }}
+            >
+              <label className="studio-field">
+                {t('analyticsAnalysis')}
+                <select
+                  data-geo-analysis
+                  value={observation.analysis}
+                  required
+                  onChange={(event) =>
+                    setObservation({
+                      ...observation,
+                      analysis: event.target.value,
+                      confirmed: false,
+                    })
+                  }
+                >
+                  <option value="">{t('geoChoose')}</option>
+                  {jobs.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="studio-field">
+                {t('geoMethod')}
+                <select
+                  data-geo-method
+                  value={observation.method}
+                  onChange={(event) =>
+                    setObservation({ ...observation, method: event.target.value, confirmed: false })
+                  }
+                >
+                  {['unknown', 'manual', 'metadata', 'approximate', 'illustrative'].map((key) => (
+                    <option key={key} value={key}>
+                      {t('geoMethod_' + key)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {located && (
+                <>
+                  {(['lon', 'lat'] as const).map((axis) => (
+                    <label className="studio-field" key={axis}>
+                      {t('geo_' + axis)}
+                      <input
+                        data-geo-observation-point={axis}
+                        type="number"
+                        step="any"
+                        min={axis === 'lat' ? -85 : -180}
+                        max={axis === 'lat' ? 85 : 180}
+                        required
+                        value={observation[axis]}
+                        onChange={(event) =>
+                          setObservation({
+                            ...observation,
+                            [axis]: event.target.value,
+                            confirmed: false,
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                  <button
+                    type="button"
+                    className="geo-action"
+                    onClick={() => setPick('observation')}
+                  >
+                    {t('geoPickPoint')}
+                  </button>
+                </>
+              )}
+              {observation.method === 'metadata' && (
+                <label className="studio-field">
+                  {t('geoInspectPhoto')}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file)
+                        void action(async () => {
+                          const result = await query<{ state: string }>(
+                            'photo-gps',
+                            cutoff(),
+                            file,
+                          );
+                          setNotice(result.state === 'metadata' ? 'gps_found' : 'gps_missing');
+                        });
+                    }}
+                  />
+                </label>
+              )}
+              <label className="studio-field">
+                {t('geoSource')}
+                <input
+                  data-geo-observation-source
+                  required
+                  maxLength={500}
+                  value={observation.reference}
+                  onChange={(event) =>
+                    setObservation({ ...observation, reference: event.target.value })
+                  }
+                />
+              </label>
+              <label className="studio-field">
+                {t('geoContext')}
+                <input
+                  maxLength={500}
+                  value={observation.context}
+                  onChange={(event) =>
+                    setObservation({ ...observation, context: event.target.value })
+                  }
+                />
+              </label>
+              <label className="studio-field">
+                {t('geoCapture')}
+                <input
+                  type="datetime-local"
+                  value={observation.captured}
+                  onChange={(event) =>
+                    setObservation({ ...observation, captured: event.target.value })
+                  }
+                />
+              </label>
+              <label className="studio-field">
+                {t('geoAssessmentConfig')}
+                <input
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file)
+                      void action(async () => {
+                        if (file.size > 2000000) throw new Error();
+                        const parsed = JSON.parse(await file.text());
+                        setConfig(parsed.configuration ?? parsed);
+                        setNotice('config_loaded');
+                      });
+                    else setConfig(undefined);
+                  }}
+                />
+              </label>
+              {['manual', 'metadata'].includes(observation.method) && (
+                <label className="studio-check">
+                  <input
+                    type="checkbox"
+                    checked={observation.confirmed}
+                    required={observation.method === 'manual'}
+                    onChange={(event) =>
+                      setObservation({ ...observation, confirmed: event.target.checked })
+                    }
+                  />
+                  {t('geoConfirmObservation')}
+                </label>
+              )}
+              {selected && observation.method !== 'unknown' && (
+                <button
+                  type="button"
+                  className="geo-action"
+                  onClick={() =>
+                    setJoined((items) =>
+                      items.includes(selected)
+                        ? items.filter((id) => id !== selected)
+                        : [...items, selected].slice(0, 8),
+                    )
+                  }
+                >
+                  {t(joined.includes(selected) ? 'geoRemoveSegment' : 'geoAddSegment')}
+                </button>
+              )}
+              <button
+                data-geo-link
+                type="submit"
+                className="geo-action"
+                disabled={busy || !jobs.length}
+              >
+                {t('geoSaveObservation')}
+              </button>
+            </form>
+            {observation.method !== 'unknown' && (
+              <p className="muted">
+                {t('geoLinkedSegments')} ·{' '}
+                {(joined.length ? joined : selected ? [selected] : []).map(label).join(', ')}
+              </p>
+            )}
+            {project.observations.map((row) => (
+              <p key={row.id} data-geo-observation-method={row.method}>
+                {t('geoMethod_' + row.method)} · {row.assessment.source_analysis_id} ·{' '}
+                {row.reference}
+              </p>
+            ))}
+          </details>
+        </>
+      )}
+    </div>
+  );
+}

@@ -722,6 +722,48 @@ svg {
   border: 1px solid var(--line);
   background: var(--canvas);
 }
+.geo-map-panel {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #e5edf1;
+}
+.geo-map {
+  height: clamp(340px, 51vh, 590px);
+  width: 100%;
+}
+.geo-map[hidden] {
+  display: none;
+}
+.geo-picking .maplibregl-canvas {
+  cursor: crosshair;
+}
+.geo-attribution {
+  display: block;
+  color: #23384d;
+  background: #e5edf1;
+  padding: 5px 12px;
+  text-align: end;
+}
+.geo-action {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 12px;
+  background: var(--canvas);
+}
+.geo-action:disabled {
+  opacity: 0.55;
+}
+.geo-workspace form {
+  margin-block: 10px;
+}
+.geo-workspace p {
+  overflow-wrap: anywhere;
+}
+.geo-workspace select[data-geo-segment] {
+  width: 100%;
+}
 @media (max-width: 900px) {
   .desktop {
     grid-template-columns: 205px minmax(0, 1fr);

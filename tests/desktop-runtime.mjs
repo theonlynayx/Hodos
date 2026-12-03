@@ -162,7 +162,7 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.7.0.dev0');
+  assert.equal(visible.version, '0.8.0.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 
@@ -477,9 +477,70 @@ try {
       await evaluate("document.querySelector('[data-risk-summary]').scrollIntoView({block:'start'})");
       const riskShot = await message('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(profile, 'risk.png'), Buffer.from(riskShot.data, 'base64'));
+      const geographicEvidence = join(root, 'artifacts/geography/verification/jinju-summary.json');
+      let spatial = {};
+      if (existsSync(geographicEvidence)) {
+        const geography = JSON.parse(readFileSync(geographicEvidence, 'utf8'));
+        const roads = JSON.parse(readFileSync(join(root, 'artifacts/geography/verification/jinju-roads.geojson'), 'utf8'));
+        const road = roads.features.filter((item) => item.geometry.type === 'LineString')
+          .sort((a, b) => b.properties.length_m - a.properties.length_m)[0];
+        const [p, q] = road.geometry.coordinates;
+        const anchor = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+        await evaluate("document.querySelector('[data-workspace=map]').click()");
+        await until(() => evaluate(`Boolean(Array.from(document.querySelectorAll('[data-geo-site] option')).find(e => e.value === ${JSON.stringify(geography.site_id)}))`), 20000, 'persisted school listed');
+        await select('[data-geo-site]', geography.site_id);
+        await until(() => evaluate("Boolean(document.querySelector('[data-geo-summary]') && document.querySelector('[data-geo-segment]'))"), 15000, 'cached study area and road segments');
+        await until(() => evaluate("Boolean(document.querySelector('[data-geo-map=maplibre] canvas') || document.querySelector('.geo-svg-map polyline'))"), 25000, 'native vector map renderer');
+        const mapRenderer = await evaluate("document.querySelector('[data-geo-map]').dataset.geoMap");
+        await evaluate("document.querySelector('[data-geo-acquire]').click()");
+        await until(() => evaluate("Boolean(document.querySelector('[data-geo-notice=cached]'))"), 15000, 'road acquisition reuses cache');
+        await select('[data-geo-layer]', 'metadata');
+        await select('[data-geo-segment]', road.id);
+        await until(() => evaluate("Boolean(document.querySelector('[data-geo-inspect]'))"), 10000, 'geographic segment inspection');
+        await evaluate("document.querySelector('[data-geo-observation]').open = true");
+        await select('[data-geo-analysis]', fixedScene.id);
+        await select('[data-geo-method]', 'illustrative');
+        await number('[data-geo-observation-point=lon]', String(anchor[0]));
+        await number('[data-geo-observation-point=lat]', String(anchor[1]));
+        await number('[data-geo-observation-source]', 'Illustrative UI fixture. No Jinju field media.');
+        await evaluate("document.querySelector('[data-geo-link]').click()");
+        await until(() => evaluate("Boolean(document.querySelector('[data-geo-notice=observation_saved]'))"), 20000, 'explicit illustrative association');
+        for (const [format, extension] of [['area', 'geojson'], ['roads', 'geojson'], ['assessments', 'geojson'], ['project', 'json'], ['csv', 'csv']]) {
+          await evaluate(`document.querySelector('[data-geo-export=${format}]').click()`);
+          const name = `hodos-${geography.site_id}-${format}.${extension}`;
+          const file = await until(() => readdirSync(downloads).find((item) => item === name), 15000, 'native geographic export');
+          const data = readFileSync(join(downloads, file), 'utf8');
+          if (extension === 'geojson') {
+            const result = JSON.parse(data);
+            assert.equal(result.type, 'FeatureCollection');
+            assert.ok(result.features.length > 0);
+            if (format === 'assessments') {
+              assert.ok(result.features.some((item) => item.properties.method === 'illustrative'));
+              assert.ok(result.features.find((item) => item.id === road.id).properties.srri === null);
+            }
+          } else if (format === 'project') {
+            assert.equal(JSON.parse(data).site.id, geography.site_id);
+          } else {
+            assert.match(data, /srri_lower,srri_upper/);
+            assert.match(data, /unobserved/);
+          }
+        }
+        await evaluate("document.querySelector('.geo-map-panel').scrollIntoView({block:'start'})");
+        const mapShot = await message('Page.captureScreenshot', { format: 'png' });
+        writeFileSync(join(profile, 'geography.png'), Buffer.from(mapShot.data, 'base64'));
+        await evaluate("document.querySelector('[data-geo-create]').open = true");
+        await number('[data-geo-field=label]', 'Native coordinate confirmation check');
+        await number('[data-geo-field=lon]', String(geography.location[0]));
+        await number('[data-geo-field=lat]', String(geography.location[1]));
+        await number('[data-geo-field=source]', 'Native synthetic study-site registration check');
+        await evaluate("document.querySelector('[data-geo-confirm]').click()");
+        await evaluate("document.querySelector('[data-geo-save]').click()");
+        await until(() => evaluate("Boolean(document.querySelector('[data-geo-notice=site_saved]'))"), 10000, 'native coordinate confirmation creates site');
+        spatial = { mapVerified: true, mapRenderer, mapSite: geography.site_id, mapSegment: road.id };
+      }
       studio = { ...studio, sceneModels: Object.keys(sceneExport.scene.models).length,
         sceneExport: true, sceneObservation: true, sceneProgress: true, sceneAlignment: aligned,
-        sceneBetweenSamplesHidden: true, sceneCancellation: true, analyticsVerified: true, analyticsId: fixedScene.id, riskVerified: true };
+        sceneBetweenSamplesHidden: true, sceneCancellation: true, analyticsVerified: true, analyticsId: fixedScene.id, riskVerified: true, ...spatial };
     }
   }
 

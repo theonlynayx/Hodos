@@ -21,3 +21,9 @@
 
 - Reviewed OECD/JRC composite construction, WHO pedestrian exposure and infrastructure, iRAP school-zone assessment, FHWA systemic and conflict methods, and Korean road safety research. The [literature record](../scientific-methodology/assessment.md) distinguishes scientific guidance from provisional Hodos settings.
 - Synthetic data verified bounded monotonic scales and a ranking reversal under traffic reweighting. Saved public scenes returned partial or unavailable assessments. The [Phase H report](../validation/phase-h.md) retains the results and limits.
+
+## 2026-12-03 · Jinju geographic demonstration
+
+- Confirmed the published Jinju Elementary School address and an inside-campus point using the OSM polygon. Verified EPSG:5179 against its mathematical origin and kept metric lengths separate from export precision.
+- The initial Overpass endpoint was unavailable and the next returned non-JSON. The tested VK Maps endpoint returned the network. A revised request included tagged crossing nodes and a different snapshot ID. Verified the raw fingerprint, clipping, cache reuse and offline fallback. See [Phase I](../validation/phase-i.md).
+- Geographic validation used illustrative media association and synthetic comparison cases. A Jinju road-safety evaluation remains open.

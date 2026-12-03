@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { AnalysisStudio } from './AnalysisStudio';
 import { AnalyticsWorkspace } from './AnalyticsWorkspace';
 import { RiskWorkspace } from './RiskWorkspace';
@@ -28,6 +28,8 @@ import { useEngine } from './use-engine';
 import type { Language, Theme } from './preferences';
 import type { EngineStatus } from './use-engine';
 import type { Capabilities } from './engine';
+
+const SpatialWorkspace = lazy(() => import('./SpatialWorkspace'));
 
 const items = [
   { id: 'home', icon: House },
@@ -347,12 +349,21 @@ export function App() {
               <RiskWorkspace />
             </>
           )}
+          {page === 'map' && (
+            <>
+              <h1 className="page-title">{t('map')}</h1>
+              <Suspense fallback={<p role="status">{t('geoLoading')}</p>}>
+                <SpatialWorkspace />
+              </Suspense>
+            </>
+          )}
           {page !== 'home' &&
             page !== 'settings' &&
             page !== 'models' &&
             page !== 'studio' &&
             page !== 'analytics' &&
-            page !== 'risk' && (
+            page !== 'risk' &&
+            page !== 'map' && (
               <>
                 <h1 className="page-title">{t(page)}</h1>
                 <section className="panel empty-state">
