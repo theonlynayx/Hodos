@@ -24,7 +24,7 @@
 | SCI-03 | Preserve geometric provenance, time gaps, uncertainty, unsupported classes and camera limitations in scene observations | Phase F version 3 scene results and fixed, mobile and unknown camera verification |
 | RES-01 | Provenanced traffic statistics, trajectories and spatial relationships with calibration controls | Phase G scene-derived indicators, eligible interval and export tests, and public-media verification. Calibrated physical measurements follow. |
 | SCI-04 | Measure independent stationary passage errors against human annotations and preserve denominators | Phase G published-trajectory protocol and evidence report. |
-| RISK-01 | Configurable SRRI, missing-data policy, sensitivity analysis and independent DQI | Planned formula and sensitivity tests, study review |
+| RISK-01 | Configurable SRRI, missing-data policy, sensitivity analysis and independent DQI | Phase H source review, controlled calculation, saved scene demonstrations, and native Risk workspace |
 | REC-01 | Evidence-linked priorities and improvement recommendations, GIS view and structured exports | Planned review and export round trip |
 | JOB-01 | Persistent jobs with progress, cancellation, failures and interruption recovery | Phase D SQLite recovery, authenticated progress polling and job lifecycle tests. CUDA jobs share a device lease. |
 | PRIV-01 | No telemetry or required paid service, protect original media and sensitive evidence | Dependency review, data flow audit and staged-file audit |

@@ -141,6 +141,24 @@ export async function readEngine() {
       request<AnalysisJob>(`analysis/${id}/cancel`, signal, { method: 'POST' }),
     analysisResult: (id: string, signal: AbortSignal) =>
       request<AnalysisResult>(`analysis/${id}/result`, signal),
+    assessmentMethod: <T>(signal: AbortSignal) => request<T>('assessment-method', signal),
+    assess: <T>(id: string, body: object, signal: AbortSignal) =>
+      request<T>(`analysis/${id}/assessment`, signal, {
+        method: 'POST',
+        body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    assessmentCsv: (id: string, body: object, signal: AbortSignal) =>
+      request<string>(
+        `analysis/${id}/assessment?csv=true`,
+        signal,
+        {
+          method: 'POST',
+          body: JSON.stringify(body),
+          headers: { 'Content-Type': 'application/json' },
+        },
+        true,
+      ),
     analytics: <T>(id: string, bin: number, signal: AbortSignal) =>
       request<T>(`analysis/${id}/analytics?bin_seconds=${bin}`, signal),
     analyticsCsv: (id: string, bin: number, signal: AbortSignal) =>

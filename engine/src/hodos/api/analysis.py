@@ -1,18 +1,25 @@
 """HTTP entry points for authenticated analysis, local spooling and export."""
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse, Response
 
 from hodos.analysis_jobs import AnalysisJobs
 from hodos.analytics import as_csv, calculate
+from hodos.assessment import REGISTRY, AssessmentConfig, assess
+from hodos.assessment import as_csv as assessment_csv
 from hodos.detection import MediaError, available_models
 from hodos.detection_types import AnalysisResult, DetectionConfig, JobView
 from hodos.research import storage_guard
 
 IMAGE_LIMIT = 64 * 1024**2
 VIDEO_LIMIT = 512 * 1024**2
+
+
+class AssessmentRequest(BaseModel):
+    configuration: AssessmentConfig = Field(default_factory=AssessmentConfig)
+    comparison_ids: list[str] = Field(default_factory=list, max_length=4)
 
 
 def analysis_router(jobs: AnalysisJobs) -> APIRouter:
@@ -106,6 +113,30 @@ def analysis_router(jobs: AnalysisJobs) -> APIRouter:
             raise HTTPException(422, "analytics_scene_required") from None
         if csv:
             return Response(as_csv(report), media_type="text/csv")
+        return report
+
+    @router.get("/assessment-method")
+    def assessment_method():
+        return {"configuration": AssessmentConfig(), "registry": REGISTRY}
+
+    @router.post("/analysis/{key}/assessment")
+    def assessment(key: str, payload: AssessmentRequest, csv: bool = False):
+        def load(analysis_id: str):
+            path = jobs.result(analysis_id)
+            return calculate(AnalysisResult.model_validate_json(path.read_bytes()))
+
+        try:
+            report = assess(
+                load(key),
+                payload.configuration,
+                tuple(load(i) for i in payload.comparison_ids if i != key),
+            )
+        except (KeyError, FileNotFoundError):
+            raise HTTPException(404, "result_unavailable") from None
+        except ValueError:
+            raise HTTPException(422, "assessment_inputs") from None
+        if csv:
+            return Response(assessment_csv(report), media_type="text/csv")
         return report
 
     return router

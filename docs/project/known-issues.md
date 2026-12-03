@@ -8,3 +8,4 @@
 | Fusion and time | No independent public dataset currently measures the accuracy of Hodos's fused relationships. Low-IoU duplicates can survive association. Camera mode is operator-supplied, and apparent stationary counts have unverified accuracy. |
 | Distribution | Repository and model distribution licensing review remains open. See the [licensing decision](../decisions/0003-licensing.md). |
 | Analytics scope | The independent passage result covers three events in one stationary clip. Per-class traffic validity and human-verified sidewalk relationships require broader panels. Image-plane sidewalk proxies and occupancy depend on framing, coverage and segmentation error. |
+| Assessment scope | SRRI scenarios use provisional weights and scales. Short clips, conditions outside the view and missing source-specific validation limit comparisons. DQI does not measure empirical correctness. No local or certified risk rating is established. |

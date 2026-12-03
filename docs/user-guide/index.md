@@ -28,3 +28,6 @@ Inspect a relationship to highlight its source patch or choose a persistent obse
 ## Analytics
 
 Open Analytics after completing a scene job in Analysis Studio. Choose a saved scene and a time interval. For directional passage rates, draw a counting line on a fixed-camera video before analysis. Use the indicator inspector to review elapsed coverage, the denominator, evidence and limitations. The image-plane view shows continuous observed track segments and, for a fixed camera, an exposure-weighted heatmap. Export JSON for complete provenance or CSV for indicator rows. See the [analytics contract](../architecture/analytics.md) for definitions.
+## Assess intervention priorities
+
+Open Risk, choose a saved scene, and calculate the experimental assessment. Expand the configuration to select a counting line, enter reviewed visibility evidence, or adjust the research weights. Read the SRRI available weight and bounds with the dimension contributions. The separate DQI lists the evidence components. Choose a scenario to inspect changes, and export JSON or CSV to retain the configuration and source references. The use and limitations are defined in the [assessment methodology](../scientific-methodology/assessment.md).

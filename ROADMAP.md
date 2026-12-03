@@ -20,6 +20,6 @@ Dates are in December 2026, Korea time. Track actual outcomes in [STATUS.md](STA
 
 Freeze features on Dec 13. Submit by Dec 17. Verify data and train in parallel with software work. If time or compute is insufficient, propose deferring extra architectures, secondary segmentation, or expanded mobile workflows while retaining trained-model and validation gates.
 
-For v0.7.0-dev, consume the v0.6 evidence and distinguish missing, uncertain and unsupported inputs before computing relative priorities. Establish coverage requirements, run sensitivity checks and expand independently annotated stationary counting and sidewalk relationship panels. Keep data quality and intervention priority separate.
+For v0.8.0-dev, join inspections to explicit road segments and metric school buffers. Store coordinate reference systems, source dates and observation provenance. Preserve partial scores and scenario bounds when displaying results or comparing comparable locations. Continue independently annotated stationary counting and sidewalk relationship verification.
 
 The Jinju school-road case study follows the generic development milestones. Validate explicitly against study-area observations before reporting performance in Jinju.

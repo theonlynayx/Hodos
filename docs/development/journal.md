@@ -18,3 +18,11 @@
 - Coupled passage admission to a continuous tracked observation ending on eligible frame-pair support. Added typed trajectory segments after a serialization fixture exposed differing tuple representations.
 - Verified rendering, indicator inspection and export in native Windows WebView2. Kept the screenshot and exports under local verification storage.
 - Corrected the MOT17 image archive prefix after the initial alignment check found a different structure in the labels-only archive. Verified frame registration before inference.
+
+## 2026-12-03 · Priority and evidence quality
+
+- Reused authenticated result persistence to evaluate configurable SRRI and independent DQI. Created a separate Risk view with support inspection and deterministic export.
+- An early analytics v1 artifact lacked explicit class scope. The reader now preserves this legacy state as unknown and withholds class-dependent contributions until the scope is documented. Verified the reading path with a regression fixture.
+- The native harness initially tried to serialize a DOM node for a readiness condition. Changed the probe to return a boolean and reran the desktop check.
+- The final native run verified revised weights, an unsupported curb indicator, a missing-evidence sensitivity variant, and both export formats. Archived the source-linked result outside temporary profiles.
+- Replaced the default colored score meters with a common neutral color and withheld scale display for unsupported indicators.

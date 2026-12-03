@@ -16,3 +16,8 @@
 - Screened UA-DETRAC and acquired the smaller licensed MOT17-04-DPM media and human-label archives. The full MOT17 archive was sampled by bounded byte ranges to verify registration. The stored human passage records derive from published boxes and a frozen line. See the [Phase G evidence](../validation/phase-g.md).
 - No tracking or detector parameters were tuned on the reserved clip. The separate qualitative Shibuya and moving-clip outputs established denominator behavior. A matched human sidewalk relationship panel remains open.
 - The Vistas dataset portal still requires sign-in. The public imagery help page does not establish the rights for the curated annotations. Dataset-specific terms and access remain to be verified before acquisition. [Vistas portal](https://www.mapillary.com/dataset/vistas) · [Platform imagery licensing](https://help.mapillary.com/hc/en-us/articles/115001770409-CC-BY-SA-license-for-open-data)
+
+## 2026-12-03 · Assessment methodology
+
+- Reviewed OECD/JRC composite construction, WHO pedestrian exposure and infrastructure, iRAP school-zone assessment, FHWA systemic and conflict methods, and Korean road safety research. The [literature record](../scientific-methodology/assessment.md) distinguishes scientific guidance from provisional Hodos settings.
+- Synthetic data verified bounded monotonic scales and a ranking reversal under traffic reweighting. Saved public scenes returned partial or unavailable assessments. The [Phase H report](../validation/phase-h.md) retains the results and limits.

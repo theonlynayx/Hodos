@@ -5,3 +5,5 @@ Use PASS, CONDITIONAL PASS, FAIL, and NOT TESTED. A conditional pass records an 
 Scientific validation requires genuinely independent observations. Report sampling, annotation quality, held-out groups, per-class results, realistic failure cases and the implications for reported indices. Preserve missed detections and label uncertainty. Compare candidates under the same evaluation contract. A successful build does not establish graphical runtime, a hardware listing does not establish CUDA computation, and a training smoke test does not establish independent performance.
 
 See [Phase G](phase-g.md) for timestamp-based analytics and independent passage counting.
+
+See [Phase H](phase-h.md) for experimental SRRI, DQI and sensitivity verification.

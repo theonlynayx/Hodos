@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.7.0-dev
+
+- Added experimental SRRI contribution, missingness and sensitivity scenarios and a separate DQI evidence checklist.
+- Added the native Risk workspace, configurable assessment, indicator inspection and JSON and CSV exports.
+- Documented the source review, indicator registry and observed limitations.
+
 ## v0.6.0-dev
 
 - Added timestamp-based observation coverage and deterministic traffic, infrastructure and interaction indicators from saved scenes.

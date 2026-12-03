@@ -162,7 +162,7 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.6.0.dev0');
+  assert.equal(visible.version, '0.7.0.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 
@@ -444,9 +444,42 @@ try {
       }
       const analyticsShot = await message('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(profile, 'analytics.png'), Buffer.from(analyticsShot.data, 'base64'));
+      await evaluate("document.querySelector('[data-workspace=risk]').click()");
+      await until(() => evaluate(`Boolean(Array.from(document.querySelectorAll('[data-risk-job] option')).find(e => e.value === ${JSON.stringify(fixedScene.id)}))`), 10000, 'saved scene available to assessment');
+      await select('[data-risk-job]', fixedScene.id);
+      await evaluate("document.querySelector('[data-risk-run]').click()");
+      await until(() => evaluate("Boolean(document.querySelector('[data-risk-summary]') && document.querySelector('[data-risk-quality]'))"), 15000, 'native baseline priority and quality');
+      await evaluate("document.querySelector('[data-risk-weight=T]').closest('details').open = true");
+      await number('[data-risk-weight=T]', '30');
+      await number('[data-risk-weight=I]', '25');
+      await evaluate("document.querySelector('[data-risk-run]').click()");
+      await until(() => evaluate("Boolean(document.querySelector('[data-risk-status=ready]') && document.querySelector('[data-risk-summary]'))"), 15000, 'native revised assessment');
+      await select('[data-risk-indicator]', 'curb');
+      assert.ok(await evaluate("Boolean(document.querySelector('[data-risk-detail]'))"));
+      await evaluate("document.querySelector('[data-risk-sensitivity] button:last-of-type').click()");
+      assert.ok(await evaluate("Boolean(document.querySelector('[data-risk-scenario=missing_high]'))"));
+      for (const format of ['json', 'csv']) {
+        await evaluate(`document.querySelector('[data-risk-export=${format}]').click()`);
+        const name = `hodos-assessment-${fixedScene.id}.${format}`;
+        const file = await until(() => readdirSync(downloads).find((item) => item === name), 15000, 'native risk export');
+        const data = readFileSync(join(downloads, file), 'utf8');
+        if (format === 'json') {
+          const assessment = JSON.parse(data);
+          assert.equal(assessment.source_analysis_id, fixedScene.id);
+          assert.equal(assessment.configuration.dimension_weights.T, 0.30);
+          assert.equal(assessment.srri.value, null);
+          assert.equal(assessment.sensitivity.length, 6);
+        } else {
+          assert.match(data, /aggregate,SRRI/);
+          assert.match(data, /aggregate,DQI/);
+        }
+      }
+      await evaluate("document.querySelector('[data-risk-summary]').scrollIntoView({block:'start'})");
+      const riskShot = await message('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(profile, 'risk.png'), Buffer.from(riskShot.data, 'base64'));
       studio = { ...studio, sceneModels: Object.keys(sceneExport.scene.models).length,
         sceneExport: true, sceneObservation: true, sceneProgress: true, sceneAlignment: aligned,
-        sceneBetweenSamplesHidden: true, sceneCancellation: true, analyticsVerified: true, analyticsId: fixedScene.id };
+        sceneBetweenSamplesHidden: true, sceneCancellation: true, analyticsVerified: true, analyticsId: fixedScene.id, riskVerified: true };
     }
   }
 

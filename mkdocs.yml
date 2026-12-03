@@ -23,6 +23,7 @@ nav:
       - Tracking and segmentation: architecture/tracking-and-segmentation.md
       - Scene fusion: architecture/scene-fusion.md
       - Analytics: architecture/analytics.md
+      - Assessment: architecture/assessment.md
   - Development:
       - Workflow: development/index.md
       - Engineering journal: development/journal.md
@@ -39,7 +40,9 @@ nav:
       - COCO road-object subsets: datasets/coco2017-road.md
       - Public road scenes: datasets/public-road-scenes.md
       - Identity and mask datasets: datasets/tracking-and-segmentation.md
-  - Scientific methodology: scientific-methodology/index.md
+  - Scientific methodology:
+      - Overview: scientific-methodology/index.md
+      - Assessment methods: scientific-methodology/assessment.md
   - Experiments:
       - Evidence: experiments/index.md
       - Experiment record: experiments/experiment-record.md
@@ -58,6 +61,7 @@ nav:
       - Phase E: validation/phase-e.md
       - Phase F: validation/phase-f.md
       - Phase G: validation/phase-g.md
+      - Phase H: validation/phase-h.md
   - Decisions:
       - Index: decisions/index.md
       - Local engine: decisions/0001-local-engine.md
@@ -65,4 +69,5 @@ nav:
       - Licensing: decisions/0003-licensing.md
       - Scene evidence: decisions/0004-scene-evidence.md
       - Analytics coverage: decisions/0005-analytics-coverage.md
+      - Assessment policy: decisions/0006-assessment.md
   - User guide: user-guide/index.md

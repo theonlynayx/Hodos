@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnalysisStudio } from './AnalysisStudio';
 import { AnalyticsWorkspace } from './AnalyticsWorkspace';
+import { RiskWorkspace } from './RiskWorkspace';
 import { ModelLab } from './ModelLab';
 import { useTranslation } from 'react-i18next';
 import {
@@ -340,11 +341,18 @@ export function App() {
               <AnalyticsWorkspace />
             </>
           )}
+          {page === 'risk' && (
+            <>
+              <h1 className="page-title">{t('risk')}</h1>
+              <RiskWorkspace />
+            </>
+          )}
           {page !== 'home' &&
             page !== 'settings' &&
             page !== 'models' &&
             page !== 'studio' &&
-            page !== 'analytics' && (
+            page !== 'analytics' &&
+            page !== 'risk' && (
               <>
                 <h1 className="page-title">{t(page)}</h1>
                 <section className="panel empty-state">

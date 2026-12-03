@@ -61,7 +61,7 @@ class Analytics(BaseModel):
     tracking_reliability_scope: str
     configuration: dict[str, float | int]
     geometry: TrackingConfig
-    source_class_ids: list[int]
+    source_class_ids: list[int] | None = None
     limitations: list[str]
     coverage: dict[str, float | int | None]
     indicators: list[Indicator]

@@ -14,4 +14,6 @@ Phase F passed the [acceptance checks](docs/validation/phase-f.md). The synchron
 
 Phase G passed the [acceptance checks](docs/validation/phase-g.md). Analytics recalculates from saved scene results and exposes its observation denominator. One reserved MOT17 clip supplied a narrow human-annotated pedestrian passage check. The test leaves broader counting accuracy and sidewalk relationship accuracy open.
 
-Project persistence and GIS remain upcoming. Repository licensing, DQI methodology, and a matching BDD100K detection label archive remain unresolved. The Jinju academic case study is deferred beyond current development acceptance.
+Phase H passed the [acceptance checks](docs/validation/phase-h.md). Risk recalculates experimental SRRI and independent DQI with explicit evidence coverage, scenario bounds, and sensitivity. The method is documented and provisional. Field calibration, wider human-reviewed evidence and geographic comparability remain open.
+
+Project persistence and GIS remain upcoming. Repository licensing and a matching BDD100K detection label archive remain unresolved. The Jinju academic case study is deferred beyond current development acceptance.

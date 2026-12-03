@@ -691,6 +691,15 @@ svg {
   min-width: 60px;
   flex: 1;
 }
+.risk-workspace meter::-webkit-meter-bar {
+  border-color: var(--line);
+  background: var(--canvas);
+}
+.risk-workspace meter::-webkit-meter-optimum-value,
+.risk-workspace meter::-webkit-meter-suboptimum-value,
+.risk-workspace meter::-webkit-meter-even-less-good-value {
+  background: #88a6df;
+}
 .analytics-table {
   width: 100%;
   text-align: start;

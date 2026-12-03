@@ -27,6 +27,15 @@ describe('desktop shell', () => {
     await waitFor(() => expect(readEngine).toHaveBeenCalledTimes(2));
   });
 
+  it('keeps Risk unavailable when the local assessment engine cannot be reached', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Risk Assessment' }));
+    expect(
+      await screen.findByText('Assessment unavailable. Check the saved scene and configuration.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Calculate assessment' })).not.toBeInTheDocument();
+  });
+
   it('navigates to a planned workflow and collapses the navigation with accessible labels', async () => {
     render(<App />);
     await screen.findByText('Open Hodos in the desktop application to connect to its engine.');
@@ -61,6 +70,9 @@ describe('desktop shell', () => {
       analysisResult: vi.fn(),
       analytics: vi.fn(),
       analyticsCsv: vi.fn(),
+      assessmentMethod: vi.fn(),
+      assess: vi.fn(),
+      assessmentCsv: vi.fn(),
       verify: async () => '0.1.0.dev0',
       capabilities: async () => ({
         os_name: 'Windows',
@@ -99,6 +111,9 @@ describe('desktop shell', () => {
       analysisResult: vi.fn(),
       analytics: vi.fn(),
       analyticsCsv: vi.fn(),
+      assessmentMethod: vi.fn(),
+      assess: vi.fn(),
+      assessmentCsv: vi.fn(),
       verify: async () => '0.2.0.dev0',
       capabilities: async () => {
         throw new Error('no capability fixture');
