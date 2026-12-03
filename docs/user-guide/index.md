@@ -34,3 +34,16 @@ Open Risk, choose a saved scene, and calculate the experimental assessment. Expa
 ## Explore a geographic study
 
 Open Spatial Map, create a study site with verified coordinates, and confirm the location. Use a configured geocoder to review candidates or pick a point on the map. Load roads once to create the cached snapshot. Select a theme and segment to inspect the available measurements and source attributes, or add an explicitly located observation with a capture time and reference. For a demonstration clip, choose Illustrative location to keep it out of segment assessment. Export the area, road and assessment layers in GeoJSON, or save the geographic data in JSON or CSV. See the [geographic contract](../architecture/geography.md).
+
+## Integrated project workflow
+
+1. Open **Project** to create a named research project. Confirm the active name in the shared application header.
+2. In **Spatial Map**, confirm an academic study site and load the road network. In the Project workspace, reuse a previously cached study site when its provenance fits your study.
+3. In **Media**, enter a local media path and its source and rights. A linked file stays in its current directory. Enable embedding when the project needs a local copy. Select a verified file and open it in **Analysis Studio**.
+4. Save a scene result in **Analysis Studio**, or explicitly adopt a saved local scene from **Project**. Review the indicators in **Analytics** and the experimental SRRI, independent DQI, contribution data and scenarios in **Risk Assessment**.
+5. Associate the saved analysis to the site and segment in **Spatial Map**. Use an illustrative association for unmatched demonstration media and a confirmed method for documented local observations.
+6. In **Recommendations**, select the site, snapshot and road segment. Evaluate the rules and open the supporting evidence for each result. Project-level JSON includes the retained recommendations.
+7. Save project metadata and export JSON, CSV or Markdown in **Project**. Close the project before physically moving its folder, then open the new `project.hodos` path. If media were moved, enter the new file path and relink against the recorded hash.
+8. Export a portable archive or create a recovery backup. Include embedded media only when redistribution is permitted. Open archives through **Import or restore to a new folder**. Project IDs and scene evidence are preserved on restore. Use **Duplicate project** to create a new project identity.
+
+See [project storage and portability](../architecture/projects.md) and [recommendation screening](../scientific-methodology/recommendations.md).

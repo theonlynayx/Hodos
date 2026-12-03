@@ -10,3 +10,9 @@
 | Analytics scope | The independent passage result covers three events in one stationary clip. Per-class traffic validity and human-verified sidewalk relationships require broader panels. Image-plane sidewalk proxies and occupancy depend on framing, coverage and segmentation error. |
 | Assessment scope | SRRI scenarios use provisional weights and scales. Short clips, conditions outside the view and missing source-specific validation limit comparisons. DQI does not measure empirical correctness. No local or certified risk rating is established. |
 | Geographic scope | OSM tags and centerline completeness depend on the snapshot. Overlapping mapped lines can contribute to summed segment length. The desktop uses cached vector layers without a full basemap. Association and coverage limitations constrain geographical comparisons. |
+
+## Portable project limitations
+
+- Project and media paths refer to local drives. Portable copies require relinking when external files are excluded.
+- Archives have per-entry, total-size and entry-count limits. Large research collections can be exported as research summaries with separately retained project evidence.
+- Physical infrastructure, temporal representativeness and local applicability still require independent evidence. The recommendation thresholds remain experimental.

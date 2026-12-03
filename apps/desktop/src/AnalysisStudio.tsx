@@ -1,3 +1,4 @@
+import { projectRequest, type ProjectMedia } from './ProjectWorkspace';
 import { useEffect, useRef, useState } from 'react';
 import { Download, FolderOpen, Play, RefreshCw, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -165,12 +166,16 @@ function Overlay({
   return <canvas ref={canvas} aria-hidden="true" className="studio-overlay" />;
 }
 
-export function AnalysisStudio() {
+export function AnalysisStudio({
+  projectMedia,
+  initialJob,
+}: { projectMedia?: ProjectMedia; initialJob?: string } = {}) {
   const { t, i18n } = useTranslation();
   const [models, setModels] = useState<ModelChoice[]>([]);
   const [modelId, setModelId] = useState('');
   const [recent, setRecent] = useState<AnalysisJob[]>([]);
   const [file, setFile] = useState<File | null>(null);
+  const [verifiedMediaId, setVerifiedMediaId] = useState<string>();
   const [confidence, setConfidence] = useState(0.25);
   const [sampleHz, setSampleHz] = useState(1);
   const [task, setTask] = useState<AnalysisTask>('detect');
@@ -235,6 +240,42 @@ export function AnalysisStudio() {
         )));
   const source = result?.source;
   const fromCurrentRun = result !== null && result.id === previewJobId;
+
+  useEffect(() => {
+    if (!projectMedia) return;
+    const controller = new AbortController();
+    projectRequest<Blob>(
+      `current/media/${projectMedia.id}/content`,
+      controller.signal,
+      undefined,
+      'blob',
+    )
+      .then((blob) => {
+        if (!controller.signal.aborted) {
+          setFile(new File([blob], projectMedia.name, { type: blob.type }));
+          setVerifiedMediaId(projectMedia.id);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError('media_missing');
+      });
+    return () => controller.abort();
+  }, [projectMedia]);
+
+  useEffect(() => {
+    if (!initialJob) return;
+    const controller = new AbortController();
+    void connection()
+      .then((engine) => engine.analysisJobs(controller.signal))
+      .then((jobs) => {
+        const match = jobs.find((entry) => entry.id === initialJob);
+        if (match && !controller.signal.aborted) setJob(match);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError('result_unavailable');
+      });
+    return () => controller.abort();
+  }, [initialJob]);
 
   useEffect(() => {
     if (!file || !source || fromCurrentRun || file.size !== source.bytes) return;
@@ -356,7 +397,12 @@ export function AnalysisStudio() {
               }
             : undefined,
       };
-      const started = await engine.startAnalysis(file, configuration, controller.signal);
+      const started = await engine.startAnalysis(
+        file,
+        configuration,
+        controller.signal,
+        verifiedMediaId,
+      );
       setJob(started);
       setPreviewJobId(started.id);
       setTrackId(null);
@@ -500,6 +546,7 @@ export function AnalysisStudio() {
               }
               setError('');
               setFile(next);
+              setVerifiedMediaId(undefined);
               setFingerprint(null);
               setPreviewJobId('');
               setVideoTime(0);

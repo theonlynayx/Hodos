@@ -20,6 +20,6 @@ Dates are in December 2026, Korea time. Track actual outcomes in [STATUS.md](STA
 
 Freeze features on Dec 13. Submit by Dec 17. Verify data and train in parallel with software work. If time or compute is insufficient, propose deferring extra architectures, secondary segmentation, or expanded mobile workflows while retaining trained-model and validation gates.
 
-For v0.9.0-dev, integrate saved scenes, geographic evidence and assessment in portable projects. Verify relinking, recovery and migration. Link preliminary intervention options to explicit evidence and keep incomparable and unobserved segments visible. Continue independently annotated stationary counting and sidewalk relationship verification.
+v0.9.0-dev integrated saved scenes, geographic evidence and assessment in portable projects. See the [Phase J acceptance](docs/validation/phase-j.md). Continue independent stationary-camera counting validation, sidewalk relationship verification, and YOLO11 refinement guided by class-level recall and independent observations.
 
 The Jinju school-road case study follows the generic development milestones. Validate explicitly against study-area observations before reporting performance in Jinju.

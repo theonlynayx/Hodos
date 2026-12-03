@@ -87,7 +87,7 @@ export async function readEngine() {
     path: string,
     signal: AbortSignal,
     options?: RequestInit,
-    text = false,
+    format: boolean | 'blob' = false,
   ) {
     const response = await fetch(`http://127.0.0.1:${port}/v1/${path}`, {
       ...options,
@@ -99,7 +99,10 @@ export async function readEngine() {
     });
     if (
       !response.ok &&
-      (path.startsWith('analysis') || path.startsWith('geography') || path === 'detection-models')
+      (path.startsWith('analysis') ||
+        path.startsWith('geography') ||
+        path.startsWith('projects') ||
+        path === 'detection-models')
     ) {
       const error = (await response.json().catch(() => ({}))) as { detail?: unknown };
       throw new AnalysisRequestError(
@@ -107,7 +110,8 @@ export async function readEngine() {
       );
     }
     if (!response.ok) throw new EngineConnectionError('request_failed');
-    return (text ? await response.text() : await response.json()) as T;
+    if (format === 'blob') return (await response.blob()) as T;
+    return (format ? await response.text() : await response.json()) as T;
   }
 
   return {
@@ -129,13 +133,20 @@ export async function readEngine() {
     },
     detectionModels: (signal: AbortSignal) => request<ModelChoice[]>('detection-models', signal),
     analysisJobs: (signal: AbortSignal) => request<AnalysisJob[]>('analysis', signal),
-    startAnalysis: (file: File, configuration: AnalysisConfig, signal: AbortSignal) =>
+    startAnalysis: (
+      file: File,
+      configuration: AnalysisConfig,
+      signal: AbortSignal,
+      mediaId?: string,
+    ) =>
       request<AnalysisJob>('analysis', signal, {
         method: 'POST',
         body: file,
         headers: {
           'Content-Type': 'application/octet-stream',
           'X-Hodos-Analysis': JSON.stringify(configuration),
+          'X-Hodos-Media-Name': encodeURIComponent(file.name),
+          ...(mediaId ? { 'X-Hodos-Media-Id': mediaId } : {}),
         },
       }),
     analysisEvents: (id: string, after: number, signal: AbortSignal) =>
@@ -144,6 +155,12 @@ export async function readEngine() {
       request<AnalysisJob>(`analysis/${id}/cancel`, signal, { method: 'POST' }),
     analysisResult: (id: string, signal: AbortSignal) =>
       request<AnalysisResult>(`analysis/${id}/result`, signal),
+    project: <T>(
+      path: string,
+      signal: AbortSignal,
+      options?: RequestInit,
+      format: boolean | 'blob' = false,
+    ) => request<T>(path ? `projects/${path}` : 'projects', signal, options, format),
     geography: <T>(path: string, signal: AbortSignal, options?: RequestInit, plain = false) =>
       request<T>(`geography/${path}`, signal, options, plain),
     assessmentMethod: <T>(signal: AbortSignal) => request<T>('assessment-method', signal),

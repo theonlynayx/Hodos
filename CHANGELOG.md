@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.9.0-dev
+
+- Added local projects with a versioned manifest and SQLite schema, scoped queues and evidence, recent projects, relocation and duplication.
+- Added SHA-256 media linking and relinking, optional embedding, portable archives, online backups, migration and interrupted-job recovery.
+- Added Project, Media and Recommendations workspaces in English, French and Korean, with deterministic evidence-linked screening and project research exports in JSON, CSV and Markdown.
+- Verified native Windows project restoration and restart using a trained Hodos scene and an illustrative public-media association.
+
 ## v0.8.0-dev
 
 - Added confirmed geographic sites, metric buffers, cached OSM snapshots and reproducible road segmentation.

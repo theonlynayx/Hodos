@@ -1,7 +1,7 @@
 // Windows acceptance check against the actual Tauri executable and WebView2.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer, isIP } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const executable = join(root, 'cache/tauri-target/debug/hodos.exe');
 const interpreter = join(root, 'engine/.venv/Scripts/python.exe');
+const projectRestart = process.env.HODOS_NATIVE_PROJECT_RESTART;
 const expectedOrigin = 'http://tauri.localhost';
 assert.equal(process.platform, 'win32', 'This check requires an interactive Windows session.');
 assert.ok(existsSync(executable), 'Build the embedded desktop with node scripts/hodos.mjs check.');
@@ -162,9 +163,26 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.8.0.dev0');
+  assert.equal(visible.version, '0.9.0.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
+
+  let projectEvidence;
+  if (projectRestart) {
+    const expected = JSON.parse(readFileSync(projectRestart, 'utf8'));
+    await until(() => evaluate("Boolean(document.querySelector('[data-active-project]'))"), 10_000, 'active project automatically reopened after restart');
+    await evaluate("document.querySelector('[data-workspace=project]').click()");
+    await until(() => evaluate("Boolean(document.querySelector('[data-project-history] button'))"), 10_000, 'committed analysis history after restart');
+    assert.equal(await evaluate("document.querySelector('[data-project-state]').dataset.projectState"), expected.id);
+    await evaluate("document.querySelector('[data-project-history] button').click()");
+    await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('[data-analysis-frame]'))"), 10_000, 'restarted saved scene');
+    const restartShot = await message('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(join(profile, 'project-restart.png'), Buffer.from(restartShot.data, 'base64'));
+    await evaluate("document.querySelector('[data-workspace=project]').click()");
+    await evaluate("document.querySelector('[data-project-close]').click()");
+    await until(() => evaluate("Boolean(document.querySelector('[data-project-state=closed]'))"), 10_000, 'close verification project after restart');
+    projectEvidence = { restart: true, id: expected.id, screenshot: join(profile, 'project-restart.png') };
+  }
 
   await evaluate("document.querySelector('[data-workspace=models]').click()");
   await until(() => responses.get('/v1/model-lab') === 200, 10_000, 'the authenticated Model Lab request');
@@ -181,10 +199,17 @@ try {
   const labShot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'model-lab.png'), Buffer.from(labShot.data, 'base64'));
 
+  if (!projectRestart && await evaluate("Boolean(document.querySelector('[data-active-project]'))")) {
+    assert.equal(await evaluate("document.querySelector('[data-active-project]').textContent"), 'Native portable research verification');
+    await evaluate("document.querySelector('[data-workspace=project]').click()");
+    await evaluate("document.querySelector('[data-project-close]').click()");
+    await until(() => evaluate("Boolean(document.querySelector('[data-project-state=closed]'))"), 10000, 'close a previous verification project');
+  }
+
   let studio = {};
   const imageFixture = join(root, 'data/public-demo/paris-rain.jpg');
   const videoFixture = join(root, 'data/public-demo/urban-moving.mp4');
-  if (existsSync(imageFixture) && existsSync(videoFixture)) {
+  if (!projectRestart && existsSync(imageFixture) && existsSync(videoFixture)) {
     await evaluate("document.querySelector('[data-workspace=studio]').click()");
     await until(() => evaluate("document.querySelector('[data-analysis-model]')?.options.length > 1"),
       10000, 'registered models in the Analysis Studio');
@@ -537,6 +562,126 @@ try {
         await evaluate("document.querySelector('[data-geo-save]').click()");
         await until(() => evaluate("Boolean(document.querySelector('[data-geo-notice=site_saved]'))"), 10000, 'native coordinate confirmation creates site');
         spatial = { mapVerified: true, mapRenderer, mapSite: geography.site_id, mapSegment: road.id };
+
+        async function workspace(name) {
+          await evaluate(`document.querySelector('[data-workspace=${name}]').click()`);
+        }
+        async function click(selector) {
+          await until(() => evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}) && !document.querySelector(${JSON.stringify(selector)}).disabled)`), 10000, selector);
+          await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+        }
+        const waitElement = (selector, label) => until(() => evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`), 20000, label);
+        async function screenshot(name) {
+          const capture = await message('Page.captureScreenshot', { format: 'png' });
+          writeFileSync(join(profile, name), Buffer.from(capture.data, 'base64'));
+        }
+        await workspace('project');
+        await waitElement('[data-project-state=closed]', 'no unrelated active project');
+        await number('[data-project-name]', 'Native portable research verification');
+        await click('[data-project-save]');
+        await waitElement('[data-active-project]', 'native project creation');
+        let projectPath = await evaluate("document.querySelector('[data-project-path]').textContent.split(' · ')[0]");
+        const projectId = await evaluate("document.querySelector('[data-project-state]').dataset.projectState");
+        await waitElement(`[data-project-adopt-site="${geography.site_id}"]`, 'cached geography adoption choice');
+        await evaluate("document.querySelector('[data-project-adopt-site]').closest('details').open = true");
+        await click(`[data-project-adopt-site="${geography.site_id}"]`);
+        await waitElement('[data-project-message=projectUpdated]', 'project geography reused');
+        const original = join(profile, 'licensed-stationary.mp4');
+        const replacement = join(profile, 'relocated-stationary.mp4');
+        copyFileSync(streetClip, original);
+        await workspace('media');
+        await number('[data-project-media-path]', original);
+        await number('[data-project-media-source]', 'Emran Kassim. CC BY 2.0. 14 s excerpt. https://commons.wikimedia.org/wiki/File:Shibuya_Crossing.ogv');
+        await click('[data-project-media-import]');
+        await waitElement('[data-project-media-state=verified]', 'licensed public clip linked to project');
+        await screenshot('project-media.png');
+        await workspace('project');
+        await waitElement(`[data-project-adopt-analysis="${fixedScene.id}"]`, 'saved trained scene available for adoption');
+        await evaluate("document.querySelector('[data-project-adopt-analysis]').closest('details').open = true");
+        await click(`[data-project-adopt-analysis="${fixedScene.id}"]`);
+        await waitElement('[data-project-history] button', 'project history includes adopted trained analysis');
+        await screenshot('project-history.png');
+        await workspace('analytics');
+        await waitElement(`[data-analytics-job] option[value="${fixedScene.id}"]`, 'project analytics job is scoped');
+        await select('[data-analytics-job]', fixedScene.id);
+        await waitElement('[data-analytics-timeline]', 'project analytics computed from saved scene');
+        await workspace('risk');
+        await waitElement(`[data-risk-job] option[value="${fixedScene.id}"]`, 'project Risk job is scoped');
+        await select('[data-risk-job]', fixedScene.id);
+        await click('[data-risk-run]');
+        await waitElement('[data-risk-summary]', 'project SRRI and independent DQI inspection');
+        await workspace('map');
+        await waitElement(`[data-geo-segment] option[value="${road.id}"]`, 'project spatial map with cached segments');
+        await select('[data-geo-segment]', road.id);
+        await evaluate("document.querySelector('[data-geo-observation]').open = true");
+        await waitElement(`[data-geo-analysis] option[value="${fixedScene.id}"]`, 'project saved scene available to link');
+        await select('[data-geo-analysis]', fixedScene.id);
+        await select('[data-geo-method]', 'illustrative');
+        await number('[data-geo-observation-point=lon]', String(anchor[0]));
+        await number('[data-geo-observation-point=lat]', String(anchor[1]));
+        await number('[data-geo-observation-source]', 'Licensed public Shibuya demonstration. Illustrative association only.');
+        await click('[data-geo-link]');
+        await waitElement('[data-geo-notice=observation_saved]', 'project illustrative association');
+        await workspace('recommendations');
+        await waitElement(`[data-rec-segment] option[value="${road.id}"]`, 'project recommendation road list');
+        await select('[data-rec-segment]', road.id);
+        await click('[data-rec-generate]');
+        await waitElement('[data-rec-rule=collect_observations]', 'unobserved segment recommendation');
+        await screenshot('project-recommendations.png');
+        await workspace('project');
+        for (const format of ['json', 'csv', 'md']) {
+          await click(`[data-project-report=${format}]`);
+          await until(() => existsSync(join(downloads, `hodos-research.${format}`)), 15000, 'native project research download');
+        }
+        const report = JSON.parse(readFileSync(join(downloads, 'hodos-research.json'), 'utf8'));
+        assert.equal(report.project.id, projectId);
+        assert.ok(report.analytics.some((item) => item.source_analysis_id === fixedScene.id));
+        assert.ok(report.assessments.some((item) => item.source_analysis_id === fixedScene.id));
+        assert.equal(report.sites[0].observations[0].method, 'illustrative');
+        assert.equal(report.sites[0].segment_assessments.find((item) => item.segment_id === road.id).srri, null);
+        assert.equal(report.recommendations[0].rule, 'collect_observations');
+        await click('[data-project-save]');
+        await waitElement('[data-project-message=projectUpdated]', 'native save');
+        await click('[data-project-close]');
+        await waitElement('[data-project-state=closed]', 'native close');
+        const moved = `${projectPath}-relocated`;
+        renameSync(projectPath, moved);
+        projectPath = moved;
+        await number('[data-project-open-path]', join(moved, 'project.hodos'));
+        await click('[data-project-open]');
+        await waitElement(`[data-project-state="${projectId}"]`, 'project reopened from relocated manifest');
+        renameSync(original, replacement);
+        await workspace('media');
+        await waitElement('[data-project-media-state=missing]', 'missing media reported after relocation');
+        await number('[data-project-relink-path]', replacement);
+        await click('[data-project-media-relink]');
+        await waitElement('[data-project-media-state=verified]', 'relocated media hash validated in UI');
+        await workspace('project');
+        await click('[data-project-backup]');
+        await waitElement('[data-project-message=projectBackupSaved]', 'backup created in native application');
+        const backupName = readdirSync(join(projectPath, 'backups')).find((file) => file.endsWith('.hodos.zip'));
+        assert.ok(backupName);
+        await click('[data-project-archive]');
+        await waitElement('[data-project-message=projectArchiveSaved]', 'portable native archive ready');
+        const archive = join(downloads, 'hodos-portable.hodos.zip');
+        await until(() => existsSync(archive), 15000, 'portable native download');
+        for (const [file, mediaState] of [[archive, 'missing'], [join(projectPath, 'backups', backupName), 'verified']]) {
+          await click('[data-project-close]');
+          await waitElement('[data-project-state=closed]', 'close before restoration');
+          await number('[data-project-archive-path]', file);
+          await click('[data-project-import]');
+          await waitElement(`[data-project-state="${projectId}"]`, 'portable or backup restore in a new directory');
+          await waitElement('[data-project-history] button', 'restoration includes trained scene');
+          await workspace('media');
+          await waitElement(`[data-project-media-state=${mediaState}]`, 'restored media state');
+          await workspace('project');
+        }
+        projectEvidence = {
+          id: projectId, analysisId: fixedScene.id, mapSite: geography.site_id, mapSegment: road.id,
+          recommendation: report.recommendations[0].rule, researchId: report.configuration_id,
+          runtimePath: profile, relocation: true, relink: true, portable: true, backup: true,
+        };
+        writeFileSync(join(profile, 'project-restart-input.json'), JSON.stringify(projectEvidence));
       }
       studio = { ...studio, sceneModels: Object.keys(sceneExport.scene.models).length,
         sceneExport: true, sceneObservation: true, sceneProgress: true, sceneAlignment: aligned,
@@ -581,7 +726,7 @@ try {
     fetch(`http://127.0.0.1:${enginePort}/v1/health`, { signal: AbortSignal.timeout(1500) }),
   );
   console.log(JSON.stringify({
-    ...visible, lab, studio, responses: Object.fromEntries(responses), listener,
+    ...visible, lab, studio, project: projectEvidence, responses: Object.fromEntries(responses), listener,
     unauthenticatedStatus: unauthorized.status, stoppedPythonProcesses: ids.length,
     screenshot: join(profile, 'hodos.png'), modelLabScreenshot: join(profile, 'model-lab.png'),
   }));

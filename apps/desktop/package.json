@@ -1,6 +1,6 @@
 {
   "name": "hodos-desktop",
-  "version": "0.8.0-dev",
+  "version": "0.9.0-dev",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",

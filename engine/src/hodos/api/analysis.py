@@ -1,16 +1,18 @@
 """HTTP entry points for authenticated analysis, local spooling and export."""
 
+from urllib.parse import unquote
+
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse, Response
 
-from hodos.analysis_jobs import AnalysisJobs
 from hodos.analytics import as_csv, calculate
 from hodos.assessment import REGISTRY, AssessmentConfig, assess
 from hodos.assessment import as_csv as assessment_csv
 from hodos.detection import MediaError, available_models
 from hodos.detection_types import AnalysisResult, DetectionConfig, JobView
+from hodos.projects import KEY, ProjectError, ProjectSessions
 from hodos.research import storage_guard
 
 IMAGE_LIMIT = 64 * 1024**2
@@ -22,16 +24,16 @@ class AssessmentRequest(BaseModel):
     comparison_ids: list[str] = Field(default_factory=list, max_length=4)
 
 
-def analysis_router(jobs: AnalysisJobs) -> APIRouter:
+def analysis_router(sessions: ProjectSessions) -> APIRouter:
     router = APIRouter(prefix="/v1")
 
     @router.get("/detection-models")
     def models() -> list[dict]:
-        return available_models(jobs.root)
+        return available_models(sessions.jobs.root)
 
     @router.get("/analysis")
     def listing() -> list[JobView]:
-        return jobs.listing()
+        return sessions.jobs.listing()
 
     @router.post("/analysis", status_code=202)
     async def submit(request: Request) -> JobView:
@@ -47,11 +49,14 @@ def analysis_router(jobs: AnalysisJobs) -> APIRouter:
         if not 0 < length <= limit:
             raise HTTPException(413, "media_limit")
         try:
-            storage_guard(jobs.root, length + 64 * 1024**2)
+            storage_guard(
+                sessions.project.path if sessions.project else sessions.jobs.root,
+                length + 64 * 1024**2,
+            )
         except OSError:
             raise HTTPException(507, "storage_floor") from None
         try:
-            job, path = await run_in_threadpool(jobs.new, config)
+            job, path = await run_in_threadpool(sessions.jobs.new, config)
         except MediaError as exc:
             raise HTTPException(422, str(exc)) from exc
         try:
@@ -64,37 +69,46 @@ def analysis_router(jobs: AnalysisJobs) -> APIRouter:
                     output.write(chunk)
             if size != length:
                 raise HTTPException(422, "media_upload_incomplete")
-            await run_in_threadpool(jobs.submit, job)
-        except BaseException:
+            if sessions.project:
+                name = request.headers.get("x-hodos-media-name", "")[:2048]
+                media_id = request.headers.get("x-hodos-media-id")
+                if media_id is not None and not KEY.fullmatch(media_id):
+                    raise HTTPException(422, "analysis_configuration")
+                await run_in_threadpool(sessions.jobs.submit, job, unquote(name), media_id)
+            else:
+                await run_in_threadpool(sessions.jobs.submit, job)
+        except BaseException as exc:
             path.unlink(missing_ok=True)
+            if isinstance(exc, ProjectError):
+                raise HTTPException(409, str(exc)) from exc
             raise
         return job
 
     @router.get("/analysis/{key}")
     def inspect(key: str) -> JobView:
         try:
-            return jobs.get(key)
+            return sessions.jobs.get(key)
         except KeyError:
             raise HTTPException(404, "job_unknown") from None
 
     @router.get("/analysis/{key}/events")
     def events(key: str, after: int = -1) -> list[JobView]:
         try:
-            return jobs.events(key, after)
+            return sessions.jobs.events(key, after)
         except KeyError:
             raise HTTPException(404, "job_unknown") from None
 
     @router.post("/analysis/{key}/cancel")
     def cancel(key: str) -> JobView:
         try:
-            return jobs.cancel(key)
+            return sessions.jobs.cancel(key)
         except KeyError:
             raise HTTPException(404, "job_unknown") from None
 
     @router.get("/analysis/{key}/result")
     def result(key: str, download: bool = False):
         try:
-            path = jobs.result(key)
+            path = sessions.jobs.result(key)
         except (KeyError, FileNotFoundError):
             raise HTTPException(404, "result_unavailable") from None
         return FileResponse(
@@ -104,13 +118,15 @@ def analysis_router(jobs: AnalysisJobs) -> APIRouter:
     @router.get("/analysis/{key}/analytics")
     def analytics(key: str, bin_seconds: int = Query(5, ge=1, le=3600), csv: bool = False):
         try:
-            path = jobs.result(key)
+            path = sessions.jobs.result(key)
         except (KeyError, FileNotFoundError):
             raise HTTPException(404, "result_unavailable") from None
         try:
             report = calculate(AnalysisResult.model_validate_json(path.read_bytes()), bin_seconds)
         except ValueError:
             raise HTTPException(422, "analytics_scene_required") from None
+        if sessions.project:
+            sessions.project.save_products(report)
         if csv:
             return Response(as_csv(report), media_type="text/csv")
         return report
@@ -122,12 +138,13 @@ def analysis_router(jobs: AnalysisJobs) -> APIRouter:
     @router.post("/analysis/{key}/assessment")
     def assessment(key: str, payload: AssessmentRequest, csv: bool = False):
         def load(analysis_id: str):
-            path = jobs.result(analysis_id)
+            path = sessions.jobs.result(analysis_id)
             return calculate(AnalysisResult.model_validate_json(path.read_bytes()))
 
         try:
+            analytics = load(key)
             report = assess(
-                load(key),
+                analytics,
                 payload.configuration,
                 tuple(load(i) for i in payload.comparison_ids if i != key),
             )
@@ -135,6 +152,8 @@ def analysis_router(jobs: AnalysisJobs) -> APIRouter:
             raise HTTPException(404, "result_unavailable") from None
         except ValueError:
             raise HTTPException(422, "assessment_inputs") from None
+        if sessions.project:
+            sessions.project.save_products(analytics, report)
         if csv:
             return Response(assessment_csv(report), media_type="text/csv")
         return report

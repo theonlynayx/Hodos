@@ -14,12 +14,13 @@ from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp
 
 from hodos import __version__
-from hodos.analysis_jobs import AnalysisJobs
 from hodos.api.analysis import analysis_router
 from hodos.api.geography import geographic_router
 from hodos.api.model_lab import ModelLab, model_lab
+from hodos.api.projects import project_router
 from hodos.core.capabilities import SystemCapabilities, collect_capabilities
 from hodos.core.config import LOOPBACK, EngineSettings
+from hodos.projects import ProjectSessions
 from hodos.research import workspace
 
 LOGGER = logging.getLogger(__name__)
@@ -35,15 +36,15 @@ class Version(BaseModel):
 
 
 def create_app(settings: EngineSettings) -> ASGIApp:
-    jobs = AnalysisJobs(workspace())
+    sessions = ProjectSessions(workspace())
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        jobs.start()
+        sessions.jobs.start()
         try:
             yield
         finally:
-            jobs.close()
+            sessions.jobs.close()
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     expected = b"Bearer " + settings.token.get_secret_value().encode("ascii")
@@ -59,7 +60,13 @@ def create_app(settings: EngineSettings) -> ASGIApp:
             result.headers["WWW-Authenticate"] = "Bearer"
         else:
             try:
-                result = await call_next(request)
+                path = request.url.path
+                scoped = path.startswith(("/v1/analysis", "/v1/geography", "/v1/projects/current"))
+                if scoped and path != "/v1/projects/current/available":
+                    with sessions.operation():
+                        result = await call_next(request)
+                else:
+                    result = await call_next(request)
             except Exception as exc:
                 LOGGER.error("request_failed", extra={"error_type": type(exc).__name__})
                 result = JSONResponse({"detail": "engine_error"}, status_code=500)
@@ -79,14 +86,21 @@ def create_app(settings: EngineSettings) -> ASGIApp:
         return collect_capabilities()
 
     app.get("/v1/model-lab", response_model=ModelLab)(model_lab)
-    app.include_router(analysis_router(jobs))
-    app.include_router(geographic_router(jobs))
+    app.include_router(analysis_router(sessions))
+    app.include_router(geographic_router(sessions))
+    app.include_router(project_router(sessions))
 
     cors = CORSMiddleware(
         app,
         allow_origins=[settings.origin],
         allow_methods=["GET", "POST"],
-        allow_headers=["Authorization", "Content-Type", "X-Hodos-Analysis"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-Hodos-Analysis",
+            "X-Hodos-Media-Name",
+            "X-Hodos-Media-Id",
+        ],
         max_age=0,
     )
     return TrustedHostMiddleware(cors, allowed_hosts=[LOOPBACK])

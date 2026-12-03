@@ -11,7 +11,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import Response
 
-from hodos.analysis_jobs import AnalysisJobs
 from hodos.analytics import calculate
 from hodos.assessment import assess
 from hodos.detection_types import AnalysisResult
@@ -23,8 +22,9 @@ from hodos.geo_assessment import (
     check_association,
     compare,
 )
-from hodos.geo_store import GEOCODE_POLICY, GeographyStore
+from hodos.geo_store import GEOCODE_POLICY
 from hodos.geography import GeographicError, SiteInput, fingerprint
+from hodos.projects import ProjectSessions
 from hodos.research import now
 
 MAX_PHOTO = 8 * 1024**2
@@ -84,8 +84,7 @@ def summary_csv(rows) -> str:
     return stream.getvalue()
 
 
-def geographic_router(jobs: AnalysisJobs) -> APIRouter:
-    store = GeographyStore(jobs.root)
+def geographic_router(sessions: ProjectSessions) -> APIRouter:
     router = APIRouter(prefix="/v1/geography")
 
     def mapped(operation, *args):
@@ -105,27 +104,27 @@ def geographic_router(jobs: AnalysisJobs) -> APIRouter:
     @router.get("/sites")
     def sites():
         return {
-            "sites": store.sites(),
-            "geocoder_enabled": bool(store.geocoder),
+            "sites": sessions.geography.sites(),
+            "geocoder_enabled": bool(sessions.geography.geocoder),
             "geocoder_policy": GEOCODE_POLICY,
         }
 
     @router.post("/sites", status_code=201)
     def create_site(options: SiteInput):
-        return mapped(store.new_site, options)
+        return mapped(sessions.geography.new_site, options)
 
     @router.post("/search")
     def search(options: Search):
-        return mapped(store.search, options.query, options.country)
+        return mapped(sessions.geography.search, options.query, options.country)
 
     @router.get("/sites/{key}")
     def state(key: Key, snapshot: Key | None = None):
-        return mapped(store.state, mapped(store.site, key), snapshot)
+        return mapped(sessions.geography.state, mapped(sessions.geography.site, key), snapshot)
 
     @router.post("/sites/{key}/network")
     def acquire(key: Key, refresh: bool = False):
-        site = mapped(store.site, key)
-        network, outcome = mapped(store.acquire, site, refresh)
+        site = mapped(sessions.geography.site, key)
+        network, outcome = mapped(sessions.geography.acquire, site, refresh)
         return {"snapshot_id": network.id, "segments": len(network.segments), "outcome": outcome}
 
     @router.post("/photo-gps")
@@ -135,18 +134,20 @@ def geographic_router(jobs: AnalysisJobs) -> APIRouter:
             if len(data) + len(part) > MAX_PHOTO:
                 raise HTTPException(413, "geo_photo_limit")
             data.extend(part)
-        return await run_in_threadpool(store.register_photo, bytes(data))
+        return await run_in_threadpool(sessions.geography.register_photo, bytes(data))
 
     def association(key: str, options: AssociationInput):
-        site = store.site(key)
-        network = store.network(site, options.snapshot_id) if options.snapshot_id else None
-        path = jobs.result(options.analysis_id)
+        site = sessions.geography.site(key)
+        network = (
+            sessions.geography.network(site, options.snapshot_id) if options.snapshot_id else None
+        )
+        path = sessions.jobs.result(options.analysis_id)
         result = AnalysisResult.model_validate_json(path.read_bytes())
         if result.source is None:
             raise GeographicError("source_unavailable")
         analytics = calculate(result)
         report = assess(analytics, options.configuration)
-        gps = store.gps(result.source.sha256) if options.method == "metadata" else None
+        gps = sessions.geography.gps(result.source.sha256) if options.method == "metadata" else None
         point = check_association(options, site, network, gps)
         key = fingerprint([site.id, options.model_dump(mode="json"), point, report.id])[:32]
         observation = Observation(
@@ -174,22 +175,25 @@ def geographic_router(jobs: AnalysisJobs) -> APIRouter:
             sample_hz=analytics.configuration.get("sample_hz"),
             assessment=report,
         )
-        store.put("observation", key, site.id, observation)
-        return Observation.model_validate_json(store.get("observation", key))
+        if sessions.project:
+            sessions.project.save_products(analytics, report, observation)
+        else:
+            sessions.geography.put("observation", key, site.id, observation)
+        return Observation.model_validate_json(sessions.geography.get("observation", key))
 
     @router.post("/sites/{key}/observations", status_code=201)
     def link(key: Key, options: AssociationInput):
         return mapped(association, key, options)
 
     def selection(options: SegmentSelection):
-        site = store.site(options.site)
-        net = store.network(site, options.snapshot)
+        site = sessions.geography.site(options.site)
+        net = sessions.geography.network(site, options.snapshot)
         if net is None:
             raise KeyError(options.snapshot)
         segment = next((row for row in net.segments if row.id == options.segment), None)
         if segment is None:
             raise KeyError(options.segment)
-        return aggregate(segment, store.observations(site))
+        return aggregate(segment, sessions.geography.observations(site))
 
     @router.post("/compare")
     def comparisons(options: Pair):
@@ -203,12 +207,16 @@ def geographic_router(jobs: AnalysisJobs) -> APIRouter:
         ] = "project",
         snapshot: Key | None = None,
     ):
-        site = mapped(store.site, key)
-        data = mapped(store.state, site, snapshot)
+        site = mapped(sessions.geography.site, key)
+        data = mapped(sessions.geography.state, site, snapshot)
         if format == "csv":
             return Response(summary_csv(data["segments"]), media_type="text/csv")
         if format == "project":
-            data = {"schema_version": 1, **data, "network_history": store.networks(site)}
+            data = {
+                "schema_version": 1,
+                **data,
+                "network_history": sessions.geography.networks(site),
+            }
         else:
             data = data[format]
         return Response(

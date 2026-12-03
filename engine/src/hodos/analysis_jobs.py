@@ -1,32 +1,47 @@
 """Persistent sequential analysis queue with durable, replayable progress."""
 
+from __future__ import annotations
+
 import contextlib
 import logging
 import sqlite3
 from pathlib import Path
 from threading import Event, Thread
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from hodos.detection import MediaError, analyze, model_snapshot, resolve_model, scene_sources
-from hodos.detection_types import DetectionConfig, JobStatus, JobView, Progress
+from hodos.detection_types import AnalysisResult, DetectionConfig, JobStatus, JobView, Progress
 from hodos.gpu_lock import GpuBusy, gpu_lease, runtime_lease
-from hodos.research import now, storage_guard, within, write_json
+from hodos.research import now, sha256, storage_guard, within, write_json
+
+if TYPE_CHECKING:
+    from hodos.projects import Project
 
 LOGGER = logging.getLogger(__name__)
 TERMINAL = frozenset({"cancelled", "completed", "failed", "interrupted"})
 
 
 class AnalysisJobs:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, project: Project | None = None):
         self.root = root
-        self.base = within(root, Path("artifacts/analysis"))
-        self.db = self.base / "jobs.sqlite"
+        self.project = project
+        self.base = (
+            within(project.path, Path("analyses"))
+            if project
+            else within(root, Path("artifacts/analysis"))
+        )
+        self.db = project.db if project else self.base / "jobs.sqlite"
         self.stopped = Event()
         self.wake = Event()
         self.thread: Thread | None = None
 
     @contextlib.contextmanager
     def connect(self):
+        if self.project:
+            with self.project.connect() as connection:
+                yield connection
+            return
         with contextlib.closing(sqlite3.connect(self.db, timeout=5)) as connection, connection:
             yield connection
 
@@ -74,12 +89,16 @@ class AnalysisJobs:
         directory.mkdir(exist_ok=False)
         return job, directory / f"input.{config.extension}"
 
-    def submit(self, job: JobView) -> None:
+    def submit(
+        self, job: JobView, media_name: str | None = None, media_id: str | None = None
+    ) -> None:
         with self.connect() as db:
             db.execute(
                 "INSERT INTO jobs VALUES (?, ?, ?, ?)",
                 (job.id, now(), job.status, job.model_dump_json()),
             )
+            if self.project:
+                self.project.bind_job(db, job, self.input_path(job), media_name, media_id)
             self._event(db, job)
         self.wake.set()
 
@@ -122,6 +141,7 @@ class AnalysisJobs:
         allowed: set[str],
         status: JobStatus | None = None,
         progress: tuple[int, int, int | None, int] | None = None,
+        evidence: tuple[AnalysisResult, str] | None = None,
         **fields,
     ) -> JobView | None:
         with self.connect() as db:
@@ -134,6 +154,8 @@ class AnalysisJobs:
                 return None
             if status:
                 view.status = status
+            if evidence and self.project:
+                self.project.committed_result(db, key, *evidence)
             if progress:
                 decoded, analyzed, total, detections = progress
                 view.progress.decoded_frames = decoded
@@ -164,6 +186,13 @@ class AnalysisJobs:
         path = self.job_directory(key) / "result.json"
         if not view.result_available or not path.is_file():
             raise FileNotFoundError(key)
+        if self.project:
+            with self.project.connect(True) as db:
+                result = db.execute(
+                    "SELECT result_sha256 FROM analyses WHERE id=?", (key,)
+                ).fetchone()
+            if not result or sha256(path) != result[0]:
+                raise FileNotFoundError(key)
         return path
 
     def input_path(self, job: JobView) -> Path:
@@ -177,7 +206,39 @@ class AnalysisJobs:
             try:
                 with runtime_lease(self.root, "analysis-worker"):
                     for job in self.listing(active=True):
+                        if job.status == "pending" and not self.input_path(job).is_file():
+                            self.change(
+                                job.id,
+                                {"pending"},
+                                status="interrupted",
+                                error="engine_interrupted",
+                                waiting_for_gpu=False,
+                            )
                         if job.status in {"running", "cancelling"}:
+                            evidence = None
+                            artifact = self.job_directory(job.id) / "result.json"
+                            if self.project and artifact.is_file():
+                                with contextlib.suppress(ValueError, OSError):
+                                    evidence = (
+                                        AnalysisResult.model_validate_json(artifact.read_bytes()),
+                                        sha256(artifact),
+                                    )
+                            if evidence and self.project:
+                                try:
+                                    self.change(
+                                        job.id,
+                                        {"running", "cancelling"},
+                                        status="interrupted",
+                                        error="engine_interrupted",
+                                        result_available=True,
+                                        evidence=evidence,
+                                    )
+                                    self.remove_input(job)
+                                    continue
+                                except (ValueError, sqlite3.Error):
+                                    LOGGER.warning(
+                                        "Interrupted project evidence could not be committed"
+                                    )
                             self.change(
                                 job.id,
                                 {"running", "cancelling"},
@@ -240,16 +301,18 @@ class AnalysisJobs:
                 expected_scene_models=job.scene_models if job.configuration.scene else None,
             )
             try:
-                storage_guard(self.root, 128 * 1024**2)
+                storage_guard(self.project.path if self.project else self.root, 128 * 1024**2)
             except OSError as exc:
                 raise MediaError("storage_floor") from exc
-            write_json(self.job_directory(job.id) / "result.json", result)
+            artifact = self.job_directory(job.id) / "result.json"
+            write_json(artifact, result)
             stopped = self.stopped.is_set()
             self.change(
                 job.id,
                 {"running", "cancelling"},
                 status="interrupted" if stopped else result.status,
                 result_available=True,
+                evidence=(result, sha256(artifact)) if self.project else None,
                 error="engine_interrupted"
                 if stopped
                 else (result.errors[0] if result.errors else None),

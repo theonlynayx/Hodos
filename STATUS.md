@@ -18,4 +18,4 @@ Phase H passed the [acceptance checks](docs/validation/phase-h.md). Risk recalcu
 
 Phase I passed the [acceptance checks](docs/validation/phase-i.md). Hodos can confirm a geographic study, build a metric buffer, cache and draw OSM road snapshots, and inspect geographically associated evidence. The Jinju demonstration verifies geography. A local road-safety field study remains open.
 
-Portable project persistence and integration remain upcoming. Repository licensing and a matching BDD100K detection label archive remain unresolved.
+Phase J passed the [acceptance checks](docs/validation/phase-j.md). Projects retain saved scenes, analytics, assessment evidence, geographic snapshots and rules-based recommendations. Windows WebView2 verified relocation, relinking, portable import, backup restoration and reopening after a fresh launch. Local geographic applicability and the recommendation thresholds require independent evidence. Repository licensing and a matching BDD100K detection label archive remain unresolved.

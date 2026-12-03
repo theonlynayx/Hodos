@@ -25,6 +25,7 @@ nav:
       - Analytics: architecture/analytics.md
       - Assessment: architecture/assessment.md
       - Geographic studies: architecture/geography.md
+      - Portable projects: architecture/projects.md
   - Development:
       - Workflow: development/index.md
       - Engineering journal: development/journal.md
@@ -44,6 +45,7 @@ nav:
   - Scientific methodology:
       - Overview: scientific-methodology/index.md
       - Assessment methods: scientific-methodology/assessment.md
+      - Recommendation screening: scientific-methodology/recommendations.md
   - Experiments:
       - Evidence: experiments/index.md
       - Experiment record: experiments/experiment-record.md
@@ -64,6 +66,7 @@ nav:
       - Phase G: validation/phase-g.md
       - Phase H: validation/phase-h.md
       - Phase I: validation/phase-i.md
+      - Phase J: validation/phase-j.md
   - Decisions:
       - Index: decisions/index.md
       - Local engine: decisions/0001-local-engine.md

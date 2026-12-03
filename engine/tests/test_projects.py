@@ -1,0 +1,358 @@
+import csv
+import io
+import json
+import sqlite3
+import subprocess
+import sys
+import time
+from hashlib import sha256
+from pathlib import Path
+from zipfile import ZipFile
+
+import pytest
+from test_analytics import scene
+from test_assessment import complete, example
+from test_geography import STAMP, network_for, options
+
+from hodos.analysis_jobs import AnalysisJobs
+from hodos.assessment import Assessment, AssessmentConfig, assess
+from hodos.detection_types import JobView, Progress
+from hodos.geo_assessment import Observation
+from hodos.geo_store import GeographyStore
+from hodos.project_archive import restore_archive, write_archive
+from hodos.project_reports import export_report
+from hodos.project_schema import VERSION, database, install
+from hodos.projects import Manifest, Metadata, Project, ProjectError, ProjectSessions
+from hodos.recommendations import generate
+
+PROJECT_NAME = "Road study"
+KEY = "a" * 32
+CONTENT = b"media-fake"
+CHECKSUM = sha256(CONTENT).hexdigest()
+
+
+def new_project(path):
+    return Project.create(path, Metadata(name=PROJECT_NAME))
+
+
+def result_fixture():
+    result = scene()
+    assert result.source is not None
+    payload = json.loads(result.model_dump_json().replace(result.source.sha256, CHECKSUM))
+    payload["id"] = KEY
+    return type(result).model_validate(payload)
+
+
+def write_job(project, result):
+    queue = AnalysisJobs(project.path.parent, project)
+    artifact = project.result_path(KEY)
+    artifact.parent.mkdir(parents=True)
+    job = JobView(
+        id=KEY,
+        configuration=result.configuration,
+        model=result.model,
+        status="pending",
+        progress=Progress(updated_at=STAMP),
+    )
+    queue.input_path(job).write_bytes(CONTENT)
+    queue.submit(job, "sample.mp4")
+    queue.change(KEY, {"pending"}, status="running")
+    artifact.write_text(result.model_dump_json(), encoding="utf-8")
+    return queue, artifact
+
+
+def test_project_manifest_relocation_and_media_identity(tmp_path):
+    project = new_project(tmp_path / "source")
+    file = tmp_path / "outside.mp4"
+    file.write_bytes(CONTENT)
+    recorded, duplicate = project.import_media(file, False, "local fixture")
+    assert recorded.id == CHECKSUM[:32] and not duplicate
+    assert project.import_media(file, False, "other fixture") == (recorded, True)
+    project.save(Metadata(name="Updated study"))
+    moved_path = tmp_path / "moved"
+    project.path.rename(moved_path)
+    moved = Project.open(moved_path / "project.hodos")
+    moved.verify()
+    assert moved.manifest == project.manifest and moved.metadata().name == "Updated study"
+    file.unlink()
+    assert moved.media_state(recorded) == "missing"
+    file.write_bytes(b"bad-bytes!")
+    assert moved.media_state(recorded) == "changed"
+    with pytest.raises(ProjectError, match="media_changed"):
+        moved.relink(recorded.id, file)
+    new_path = tmp_path / "moved.mp4"
+    new_path.write_bytes(CONTENT)
+    assert moved.media_state(moved.relink(recorded.id, new_path)) == "verified"
+    marker = moved_path / "project.hodos"
+    marker.write_text('{"format_version":99}')
+    with pytest.raises(ProjectError, match="project_manifest"):
+        Project.open(marker)
+
+
+def test_historical_schema_transaction_and_backup(tmp_path):
+    path = tmp_path / "historical"
+    path.mkdir()
+    manifest = Manifest(id=KEY, created_at=STAMP)
+    (path / "project.hodos").write_text(manifest.model_dump_json())
+    with database(path / "project.db") as db:
+        install(db, 1)
+        db.executemany(
+            "INSERT INTO metadata VALUES (?,?)",
+            [
+                ("id", KEY),
+                ("name", PROJECT_NAME),
+                ("description", ""),
+            ],
+        )
+        db.execute(
+            "INSERT INTO media VALUES (?,?,?,?,?,?,?,?,?)",
+            (
+                CHECKSUM[:32],
+                CHECKSUM,
+                "fixture.mp4",
+                10,
+                "mp4",
+                None,
+                0,
+                "fixture",
+                STAMP,
+            ),
+        )
+    project = Project.open(path)
+    backup = project.verify()
+    assert backup is not None
+    with database(backup, True) as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (1,)
+        assert db.execute("SELECT id FROM media").fetchone() == (CHECKSUM[:32],)
+    with project.connect() as db:
+        assert db.execute("PRAGMA user_version").fetchone() == (VERSION,)
+        assert db.execute("SELECT id FROM media").fetchone() == (CHECKSUM[:32],)
+        db.execute("PRAGMA user_version=999")
+    with pytest.raises(ProjectError, match="project_version"):
+        project.verify()
+
+
+def test_archive_modes_and_unsafe_entries(tmp_path):
+    project = new_project(tmp_path / "live")
+    linked_path = tmp_path / "linked.jpg"
+    linked_path.write_bytes(b"linked")
+    linked, _ = project.import_media(linked_path, False, "fixture")
+    file = tmp_path / "embedded.jpg"
+    file.write_bytes(b"embedded")
+    embedded, _ = project.import_media(file, True, "fixture")
+    portable_path = write_archive(project)
+    restored = restore_archive(portable_path, tmp_path)
+    assert restored.manifest == project.manifest and restored.path != project.path
+    assert {item.id: restored.media_state(item) for item in restored.media()} == {
+        linked.id: "missing",
+        embedded.id: "missing",
+    }
+    backup = restore_archive(write_archive(project, include_embedded=True, backup=True), tmp_path)
+    assert all(backup.media_state(item) == "verified" for item in backup.media())
+    copy = restore_archive(
+        write_archive(project, include_embedded=True, backup=True), tmp_path, duplicate=True
+    )
+    assert copy.manifest.id != project.manifest.id
+    assert {row.id for row in copy.media()} == {linked.id, embedded.id}
+    embedded_path = backup.media_path(backup.media(embedded.id)[0])
+    assert embedded_path is not None
+    embedded_path.write_bytes(b"modified")
+    backup.verify()
+    assert backup.media_state(backup.media(embedded.id)[0]) == "changed"
+    with pytest.raises(ProjectError, match="project_integrity"):
+        backup.verify(archive=True)
+    with ZipFile(portable_path) as packed:
+        entries = {name: packed.read(name) for name in packed.namelist()}
+    for name in ("../project.db", "C:/bad", "media/very-long-invalid.jpg"):
+        unsafe = tmp_path / "unsafe.zip"
+        with ZipFile(unsafe, "w") as archive:
+            for key, payload in entries.items():
+                archive.writestr(key, payload)
+            archive.writestr(name, b"bad")
+        with pytest.raises(ProjectError, match="archive_unsafe"):
+            restore_archive(unsafe, tmp_path)
+    altered = tmp_path / "altered.zip"
+    with ZipFile(altered, "w") as archive:
+        for name, payload in entries.items():
+            archive.writestr(name, bytes(len(payload)) if name == "project.db" else payload)
+    with pytest.raises(ProjectError, match="archive_integrity"):
+        restore_archive(altered, tmp_path)
+
+
+def test_restart_reconciles_file_and_atomic_status(tmp_path, monkeypatch):
+    monkeypatch.setenv("HODOS_WORKSPACE", str(tmp_path))
+    sessions = ProjectSessions(tmp_path)
+    sessions.jobs.start()
+    project = sessions.create(Metadata(name=PROJECT_NAME))
+    sessions.jobs.close()
+    result = result_fixture()
+    fixture = tmp_path / "prepared-scene.json"
+    fixture.write_text(result.model_dump_json(), encoding="utf-8")
+    ready = tmp_path / "crash-ready"
+    worker = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            """
+from pathlib import Path
+from sys import argv
+from threading import Event
+
+from hodos.detection_types import AnalysisResult
+from hodos.projects import Project
+from test_projects import write_job
+
+project = Project.open(Path(argv[1]))
+result = AnalysisResult.model_validate_json(Path(argv[2]).read_bytes())
+write_job(project, result)
+Path(argv[3]).touch()
+Event().wait()
+""",
+            str(project.path),
+            str(fixture),
+            str(ready),
+        ],
+        cwd=Path(__file__).parent,
+    )
+    try:
+        until = time.monotonic() + 10
+        while not ready.is_file() and worker.poll() is None and time.monotonic() < until:
+            time.sleep(0.03)
+        assert ready.is_file()
+    finally:
+        if worker.poll() is None:
+            worker.kill()
+        worker.wait(timeout=5)
+    queue = AnalysisJobs(tmp_path, project)
+    artifact = project.result_path(KEY)
+    with pytest.raises(ProjectError, match="project_integrity"):
+        queue.change(
+            KEY,
+            {"running"},
+            status="completed",
+            result_available=True,
+            evidence=(
+                result.model_copy(update={"id": "bad"}),
+                sha256(artifact.read_bytes()).hexdigest(),
+            ),
+        )
+    assert queue.get(KEY).status == "running"
+    assert not project.result_entries()
+    restart = ProjectSessions(tmp_path)
+    assert restart.project is not None and restart.project.manifest == project.manifest
+    restart.jobs.start()
+    try:
+        until = time.monotonic() + 5
+        while restart.jobs.get(KEY).status == "running" and time.monotonic() < until:
+            time.sleep(0.03)
+        job = restart.jobs.get(KEY)
+        assert job.status == "interrupted" and job.result_available
+        assert restart.jobs.result(KEY) == artifact
+        project.verify()
+    finally:
+        restart.jobs.close()
+
+
+def test_recommendations_and_export_preserve_scientific_evidence(tmp_path):
+    project = new_project(tmp_path / "live")
+    result = result_fixture()
+    queue, artifact = write_job(project, result)
+    queue.change(
+        KEY,
+        {"running"},
+        status="completed",
+        result_available=True,
+        evidence=(result, sha256(artifact.read_bytes()).hexdigest()),
+    )
+    geo = GeographyStore(tmp_path, project.db)
+    site = geo.new_site(options())
+    network = network_for(site)
+    geo.put("network", network.id, site.id, network)
+    with project.connect() as db:
+        db.execute(
+            "INSERT INTO records VALUES (?,?,?,?)",
+            ("network-current", site.id, "", json.dumps(network.id)),
+        )
+    first, second = network.segments[:2]
+    (unobserved,) = generate(project, geo, site.id, network.id, second.id)
+    assert unobserved.rule == "collect_observations"
+    assert unobserved.srri["value"] is None and not unobserved.assessments
+    data = example().model_copy(update={"source_analysis_id": KEY, "source": result.source})
+    data.indicators.extend(
+        [
+            data.indicators[0].model_copy(
+                update={"id": "possible_path_obstruction_events", "value": 1}
+            ),
+            data.indicators[0].model_copy(
+                update={"id": "pedestrian_vehicle_cohabitation_time", "value": 2}
+            ),
+        ]
+    )
+    report = assess(data, complete(2))
+    partial = assess(data, AssessmentConfig())
+    project.save_products(data, partial)
+    unavailable_data = data.model_copy(update={"camera_mode": "mobile"})
+    unavailable = assess(unavailable_data, AssessmentConfig())
+    project.save_products(unavailable_data, unavailable)
+    orphan = Observation(
+        id="b" * 32,
+        site_id="b" * 32,
+        snapshot_id=network.id,
+        segment_ids=[first.id],
+        method="manual",
+        point=site.coordinates,
+        reference="verified fixture",
+        confirmed=True,
+        location_quality="reviewed",
+        context="fixture",
+        captured_at=None,
+        recorded_at=STAMP,
+        source_sha256=CHECKSUM,
+        media_seconds=5,
+        assessment=report,
+    )
+    with pytest.raises(sqlite3.IntegrityError, match="observation_reference"):
+        project.save_products(data, report, orphan)
+    with project.connect(True) as db:
+        assert not db.execute("SELECT id FROM assessments WHERE id=?", (report.id,)).fetchone()
+    observation = orphan.model_copy(update={"site_id": site.id})
+    project.save_products(data, report, observation)
+    repeated = observation.model_copy(
+        update={"id": "c" * 32, "recorded_at": "2026-12-02T00:00:00+00:00"}
+    )
+    project.save_products(data, report, repeated)
+    rows = generate(project, geo, site.id, network.id, first.id)
+    assert rows == generate(project, geo, site.id, network.id, first.id)
+    assert {row.rule for row in rows} >= {
+        "sidewalk_continuity",
+        "path_obstruction",
+        "cohabitation",
+        "crossing_inspection",
+        "visibility_review",
+        "traffic_exposure",
+    }
+    assert all(row.assessments == [report.id] and len(row.observations) == 1 for row in rows)
+    restored = restore_archive(write_archive(project), tmp_path)
+    restored.verify()
+    with restored.connect(True) as db:
+        reports = [
+            Assessment.model_validate_json(payload)
+            for (payload,) in db.execute("SELECT payload FROM assessments")
+        ]
+        assert {item.srri.state for item in reports} == {"complete", "partial", "unavailable"}
+        assert all(
+            any(row.id == "crosswalk" and row.state == "unsupported" for row in item.contributions)
+            for item in reports
+        )
+    restored_geo = GeographyStore(tmp_path, restored.db)
+    raw, config = export_report(restored, restored_geo, "json")
+    export = json.loads(raw)
+    assert export["configuration_id"] == config
+    assert export_report(restored, restored_geo, "json")[1] == config
+    assert export["analyses"][0]["model"]["checkpoint_sha256"] == result.model.checkpoint_sha256
+    assert len(export["recommendations"]) == len(rows) + 1
+    fields = list(
+        csv.DictReader(io.StringIO(export_report(restored, restored_geo, "csv")[0].decode()))
+    )
+    assert any(row["state"] == "unobserved" and row["srri"] == "" for row in fields)
+    assert b"# Hodos research summary" in export_report(restored, restored_geo, "md")[0]

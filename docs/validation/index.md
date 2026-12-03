@@ -9,3 +9,5 @@ See [Phase G](phase-g.md) for timestamp-based analytics and independent passage 
 See [Phase H](phase-h.md) for experimental SRRI, DQI and sensitivity verification.
 
 See [Phase I](phase-i.md) for geographic acquisition, metric geometry, spatial association and native map verification.
+
+See [Phase J](phase-j.md) for portable projects, migration, interruption recovery and integrated recommendation verification.

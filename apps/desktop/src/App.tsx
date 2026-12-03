@@ -3,6 +3,14 @@ import { AnalysisStudio } from './AnalysisStudio';
 import { AnalyticsWorkspace } from './AnalyticsWorkspace';
 import { RiskWorkspace } from './RiskWorkspace';
 import { ModelLab } from './ModelLab';
+import {
+  body,
+  MediaWorkspace,
+  projectRequest,
+  ProjectWorkspace,
+  type ProjectMedia,
+  type ProjectState,
+} from './ProjectWorkspace';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
@@ -30,6 +38,7 @@ import type { EngineStatus } from './use-engine';
 import type { Capabilities } from './engine';
 
 const SpatialWorkspace = lazy(() => import('./SpatialWorkspace'));
+const RecommendationsWorkspace = lazy(() => import('./RecommendationsWorkspace'));
 
 const items = [
   { id: 'home', icon: House },
@@ -51,15 +60,6 @@ const links = [
   { page: 'media', text: 'mediaStep', icon: Clapperboard },
   { page: 'models', text: 'modelsStep', icon: FlaskConical },
 ] as const;
-
-const blankPages = {
-  project: 'projectEmpty',
-  media: 'mediaEmpty',
-  analytics: 'analyticsEmpty',
-  risk: 'riskEmpty',
-  map: 'mapEmpty',
-  recommendations: 'recommendationsEmpty',
-} as const;
 
 function CapabilitiesList({ data }: { data: Capabilities }) {
   const { t, i18n } = useTranslation();
@@ -172,6 +172,47 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(getTheme);
   const [language, setLanguage] = useState<Language>(getLanguage);
   const { state, refresh } = useEngine();
+  const [projectState, setProjectState] = useState<ProjectState | null>(null);
+  const [selectedMedia, setSelectedMedia] = useState<ProjectMedia>();
+  const [historyId, setHistoryId] = useState<string>();
+  const [projectError, setProjectError] = useState('');
+  const scope = projectState?.current?.path ?? 'scratch';
+  const connected = state.status === 'connected';
+
+  useEffect(() => {
+    if (!connected) return;
+    const controller = new AbortController();
+    projectRequest<ProjectState>('', controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setProjectState(data);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [connected, page]);
+
+  function updateProject(data: ProjectState) {
+    if (data.current?.path !== projectState?.current?.path) {
+      setSelectedMedia(undefined);
+      setHistoryId(undefined);
+    }
+    setProjectState(data);
+  }
+
+  async function openRecent(path: string) {
+    setProjectError('');
+    try {
+      updateProject(
+        await projectRequest<ProjectState>(
+          'lifecycle/open',
+          new AbortController().signal,
+          body({ path }),
+        ),
+      );
+      setPage('project');
+    } catch {
+      setProjectError('project_open_failed');
+    }
+  }
   const ActiveIcon = items.find((item) => item.id === page)?.icon ?? House;
 
   useEffect(() => applyTheme(theme), [theme]);
@@ -199,7 +240,13 @@ export function App() {
                 aria-label={t(id)}
                 aria-current={page === id ? 'page' : undefined}
                 data-workspace={id}
-                onClick={() => setPage(id)}
+                onClick={() => {
+                  if (id === 'studio') {
+                    setSelectedMedia(undefined);
+                    setHistoryId(undefined);
+                  }
+                  setPage(id);
+                }}
               >
                 <Icon size={18} strokeWidth={1.8} />
                 <span>{t(id)}</span>
@@ -235,6 +282,16 @@ export function App() {
             )}
             <ActiveIcon size={17} strokeWidth={1.7} />
             <span>{t(page)}</span>
+            {projectState?.current && (
+              <button
+                className="geo-action"
+                type="button"
+                data-active-project
+                onClick={() => setPage('project')}
+              >
+                {projectState.current.metadata.name}
+              </button>
+            )}
           </div>
           <Status state={state} />
         </header>
@@ -255,6 +312,27 @@ export function App() {
                   <i />
                 </div>
               </section>
+              {projectError && <p role="alert">{t(projectError)}</p>}
+              {projectState?.warning && <p role="alert">{t(projectState.warning)}</p>}
+              {!!projectState?.recent.length && (
+                <section className="panel" data-project-recent>
+                  <h2>{t('projectRecent')}</h2>
+                  <ul className="project-list">
+                    {projectState.recent.map((item) => (
+                      <li key={item.path}>
+                        <button
+                          className="geo-action"
+                          type="button"
+                          disabled={!item.available}
+                          onClick={() => void openRecent(item.path)}
+                        >
+                          {item.name}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <div className="home-columns">
                 <section className="panel" aria-labelledby="workflow-heading">
                   <div className="panel-heading">
@@ -334,45 +412,68 @@ export function App() {
           {page === 'studio' && (
             <>
               <h1 className="page-title">{t('studio')}</h1>
-              <AnalysisStudio />
+              <AnalysisStudio key={scope} projectMedia={selectedMedia} initialJob={historyId} />
             </>
           )}
           {page === 'analytics' && (
             <>
               <h1 className="page-title">{t('analytics')}</h1>
-              <AnalyticsWorkspace />
+              <AnalyticsWorkspace key={scope} />
             </>
           )}
           {page === 'risk' && (
             <>
               <h1 className="page-title">{t('risk')}</h1>
-              <RiskWorkspace />
+              <RiskWorkspace key={scope} />
             </>
           )}
           {page === 'map' && (
             <>
               <h1 className="page-title">{t('map')}</h1>
               <Suspense fallback={<p role="status">{t('geoLoading')}</p>}>
-                <SpatialWorkspace />
+                <SpatialWorkspace key={scope} />
               </Suspense>
             </>
           )}
-          {page !== 'home' &&
-            page !== 'settings' &&
-            page !== 'models' &&
-            page !== 'studio' &&
-            page !== 'analytics' &&
-            page !== 'risk' &&
-            page !== 'map' && (
-              <>
-                <h1 className="page-title">{t(page)}</h1>
-                <section className="panel empty-state">
-                  <ActiveIcon size={25} strokeWidth={1.7} />
-                  <h2>{t('planned')}</h2>
-                  <p className="muted">{t(blankPages[page])}</p>
-                </section>
-              </>
-            )}
+          {page === 'project' && (
+            <>
+              <h1 className="page-title">{t('project')}</h1>
+              <ProjectWorkspace
+                key={scope}
+                state={projectState}
+                onState={updateProject}
+                onMap={() => setPage('map')}
+                onHistory={(id) => {
+                  setSelectedMedia(undefined);
+                  setHistoryId(id);
+                  setPage('studio');
+                }}
+              />
+            </>
+          )}
+          {page === 'media' && (
+            <>
+              <h1 className="page-title">{t('media')}</h1>
+              <MediaWorkspace
+                key={scope}
+                state={projectState}
+                onMap={() => setPage('map')}
+                onAnalyze={(media) => {
+                  setSelectedMedia(media);
+                  setHistoryId(undefined);
+                  setPage('studio');
+                }}
+              />
+            </>
+          )}
+          {page === 'recommendations' && (
+            <>
+              <h1 className="page-title">{t('recommendations')}</h1>
+              <Suspense fallback={<p role="status">{t('geoLoading')}</p>}>
+                <RecommendationsWorkspace key={scope} state={projectState} />
+              </Suspense>
+            </>
+          )}
         </main>
       </div>
     </div>

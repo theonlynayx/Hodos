@@ -45,6 +45,17 @@ describe('desktop shell', () => {
     expect(screen.queryByRole('button', { name: 'Load roads' })).not.toBeInTheDocument();
   });
 
+  it('exposes local project actions and requires an active project for its media', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Project' }));
+    expect(screen.getByRole('button', { name: 'Create project' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Open project' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Import or restore to a new folder' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Media' }));
+    expect(screen.getByText('Open or create a project first.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Import media' })).not.toBeInTheDocument();
+  });
+
   it('navigates to a planned workflow and collapses the navigation with accessible labels', async () => {
     render(<App />);
     await screen.findByText('Open Hodos in the desktop application to connect to its engine.');
@@ -83,6 +94,7 @@ describe('desktop shell', () => {
       assess: vi.fn(),
       assessmentCsv: vi.fn(),
       geography: vi.fn(),
+      project: vi.fn().mockResolvedValue({ current: null, recent: [], warning: null }),
       verify: async () => '0.1.0.dev0',
       capabilities: async () => ({
         os_name: 'Windows',
@@ -125,6 +137,7 @@ describe('desktop shell', () => {
       assess: vi.fn(),
       assessmentCsv: vi.fn(),
       geography: vi.fn(),
+      project: vi.fn().mockResolvedValue({ current: null, recent: [], warning: null }),
       verify: async () => '0.2.0.dev0',
       capabilities: async () => {
         throw new Error('no capability fixture');

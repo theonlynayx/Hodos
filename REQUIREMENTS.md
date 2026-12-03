@@ -9,7 +9,10 @@
 | UI-02 | Real supervised engine lifecycle and connection states | Native desktop request and process cleanup |
 | ENV-01 | Verified toolchain and real CUDA tensor execution when supported | Environment report and native CUDA probe |
 | DEV-01 | Repeatable setup, launch, quality gates and lockfiles | Frozen installs and public CPU CI |
-| PRJ-01 | Create, open, save and export portable local projects with linked media | Planned project round-trip and migration tests |
+| PRJ-01 | Create, open, save, relocate and archive portable projects with linked media | [Phase J](docs/validation/phase-j.md) lifecycle and native evidence |
+| PRJ-02 | Verify database migrations, referential integrity, interrupted jobs and backups | [Phase J](docs/validation/phase-j.md) migration, archive and recovery tests |
+| REC-01 | Generate versioned intervention screening with project, segment and evidence references | [Phase J](docs/validation/phase-j.md) deterministic recommendation fixtures |
+| EXP-01 | Export project-level evidence, missing states, bounds and provenance in JSON, CSV and Markdown | [Phase J](docs/validation/phase-j.md) export verification |
 | GIS-01 | Confirm school locations, acquire and cache roads, and compute configurable metric buffers with a 500 m default | Phase I projection, real Jinju acquisition, cache fallback and native vector map |
 | GIS-02 | Associate observations with explicit segment provenance and preserve bounds in comparison and exports | Phase I association and overlap tests, illustrative native association, and verified geographic exports |
 | MED-01 | Import permitted images and videos for detection, with stationary and simplified mobile survey workflows as later milestones | Phase D real-media image and video checks |

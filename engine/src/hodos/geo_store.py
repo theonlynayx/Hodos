@@ -128,10 +128,10 @@ def photo_location(image_bytes: bytes) -> Coordinate | None:
 
 
 class GeographyStore:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, database_path: Path | None = None):
         self.root = root
         self.base = root / "artifacts/geography"
-        self.path = self.base / "geography.sqlite"
+        self.path = database_path or self.base / "geography.sqlite"
         self.base.mkdir(parents=True, exist_ok=True)
         self.provider_lock = Lock()
         self.last_geocode = 0.0
@@ -146,7 +146,10 @@ class GeographyStore:
             )
 
     def connect(self):
-        return sqlite3.connect(self.path, timeout=5)
+        db = sqlite3.connect(self.path, timeout=8)
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA trusted_schema=OFF")
+        return db
 
     def put(self, kind: str, key: str, parent: str, value):
         payload = (
