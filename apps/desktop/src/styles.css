@@ -662,6 +662,57 @@ svg {
   border-radius: 6px;
   background: var(--canvas);
 }
+.analytics-workspace {
+  display: grid;
+  gap: 16px;
+}
+.analytics-workspace .panel {
+  padding: 18px;
+}
+.analytics-controls,
+.analytics-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: end;
+}
+.analytics-metrics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.analytics-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: start;
+}
+.analytics-bar meter {
+  min-width: 60px;
+  flex: 1;
+}
+.analytics-table {
+  width: 100%;
+  text-align: start;
+  margin-block: 12px;
+}
+.analytics-table th,
+.analytics-table td {
+  text-align: start;
+  padding: 4px 8px;
+}
+.analytics-references {
+  max-height: 8em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.analytics-workspace svg {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+}
 @media (max-width: 900px) {
   .desktop {
     grid-template-columns: 205px minmax(0, 1fr);

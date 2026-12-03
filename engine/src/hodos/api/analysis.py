@@ -1,13 +1,14 @@
 """HTTP entry points for authenticated analysis, local spooling and export."""
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
-from starlette.responses import FileResponse
+from starlette.responses import FileResponse, Response
 
 from hodos.analysis_jobs import AnalysisJobs
+from hodos.analytics import as_csv, calculate
 from hodos.detection import MediaError, available_models
-from hodos.detection_types import DetectionConfig, JobView
+from hodos.detection_types import AnalysisResult, DetectionConfig, JobView
 from hodos.research import storage_guard
 
 IMAGE_LIMIT = 64 * 1024**2
@@ -92,5 +93,19 @@ def analysis_router(jobs: AnalysisJobs) -> APIRouter:
         return FileResponse(
             path, media_type="application/json", filename=f"hodos-{key}.json" if download else None
         )
+
+    @router.get("/analysis/{key}/analytics")
+    def analytics(key: str, bin_seconds: int = Query(5, ge=1, le=3600), csv: bool = False):
+        try:
+            path = jobs.result(key)
+        except (KeyError, FileNotFoundError):
+            raise HTTPException(404, "result_unavailable") from None
+        try:
+            report = calculate(AnalysisResult.model_validate_json(path.read_bytes()), bin_seconds)
+        except ValueError:
+            raise HTTPException(422, "analytics_scene_required") from None
+        if csv:
+            return Response(as_csv(report), media_type="text/csv")
+        return report
 
     return router

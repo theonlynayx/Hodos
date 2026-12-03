@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnalysisStudio } from './AnalysisStudio';
+import { AnalyticsWorkspace } from './AnalyticsWorkspace';
 import { ModelLab } from './ModelLab';
 import { useTranslation } from 'react-i18next';
 import {
@@ -333,16 +334,26 @@ export function App() {
               <AnalysisStudio />
             </>
           )}
-          {page !== 'home' && page !== 'settings' && page !== 'models' && page !== 'studio' && (
+          {page === 'analytics' && (
             <>
-              <h1 className="page-title">{t(page)}</h1>
-              <section className="panel empty-state">
-                <ActiveIcon size={25} strokeWidth={1.7} />
-                <h2>{t('planned')}</h2>
-                <p className="muted">{t(blankPages[page])}</p>
-              </section>
+              <h1 className="page-title">{t('analytics')}</h1>
+              <AnalyticsWorkspace />
             </>
           )}
+          {page !== 'home' &&
+            page !== 'settings' &&
+            page !== 'models' &&
+            page !== 'studio' &&
+            page !== 'analytics' && (
+              <>
+                <h1 className="page-title">{t(page)}</h1>
+                <section className="panel empty-state">
+                  <ActiveIcon size={25} strokeWidth={1.7} />
+                  <h2>{t('planned')}</h2>
+                  <p className="muted">{t(blankPages[page])}</p>
+                </section>
+              </>
+            )}
         </main>
       </div>
     </div>

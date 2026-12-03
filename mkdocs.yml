@@ -22,6 +22,7 @@ nav:
       - Detection and results: architecture/detection.md
       - Tracking and segmentation: architecture/tracking-and-segmentation.md
       - Scene fusion: architecture/scene-fusion.md
+      - Analytics: architecture/analytics.md
   - Development:
       - Workflow: development/index.md
       - Engineering journal: development/journal.md
@@ -56,10 +57,12 @@ nav:
       - Phase D: validation/phase-d.md
       - Phase E: validation/phase-e.md
       - Phase F: validation/phase-f.md
+      - Phase G: validation/phase-g.md
   - Decisions:
       - Index: decisions/index.md
       - Local engine: decisions/0001-local-engine.md
       - Project format: decisions/0002-project-format.md
       - Licensing: decisions/0003-licensing.md
       - Scene evidence: decisions/0004-scene-evidence.md
+      - Analytics coverage: decisions/0005-analytics-coverage.md
   - User guide: user-guide/index.md

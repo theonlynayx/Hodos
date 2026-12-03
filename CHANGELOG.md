@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.0-dev
+
+- Added timestamp-based observation coverage and deterministic traffic, infrastructure and interaction indicators from saved scenes.
+- Added the Analytics workspace, exposure-aware time bins, image-plane views, evidence inspection and JSON and CSV exports.
+- Added reproducible evaluation of line passages using published or independently reviewed human annotations.
+
 ## v0.5.0-dev
 
 - Added same-source frame synchronization, optional detector fusion with trained object and semantic models, and bounded semantic reuse for fixed cameras.

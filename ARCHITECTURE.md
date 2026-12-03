@@ -10,6 +10,8 @@ The same queue supports ByteTrack and the instance and semantic inference adapte
 
 Scene jobs coordinate these adapters over one decoded source and append a versioned spatial and temporal evidence layer. See the [scene fusion contract](docs/architecture/scene-fusion.md).
 
+Analytics reads stored version 3 results through the same authenticated API. Deterministic indicator calculations use explicitly eligible durations and keep source observation references. See the [analytics contract](docs/architecture/analytics.md).
+
 The research CLI owns dataset preparation, run execution and checkpoint verification. It writes separate local JSON registry records for datasets, models and experiments. The authenticated Model Lab endpoint returns these statuses and aggregate metrics. Raw media, checkpoint files and private experiment paths stay on the engine side of the boundary.
 
 See the [desktop boundary](docs/architecture/index.md), [project format](schemas/README.md), and [decisions](docs/decisions/index.md).

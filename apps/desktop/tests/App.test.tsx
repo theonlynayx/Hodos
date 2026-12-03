@@ -54,11 +54,13 @@ describe('desktop shell', () => {
   it('presents data returned by the engine without assuming GPU readiness', async () => {
     vi.mocked(readEngine).mockResolvedValue({
       detectionModels: vi.fn(),
-      analysisJobs: vi.fn(),
+      analysisJobs: vi.fn().mockResolvedValue([]),
       startAnalysis: vi.fn(),
       analysisEvents: vi.fn(),
       cancelAnalysis: vi.fn(),
       analysisResult: vi.fn(),
+      analytics: vi.fn(),
+      analyticsCsv: vi.fn(),
       verify: async () => '0.1.0.dev0',
       capabilities: async () => ({
         os_name: 'Windows',
@@ -83,6 +85,8 @@ describe('desktop shell', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Connected');
     expect(screen.getByText('0.1.0.dev0')).toBeVisible();
     expect(screen.getByText('8 GiB of 32 GiB')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Analytics' }));
+    expect(await screen.findByText('Complete a scene analysis in Analysis Studio.')).toBeVisible();
   });
 
   it('shows registered research records, lifecycle status and reported metrics', async () => {
@@ -93,6 +97,8 @@ describe('desktop shell', () => {
       analysisEvents: vi.fn(),
       cancelAnalysis: vi.fn(),
       analysisResult: vi.fn(),
+      analytics: vi.fn(),
+      analyticsCsv: vi.fn(),
       verify: async () => '0.2.0.dev0',
       capabilities: async () => {
         throw new Error('no capability fixture');

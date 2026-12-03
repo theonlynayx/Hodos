@@ -21,3 +21,5 @@ DQI separately describes completeness and quality. Potential inputs are duration
 Model non-detection is unknown infrastructure status. Physical distance and speed require calibrated imagery. Describe apparent conflicts as observed behaviors. Study buffers have research use and carry no official protection-zone designation.
 
 Scene outputs report image-coordinate observations under the [scene evidence contract](../architecture/scene-fusion.md). Geometry and temporal heuristics retain model reliability and coverage separately. A visible overlap or a persistent candidate does not establish physical obstruction, hazard or legality. Unannotated demonstrations verify functionality. Quantitative spatial relationship and stationary counts require suitable independent ground truth.
+
+Use indicator-specific eligible time or eligible mask snapshots as documented by the [analytics contract](../architecture/analytics.md). Count errors against human evidence with a frozen geometry and time tolerance. Keep observations outside eligible time in the human audit and publish coverage beside errors. See the [Phase G protocol](../validation/phase-g.md).

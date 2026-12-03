@@ -162,7 +162,7 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.5.0.dev0');
+  assert.equal(visible.version, '0.6.0.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 
@@ -379,6 +379,7 @@ try {
       await select('[data-analysis-camera]', 'stationary');
       await number('[data-analysis-sample]', '5');
       await draw('region', [[0.08, 0.76], [0.92, 0.76], [0.92, 0.998], [0.08, 0.998]]);
+      await draw('line', [[0.5, 0.7], [0.5, 0.998]]);
       await start();
       await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=running]'))"),
         15000, 'native scene job in progress');
@@ -401,6 +402,13 @@ try {
         return ['left', 'top', 'width', 'height'].every(key => Math.abs(video[key] - mask[key]) < 2);
       })()`);
       assert.equal(aligned, true);
+      const existingFiles = new Set(readdirSync(downloads));
+      await evaluate("document.querySelector('.studio-review .icon-button').click()");
+      const fixedFile = await until(
+        () => readdirSync(downloads).find((file) => file.endsWith('.json') && !existingFiles.has(file)),
+        10000, 'fixed scene export',
+      );
+      const fixedScene = JSON.parse(readFileSync(join(downloads, fixedFile), 'utf8'));
       await choose(videoFixture);
       await select('[data-analysis-camera]', 'mobile');
       await number('[data-analysis-sample]', '20');
@@ -410,9 +418,35 @@ try {
       await evaluate("document.querySelector('[data-analysis-cancel]').click()");
       await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=cancelled]'))"),
         20000, 'scene cancellation in the native Studio');
+      await evaluate("document.querySelector('[data-workspace=analytics]').click()");
+      await until(() => evaluate(`Boolean(Array.from(document.querySelectorAll('[data-analytics-job] option')).find(e => e.value === ${JSON.stringify(fixedScene.id)}))`),
+        10000, 'saved fixed scene listed in Analytics');
+      await select('[data-analytics-job]', fixedScene.id);
+      await until(() => evaluate("Boolean(document.querySelector('[data-analytics-timeline]') && document.querySelector('[data-analytics-heatmap] line'))"),
+        20000, 'native analytics timeline and heatmap');
+      const direction = await evaluate("Array.from(document.querySelectorAll('[data-analytics-indicator] option')).find(e => e.value.startsWith('directional.'))?.value");
+      assert.ok(direction);
+      await select('[data-analytics-indicator]', direction);
+      assert.ok(await evaluate("Boolean(document.querySelector('[data-analytics-detail]'))"));
+      for (const format of ['json', 'csv']) {
+        await evaluate(`document.querySelector('[data-analytics-export=${format}]').click()`);
+        const name = `hodos-analytics-${fixedScene.id}.${format}`;
+        const file = await until(() => readdirSync(downloads).find((item) => item === name), 15000, 'native analytics export');
+        const data = readFileSync(join(downloads, file), 'utf8');
+        if (format === 'json') {
+          const analytics = JSON.parse(data);
+          assert.equal(analytics.source_analysis_id, fixedScene.id);
+          assert.ok(analytics.indicators.some((row) => row.id === direction && row.eligible_seconds > 0));
+        } else {
+          assert.match(data, /eligible_seconds/);
+          assert.ok(data.includes(direction));
+        }
+      }
+      const analyticsShot = await message('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(profile, 'analytics.png'), Buffer.from(analyticsShot.data, 'base64'));
       studio = { ...studio, sceneModels: Object.keys(sceneExport.scene.models).length,
         sceneExport: true, sceneObservation: true, sceneProgress: true, sceneAlignment: aligned,
-        sceneBetweenSamplesHidden: true, sceneCancellation: true };
+        sceneBetweenSamplesHidden: true, sceneCancellation: true, analyticsVerified: true, analyticsId: fixedScene.id };
     }
   }
 

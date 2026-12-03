@@ -83,7 +83,12 @@ export async function readEngine() {
     throw new EngineConnectionError('startup_protocol');
   }
 
-  async function request<T>(path: string, signal: AbortSignal, options?: RequestInit) {
+  async function request<T>(
+    path: string,
+    signal: AbortSignal,
+    options?: RequestInit,
+    text = false,
+  ) {
     const response = await fetch(`http://127.0.0.1:${port}/v1/${path}`, {
       ...options,
       headers: { ...options?.headers, Authorization: `Bearer ${token}` },
@@ -99,7 +104,7 @@ export async function readEngine() {
       );
     }
     if (!response.ok) throw new EngineConnectionError('request_failed');
-    return (await response.json()) as T;
+    return (text ? await response.text() : await response.json()) as T;
   }
 
   return {
@@ -136,5 +141,14 @@ export async function readEngine() {
       request<AnalysisJob>(`analysis/${id}/cancel`, signal, { method: 'POST' }),
     analysisResult: (id: string, signal: AbortSignal) =>
       request<AnalysisResult>(`analysis/${id}/result`, signal),
+    analytics: <T>(id: string, bin: number, signal: AbortSignal) =>
+      request<T>(`analysis/${id}/analytics?bin_seconds=${bin}`, signal),
+    analyticsCsv: (id: string, bin: number, signal: AbortSignal) =>
+      request<string>(
+        `analysis/${id}/analytics?bin_seconds=${bin}&csv=true`,
+        signal,
+        undefined,
+        true,
+      ),
   };
 }

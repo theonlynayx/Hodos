@@ -4,3 +4,4 @@
 - [0002 Portable project structure](0002-project-format.md)
 - [0003 Repository and AI licensing](0003-licensing.md)
 - [0004 Scene synchronization and evidence states](0004-scene-evidence.md)
+- [0005 Analytics coverage](0005-analytics-coverage.md)

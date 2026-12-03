@@ -12,4 +12,6 @@ Phase E passed the [acceptance checks](docs/validation/phase-e.md). It adds anon
 
 Phase F passed the [acceptance checks](docs/validation/phase-f.md). The synchronized scene job records spatial and temporal evidence with explicit uncertainty in native Windows and version 3 exports. The full reduced-rate YOLO11n experiment improved aggregate COCO development AP and produced the preferred experimental detector. The [controlled comparison](docs/experiments/yolo11n-v05-rate-control.md) preserves the original detector evidence and documents class-level recall tradeoffs.
 
+Phase G passed the [acceptance checks](docs/validation/phase-g.md). Analytics recalculates from saved scene results and exposes its observation denominator. One reserved MOT17 clip supplied a narrow human-annotated pedestrian passage check. The test leaves broader counting accuracy and sidewalk relationship accuracy open.
+
 Project persistence and GIS remain upcoming. Repository licensing, DQI methodology, and a matching BDD100K detection label archive remain unresolved. The Jinju academic case study is deferred beyond current development acceptance.
