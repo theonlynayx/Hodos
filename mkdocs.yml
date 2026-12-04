@@ -42,6 +42,8 @@ nav:
       - COCO road-object subsets: datasets/coco2017-road.md
       - Public road scenes: datasets/public-road-scenes.md
       - Identity and mask datasets: datasets/tracking-and-segmentation.md
+      - Refinement dataset review: datasets/refinement-sources.md
+      - Infrastructure taxonomy: datasets/infrastructure-taxonomy.md
   - Scientific methodology:
       - Overview: scientific-methodology/index.md
       - Assessment methods: scientific-methodology/assessment.md
@@ -54,6 +56,8 @@ nav:
       - Tracking and segmentation: experiments/tracking-and-segmentation.md
       - Research journal: experiments/journal.md
       - Detector rate control: experiments/yolo11n-v05-rate-control.md
+      - Refinement baseline: experiments/refinement-baseline.md
+      - Controlled refinement plan: experiments/refinement-plan.md
   - Validation:
       - Verification: validation/index.md
       - Validation report: validation/validation-report.md
@@ -67,6 +71,7 @@ nav:
       - Phase H: validation/phase-h.md
       - Phase I: validation/phase-i.md
       - Phase J: validation/phase-j.md
+      - Phase K: validation/phase-k.md
   - Decisions:
       - Index: decisions/index.md
       - Local engine: decisions/0001-local-engine.md

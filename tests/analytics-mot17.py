@@ -6,6 +6,7 @@ import io
 import json
 from collections import defaultdict
 from datetime import UTC, datetime
+from hashlib import file_digest
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -15,11 +16,19 @@ from PIL import Image
 
 from hodos.analytics import as_csv, calculate
 from hodos.analytics_eval import AnnotationPanel, HumanPassage, score
+from hodos.datasets import retrieve
 from hodos.detection import analyze
 from hodos.detection_types import DetectionConfig
 from hodos.gpu_lock import gpu_lease
 from hodos.public_data import RemoteZip, difference_hash
-from hodos.research import sha256, verify_hash, workspace, write_json
+from hodos.research import (
+    sha256,
+    storage_guard,
+    tree_bytes,
+    verify_hash,
+    workspace,
+    write_json,
+)
 from hodos.tracking_types import Line, Point, crosses
 
 BASE = "https://motchallenge.net"
@@ -34,23 +43,26 @@ LINE = Line(id="central", start=(0.5, 0.40), end=(0.5, 0.99))
 FPS = 30
 FRAMES = 1050
 TOLERANCE = 1.0
+DEVELOPMENT_SEQUENCE = "train/MOT17-09-DPM"
+DEVELOPMENT_VIDEO = f"{BASE}/sequenceVideos/MOT17-09-DPM-raw.mp4"
+DEVELOPMENT_HASH = "44472faa5643b173fa9b0d4837d3018cd1f5c4a3f13ab4bc9f865cf552022f9d"
 
 
-def compare_frames(video: Path, output: Path):
+def compare_frames(video: Path, output: Path, *, sequence=SEQUENCE, frames=FRAMES):
     """Match endpoint and midpoint video frames to source archive JPEGs."""
     capture = cv2.VideoCapture(str(video))
     checks = []
     try:
-        assert capture.get(cv2.CAP_PROP_FRAME_COUNT) == FRAMES
+        assert capture.get(cv2.CAP_PROP_FRAME_COUNT) == frames
         assert capture.get(cv2.CAP_PROP_FPS) == FPS
         archive = RemoteZip(ARCHIVE, 5_860_214_001)
         with ZipFile(archive) as files:
-            for index in (0, 524, 1049):
+            for index in (0, (frames - 1) // 2, frames - 1):
                 capture.set(cv2.CAP_PROP_POS_FRAMES, index)
                 ok, frame = capture.read()
                 assert ok
                 observed = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-                entry = f"MOT17/{SEQUENCE}/img1/{index + 1:06d}.jpg"
+                entry = f"MOT17/{sequence}/img1/{index + 1:06d}.jpg"
                 with Image.open(io.BytesIO(files.read(entry))) as original:
                     distance = (
                         difference_hash(original) ^ difference_hash(observed)
@@ -81,16 +93,16 @@ def compare_frames(video: Path, output: Path):
                 "etag": archive.etag,
                 "bytes_transferred": archive.transferred,
                 "checks": checks,
-                "video_sha256": VIDEO_HASH,
+                "video_sha256": sha256(video),
             },
         )
     finally:
         capture.release()
 
 
-def published_passages(archive: Path):
+def published_passages(archive: Path, sequence=SEQUENCE):
     with ZipFile(archive) as files:
-        gt = files.read(f"{SEQUENCE}/gt/gt.txt").decode("ascii")
+        gt = files.read(f"{sequence}/gt/gt.txt").decode("ascii")
     tracks: dict[int, list[tuple[int, Point]]] = defaultdict(list)
     for frame, ident, x, y, w, h, valid, category, visibility in csv.reader(
         io.StringIO(gt)
@@ -137,38 +149,54 @@ def published_passages(archive: Path):
     )
 
 
-def check_overlap(root: Path, video: Path, output: Path):
-    reference = json.loads(
-        (root / "data/kitti-independent/coco-fingerprints.json").read_bytes()
-    )
-    hashes = list(map(int, reference["dhash"]))
-    samples = []
+def sampled_hashes(video: Path, frames: int):
     source = cv2.VideoCapture(str(video))
     try:
-        for index in range(0, FRAMES, FPS):
+        for index in range(0, frames, FPS):
             source.set(cv2.CAP_PROP_POS_FRAMES, index)
             ok, frame = source.read()
             if not ok:
                 raise OSError(f"Cannot decode media frame {index}")
-            digest = difference_hash(
-                Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-            )
-            samples.append(
-                {
-                    "frame": index,
-                    "minimum_hamming": min(
-                        (digest ^ value).bit_count() for value in hashes
-                    ),
-                }
+            yield (
+                index,
+                difference_hash(
+                    Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+                ),
             )
     finally:
         source.release()
+
+
+def check_overlap(
+    root: Path, video: Path, output: Path, *, frames=FRAMES, reserved=None
+):
+    reference = json.loads(
+        (root / "data/kitti-independent/coco-fingerprints.json").read_bytes()
+    )
+    hashes = list(map(int, reference["dhash"]))
+    reserved_hashes = (
+        [value for _, value in sampled_hashes(reserved, FRAMES)] if reserved else []
+    )
+    samples = []
+    for index, digest in sampled_hashes(video, frames):
+        row = {
+            "frame": index,
+            "minimum_hamming": min((digest ^ value).bit_count() for value in hashes),
+        }
+        if reserved_hashes:
+            row["minimum_hamming_reserved"] = min(
+                (digest ^ value).bit_count() for value in reserved_hashes
+            )
+        samples.append(row)
     if min(row["minimum_hamming"] for row in samples) <= 4:
         raise ValueError("Potential overlap with COCO development images")
+    if reserved_hashes and min(row["minimum_hamming_reserved"] for row in samples) <= 4:
+        raise ValueError("Potential overlap with the reserved MOT17 camera")
     write_json(
         output,
         {
-            "clip": VIDEO_HASH,
+            "clip": sha256(video),
+            **({"reserved_clip": sha256(reserved)} if reserved else {}),
             "checked_reference_manifest": reference["manifest"],
             "reference_images": len(hashes),
             "screening_threshold": 4,
@@ -177,11 +205,74 @@ def check_overlap(root: Path, video: Path, output: Path):
     )
 
 
+def prepare_development(root: Path):
+    reference = root / "data/analytics-independent/mot17-04"
+    labels = reference / "MOT17Labels.zip"
+    verify_hash(labels, LABEL_HASH)
+    verify_hash(reference / "source.mp4", VIDEO_HASH)
+    source = root / "data/analytics-development/mot17-09"
+    output = root / "artifacts/refinement/v0.10/mot17-09"
+    if (output / "provenance.json").exists():
+        raise FileExistsError("The development panel already has a provenance record.")
+    storage_guard(root, 32 * 1024**2, dataset_used=tree_bytes(root / "data"))
+    source.mkdir(parents=True, exist_ok=True)
+    video = source / "source.mp4"
+    if not video.is_file():
+        retrieve(DEVELOPMENT_VIDEO, video, 15_326_116, 15_326_116)
+    verify_hash(video, DEVELOPMENT_HASH)
+    compare_frames(
+        video, output / "alignment.json", sequence=DEVELOPMENT_SEQUENCE, frames=525
+    )
+    check_overlap(
+        root,
+        video,
+        output / "overlap-audit.json",
+        frames=525,
+        reserved=reference / "source.mp4",
+    )
+    entry = f"{DEVELOPMENT_SEQUENCE}/gt/gt.txt"
+    with ZipFile(labels) as bundle, bundle.open(entry) as stream:
+        label_digest = file_digest(stream, "sha256").hexdigest()
+    events, tracks, boxes = published_passages(labels, DEVELOPMENT_SEQUENCE)
+    write_json(
+        output / "development-passages.json",
+        [item.model_dump(mode="json") for item in events],
+    )
+    write_json(
+        output / "provenance.json",
+        {
+            "role": "development_only",
+            "source_url": DEVELOPMENT_VIDEO,
+            "source_page": f"{BASE}/data/MOT17/",
+            "publisher": "MOTChallenge / Technical University of Munich",
+            "acquired_at": datetime.now(UTC).isoformat(),
+            "license": LICENSE,
+            "redistribution": "Noncommercial with attribution and share-alike; local research evidence.",
+            "video_bytes": video.stat().st_size,
+            "video_sha256": sha256(video),
+            "frame_count": 525,
+            "fps": FPS,
+            "label_entry": entry,
+            "label_entry_sha256": label_digest,
+            "label_archive_sha256": LABEL_HASH,
+            "eligible_tracks": tracks,
+            "eligible_annotated_boxes": boxes,
+            "derived_passages": len(events),
+            "geometry": LINE.model_dump(mode="json"),
+        },
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--verify-alignment", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify-alignment", action="store_true")
+    mode.add_argument("--prepare-development", action="store_true")
     args = parser.parse_args()
     root = workspace()
+    if args.prepare_development:
+        prepare_development(root)
+        return
     data = root / "data/analytics-independent/mot17-04"
     out = root / "artifacts/analysis/verification/v06-mot17-04"
     out.mkdir(parents=True, exist_ok=True)

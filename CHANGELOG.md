@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.10.0-dev
+
+- Added a checksum-verifying catalogue audit, a canonical scientific baseline and development error analysis.
+- Reviewed authoritative dataset access and rights, and prepared a versioned research taxonomy with geometry-specific mappings.
+- Verified a stationary pedestrian development clip and preserved the independent evidence. Defined bounded experiments for detection, instance and infrastructure segmentation, and tracking.
+
 ## v0.9.0-dev
 
 - Added local projects with a versioned manifest and SQLite schema, scoped queues and evidence, recent projects, relocation and duplication.

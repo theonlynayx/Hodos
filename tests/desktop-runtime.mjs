@@ -163,7 +163,7 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.9.0.dev0');
+  assert.equal(visible.version, '0.10.0.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 

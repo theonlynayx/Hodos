@@ -11,3 +11,5 @@ See [Phase H](phase-h.md) for experimental SRRI, DQI and sensitivity verificatio
 See [Phase I](phase-i.md) for geographic acquisition, metric geometry, spatial association and native map verification.
 
 See [Phase J](phase-j.md) for portable projects, migration, interruption recovery and integrated recommendation verification.
+
+See [Phase K](phase-k.md) for the scientific baseline audit, source review and refinement protocols.

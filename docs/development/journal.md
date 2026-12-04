@@ -36,3 +36,7 @@
 ## Phase J · Portable projects
 
 Implemented project-local queue and geographic store selection, versioned SQLite records, checksummed archive packages, online backup and staged restoration. Retained the existing scratch workspace for explicit reuse. The failed first restart fixture exposed a mismatched scene frame identity in synthetic data. The fixture now binds every frame and its source to the same SHA-256 before exercising interrupted result reconciliation. The initial WebView2 test reached the project map before its asynchronous road list loaded. The harness now waits for the selected segment. A follow-up run exposed a race between project closing and read-only catalog requests. Catalog snapshots now synchronize with project activation without treating scratch discovery as active work. The native run and a fresh launch passed after that correction. Acceptance checks are recorded in [Phase J](../validation/phase-j.md).
+
+## Phase K · Evidence inventory and development preparation
+
+The audit reads the registry and preserved score outputs, verifies checkpoint hashes without deserialization, and validates existing dataset manifests. A first audit compared the MOT17 archive digest against its label member. The corrected check verifies the archive bytes and fingerprints the individual label entry for provenance. Prepared a small reproducible MOT17-09 development cohort using official endpoints and a verified annotation archive. See [Phase K](../validation/phase-k.md).

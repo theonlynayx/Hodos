@@ -1,0 +1,356 @@
+{
+  "schema_version": 1,
+  "id": "hodos-infrastructure-research-v1",
+  "intent": "Research mapping; project runtime taxonomy is separate.",
+  "unmapped": "ignore",
+  "classes": {
+    "road": {
+      "geometry": [
+        "surface_mask"
+      ],
+      "runtime": "supported",
+      "definition": "Annotated road carriageway surface in the active task."
+    },
+    "sidewalk": {
+      "geometry": [
+        "surface_mask"
+      ],
+      "runtime": "supported",
+      "definition": "Annotated pedestrian sidewalk surface."
+    },
+    "crossing_area": {
+      "geometry": [
+        "surface_mask",
+        "area_polygon"
+      ],
+      "runtime": "unsupported",
+      "definition": "Annotated extent of a marked pedestrian crossing."
+    },
+    "crossing_paint": {
+      "geometry": [
+        "surface_mask",
+        "polyline"
+      ],
+      "runtime": "unsupported",
+      "definition": "Visible crossing markings, distinct from the entire crossing."
+    },
+    "curb": {
+      "geometry": [
+        "surface_mask",
+        "polyline"
+      ],
+      "runtime": "unsupported",
+      "definition": "Explicitly labeled curb, with line and surface views kept separate."
+    },
+    "fence": {
+      "geometry": [
+        "surface_mask"
+      ],
+      "runtime": "supported",
+      "definition": "Fence pixels. Function as a protective device requires verification."
+    },
+    "guardrail": {
+      "geometry": [
+        "surface_mask"
+      ],
+      "runtime": "unsupported",
+      "definition": "Explicit guardrail pixels."
+    },
+    "barrier": {
+      "geometry": [
+        "surface_mask",
+        "instance_mask"
+      ],
+      "runtime": "unsupported",
+      "definition": "Explicitly labeled barrier; excludes unclassified fence and wall."
+    },
+    "road_marking": {
+      "geometry": [
+        "surface_mask",
+        "polyline"
+      ],
+      "runtime": "unsupported",
+      "definition": "General non-crossing roadway marking. Preserve lane and stop-line subtype."
+    },
+    "traffic_light": {
+      "geometry": [
+        "box",
+        "surface_mask",
+        "instance_mask"
+      ],
+      "runtime": "supported",
+      "definition": "Traffic signal object or pixels under task coverage."
+    },
+    "traffic_sign": {
+      "geometry": [
+        "box",
+        "surface_mask"
+      ],
+      "runtime": "supported",
+      "definition": "Generic road sign. Stop-sign subtype and sign face orientation require direct labels."
+    },
+    "stop_sign": {
+      "geometry": [
+        "box",
+        "instance_mask"
+      ],
+      "runtime": "supported",
+      "definition": "An explicitly classified stop sign for object or instance tasks."
+    },
+    "bicycle_lane": {
+      "geometry": [
+        "surface_mask"
+      ],
+      "runtime": "unsupported",
+      "definition": "Explicitly designated bicycle-lane surface."
+    },
+    "tactile_paving": {
+      "geometry": [
+        "surface_mask",
+        "area_polygon"
+      ],
+      "runtime": "unsupported",
+      "definition": "Explicitly labeled tactile pavement such as guiding blocks."
+    },
+    "parking_area": {
+      "geometry": [
+        "surface_mask"
+      ],
+      "runtime": "unsupported",
+      "definition": "An annotated parking area surface."
+    }
+  },
+  "sources": {
+    "kitti-semantic-hodos-v1": {
+      "state": "verified_local",
+      "ignore": [
+        255
+      ],
+      "rules": [
+        [
+          "road",
+          "road",
+          "surface_mask"
+        ],
+        [
+          "sidewalk",
+          "sidewalk",
+          "surface_mask"
+        ],
+        [
+          "fence",
+          "fence",
+          "surface_mask"
+        ],
+        [
+          "traffic_light",
+          "traffic_light",
+          "surface_mask"
+        ],
+        [
+          "traffic_sign",
+          "traffic_sign",
+          "surface_mask"
+        ]
+      ]
+    },
+    "coco-2017-hodos": {
+      "state": "verified_local",
+      "rules": [
+        [
+          "traffic light",
+          "traffic_light",
+          "box"
+        ],
+        [
+          "traffic light",
+          "traffic_light",
+          "instance_mask"
+        ],
+        [
+          "stop sign",
+          "stop_sign",
+          "box"
+        ],
+        [
+          "stop sign",
+          "stop_sign",
+          "instance_mask"
+        ]
+      ]
+    },
+    "cityscapes-fine-trainids": {
+      "state": "published_labels",
+      "ignore": [
+        255
+      ],
+      "rules": [
+        [
+          0,
+          "road",
+          "surface_mask"
+        ],
+        [
+          1,
+          "sidewalk",
+          "surface_mask"
+        ],
+        [
+          4,
+          "fence",
+          "surface_mask"
+        ],
+        [
+          6,
+          "traffic_light",
+          "surface_mask"
+        ],
+        [
+          7,
+          "traffic_sign",
+          "surface_mask"
+        ]
+      ]
+    },
+    "bdd100k-semantic-trainids": {
+      "state": "published_labels",
+      "ignore": [
+        255
+      ],
+      "rules": [
+        [
+          0,
+          "road",
+          "surface_mask"
+        ],
+        [
+          1,
+          "sidewalk",
+          "surface_mask"
+        ],
+        [
+          4,
+          "fence",
+          "surface_mask"
+        ],
+        [
+          6,
+          "traffic_light",
+          "surface_mask"
+        ],
+        [
+          7,
+          "traffic_sign",
+          "surface_mask"
+        ]
+      ]
+    },
+    "bdd100k-panoptic-categories": {
+      "state": "published_labels",
+      "rules": [
+        [
+          5,
+          "parking_area",
+          "surface_mask"
+        ],
+        [
+          13,
+          "guardrail",
+          "surface_mask"
+        ]
+      ]
+    },
+    "bdd100k-detection-2020": {
+      "state": "published_labels",
+      "rules": [
+        [
+          "traffic light",
+          "traffic_light",
+          "box"
+        ],
+        [
+          "traffic sign",
+          "traffic_sign",
+          "box"
+        ]
+      ]
+    },
+    "bdd100k-lane-categories": {
+      "state": "published_labels",
+      "rules": [
+        [
+          "crosswalk",
+          "crossing_paint",
+          "polyline"
+        ],
+        [
+          "road curb",
+          "curb",
+          "polyline"
+        ],
+        [
+          "double other",
+          "road_marking",
+          "polyline"
+        ],
+        [
+          "double white",
+          "road_marking",
+          "polyline"
+        ],
+        [
+          "double yellow",
+          "road_marking",
+          "polyline"
+        ],
+        [
+          "single other",
+          "road_marking",
+          "polyline"
+        ],
+        [
+          "single white",
+          "road_marking",
+          "polyline"
+        ],
+        [
+          "single yellow",
+          "road_marking",
+          "polyline"
+        ]
+      ],
+      "notes": "Decode lane category and background flag before mapping. Review crosswalk paint encoding against native polylines. Ignore background for evaluation."
+    },
+    "aihub-196-v1.0": {
+      "state": "published_labels",
+      "rules": [
+        [
+          "횡단보도",
+          "crossing_area",
+          "area_polygon"
+        ],
+        [
+          "차선",
+          "road_marking",
+          "polyline"
+        ],
+        [
+          "정지선",
+          "road_marking",
+          "polyline"
+        ]
+      ],
+      "notes": "Public guide display labels. Confirm raw JSON keys and applicable terms after authorized acquisition."
+    },
+    "aihub-189-v1.1": {
+      "state": "package_review_required",
+      "rules": [],
+      "notes": "Candidate for sidewalk and tactile paving. Require verification of source geometry, surface attributes, class availability and terms."
+    },
+    "mapillary-vistas-v2.0": {
+      "state": "package_review_required",
+      "rules": [],
+      "notes": "Verify authoritative label config, class geometry and edition license before mapping. Research candidates include curb, separate crossing-marking and crosswalk concepts, guardrail and sign orientation."
+    }
+  }
+}

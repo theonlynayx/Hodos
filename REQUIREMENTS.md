@@ -32,3 +32,6 @@
 | REC-01 | Evidence-linked priorities and improvement recommendations, GIS view and structured exports | Planned review and export round trip |
 | JOB-01 | Persistent jobs with progress, cancellation, failures and interruption recovery | Phase D SQLite recovery, authenticated progress polling and job lifecycle tests. CUDA jobs share a device lease. |
 | PRIV-01 | No telemetry or required paid service, protect original media and sensitive evidence | Dependency review, data flow audit and staged-file audit |
+| SCI-05 | Maintain a checksum-verified performance baseline and scoped error analysis | [Phase K](docs/validation/phase-k.md) audit and archived comparisons |
+| SCI-06 | Separate development and independent confirmation by source and protocol | [Refinement plan](docs/experiments/refinement-plan.md) frozen panels and [Phase K](docs/validation/phase-k.md) stationary development preparation |
+| DATA-03 | Verify candidate access and terms and retain exact class/geometry mappings before training | [Dataset review](docs/datasets/refinement-sources.md) and [research taxonomy](docs/datasets/infrastructure-taxonomy.md) |

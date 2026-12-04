@@ -31,3 +31,7 @@
 ## Phase J · Integrated recommendations
 
 Verified the missing-data rule against the cached Jinju school-area network and the rule families against traceable synthetic fixtures. Public-media demonstrations use an illustrative linkage where site provenance is absent. Full persistence tests retain complete, partial and unavailable SRRI states and unsupported indicators, with independent quality components. See [recommendation screening](../scientific-methodology/recommendations.md) and the [Phase J evidence record](../validation/phase-j.md).
+
+## Phase K · Scientific refinement baseline
+
+Verified the historical YOLO11n, YOLO11n-seg, SegFormer B0 and ByteTrack evidence. Documented detector misses and false positives, mask evaluation limits, and the 21,957 sidewalk pixels classified as road on the KITTI semantic development grid. Protected the historic independent panels and froze the initial MOT17-09 development role. The [baseline](refinement-baseline.md) and [refinement plan](refinement-plan.md) record scientific criteria, the unresolved source rights and the bounded training sequence.

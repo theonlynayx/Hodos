@@ -14,12 +14,17 @@ Dates are in December 2026, Korea time. Track actual outcomes in [STATUS.md](STA
 | v0.7.0-dev | Dec 10 | Risk assessment |
 | v0.8.0-dev | Dec 11 | GIS |
 | v0.9.0-dev | Dec 12–13 | Full integration |
+| v0.10.0-dev | Before refinement | Scientific audit and dataset preparation |
+| v0.10.1-dev | After audit | YOLO11n object detection refinement |
+| v0.10.2-dev | After detection | YOLO11n-seg instance segmentation refinement |
+| v0.10.3-dev | After instance segmentation | Infrastructure segmentation refinement |
+| v0.10.4-dev | Before release candidates | ByteTrack refinement and integrated scientific validation |
 | v1.0.0-rc.1 | Dec 14 | Scientific validation using independent, rights-cleared public road scenes |
 | v1.0.0-rc.2 | Dec 15 | Final acceptance |
 | v1.0.0 | Dec 16 | Release and university deliverables |
 
 Freeze features on Dec 13. Submit by Dec 17. Verify data and train in parallel with software work. If time or compute is insufficient, propose deferring extra architectures, secondary segmentation, or expanded mobile workflows while retaining trained-model and validation gates.
 
-v0.9.0-dev integrated saved scenes, geographic evidence and assessment in portable projects. See the [Phase J acceptance](docs/validation/phase-j.md). Continue independent stationary-camera counting validation, sidewalk relationship verification, and YOLO11 refinement guided by class-level recall and independent observations.
+v0.9.0-dev integrated saved scenes, geographic evidence and assessment in portable projects. See the [Phase J acceptance](docs/validation/phase-j.md). The [controlled refinement plan](docs/experiments/refinement-plan.md) defines the next detection, segmentation and tracking experiments. Acquisition and confirmation stages depend on rights, annotation coverage and measured resource budgets.
 
 The Jinju school-road case study follows the generic development milestones. Validate explicitly against study-area observations before reporting performance in Jinju.
