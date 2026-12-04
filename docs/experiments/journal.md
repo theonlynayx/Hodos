@@ -47,3 +47,7 @@ Ran one-epoch CUDA probes at 640 and 768 pixels and a 16-epoch controlled arm at
 ## Phase N · Road and sidewalk refinement
 
 The weighted transfer candidate met the preregistered development and reserved IoU criteria. Reserved sidewalk-to-road substitutions increased from 18.31% to 31.24%. The matched weighting contrast had an uncertain sidewalk IoU increment. The [experiment record](segformer-b0-v0103-infrastructure.md) archives the frozen evidence and downstream descriptive differences.
+
+## Phase O · Tracking controls and confirmation
+
+Replayed eight single-factor arms on MOT17-09 and MOT17-05, and compared the sealed cadence contrast on MOT17-04 and KITTI. Preserved the original reports from the label-coordinate correction and rescored the frozen predictions. Retained the historical configuration after the directional error criterion remained unmet. See the [tracking experiment](bytetrack-v0104-refinement.md) and [final validation plan](refinement-cycle.md).

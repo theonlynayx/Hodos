@@ -28,3 +28,7 @@ Predicted topology survives serialization and rendering at the prediction grid r
 ## Phase N infrastructure limits
 
 The transfer candidate improved sidewalk IoU on reserved KITTI while increasing sidewalk pixels labeled as road from 18.31% to 31.24%. Narrow sidewalk performance varies by split and class weighting. Human labels for pedestrian-to-surface relations, continuity and obstructions remain unavailable in the demonstration. Crosswalk center and markings, curbs and protective barriers remain unsupported. The candidate is available for explicit research use pending owner approval for runtime promotion. See the [SegFormer refinement evidence](../experiments/segformer-b0-v0103-infrastructure.md).
+
+## Phase O tracking limits
+
+The 10 Hz experiment improved development event F1 with the same directional count error. On the reserved fixed camera it increased identity switches and fragments at common scoring times. Three reserved pedestrian events and two moving KITTI windows leave stationary vehicle counting and broad camera generalization unverified. Broader human assessment must review pedestrian ground contact and surface relationships. [Tracking replay](../experiments/bytetrack-v0104-refinement.md) · [Final validation plan](../experiments/refinement-cycle.md)

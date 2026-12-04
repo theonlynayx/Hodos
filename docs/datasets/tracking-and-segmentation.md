@@ -1,5 +1,7 @@
 # Tracking and segmentation dataset cards
 
+Phase O adds the publisher's MOT17-05 moving-camera video for development only. The 837 frames at 14 fps were aligned against three archive frames. Sampled dHash distance was at least seven from the COCO comparison and at least 18 from the two fixed MOT17 cameras. The 17,951,387-byte video and provider labels remain local under noncommercial, attribution and share-alike terms. MOT17-09 remains fixed-camera development. MOT17-04 and the two KITTI mobile windows remain reserved. [MOT17 source](https://motchallenge.net/data/MOT17/) · [Panel and matching details](../experiments/bytetrack-v0104-refinement.md)
+
 ## KITTI sequence identity panel
 
 The frozen panel contains 148 consecutive frames from the first 78 frames of sequence 0012 and the first 70 of sequence 0014. It uses published Car and Pedestrian identity boxes. Acquisition derived entries from the official left-image archive, preserved label archive SHA-256 `6ad1fa0125e3cddcbe4d182e41cd12a854a11b0c733b26c706595f6db5c254e0`, and checked the panel against all 5,857 COCO development images by SHA-256 and difference hash. The local manifest SHA-256 is `780d34d6aa2708f9c552fbccc07eae15a98d628d5818628fb2a4d4511e6627e2`. The clips use moving cameras. Evaluation covers session-level ID accuracy and unique counts on the defined windows. [KITTI tracking benchmark](https://www.cvlibs.net/datasets/kitti/eval_tracking.php) · [Provider terms](https://www.cvlibs.net/datasets/kitti/)

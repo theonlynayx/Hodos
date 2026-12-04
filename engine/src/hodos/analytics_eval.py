@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from hodos.analytics import Analytics
 from hodos.research import sha256, write_json
-from hodos.tracking_types import Line
+from hodos.tracking_types import CountEvent, Line
 
 
 class HumanPassage(BaseModel):
@@ -45,13 +45,24 @@ def score(report: Analytics, panel: AnnotationPanel, tolerance: float) -> dict:
         )
     ):
         raise ValueError("Annotation panel and evaluated scene disagree")
+    return score_passages(report.passages, panel, report.eligibility["passages"], tolerance) | {
+        "source_analysis_id": report.source_analysis_id,
+        "limitations": ["small_panel", "duplicates_are_proximity_candidates", *report.limitations],
+    }
+
+
+def score_passages(
+    passages: list[CountEvent],
+    panel: AnnotationPanel,
+    spans: list[tuple[float, float]],
+    tolerance: float,
+) -> dict:
     groups = defaultdict(lambda: ([], []))
     for event in panel.events:
         groups[event.line, event.direction, event.canonical_id][0].append(event.seconds)
-    for event in report.passages:
+    for event in passages:
         if event.kind == "crossing" and event.seconds <= panel.duration_seconds:
             groups[event.geometry_id, event.direction, event.canonical_id][1].append(event.seconds)
-    spans = report.eligibility["passages"]
     rows = []
     for (line, direction, label), (actual, predicted) in sorted(groups.items()):
         actual.sort()
@@ -97,7 +108,6 @@ def score(report: Analytics, panel: AnnotationPanel, tolerance: float) -> dict:
     return {
         "method": "hodos-human-passages-v1",
         "tolerance_seconds": tolerance,
-        "source_analysis_id": report.source_analysis_id,
         "ground_truth": panel.model_dump(mode="json"),
         "eligible_seconds": eligible_seconds,
         "coverage": eligible_seconds / panel.duration_seconds,
@@ -106,7 +116,6 @@ def score(report: Analytics, panel: AnnotationPanel, tolerance: float) -> dict:
         "predicted_count": sum(row["predicted_count"] for row in rows),
         "missed": sum(row["missed"] for row in rows),
         "unmatched_predictions": sum(row["unmatched_predictions"] for row in rows),
-        "limitations": ["small_panel", "duplicates_are_proximity_candidates", *report.limitations],
     }
 
 

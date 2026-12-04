@@ -15,6 +15,7 @@ const detectorId = process.env.HODOS_NATIVE_DETECTOR ?? 'coco2017-yolo11n-stabil
 const detectionDevice = process.env.HODOS_NATIVE_DETECTOR ? 'cuda' : 'cpu';
 const maskDevice = process.env.HODOS_NATIVE_CUDA_MASKS === '1' ? 'cuda' : 'cpu';
 const semanticId = process.env.HODOS_NATIVE_SEMANTIC ?? 'kitti-segformer-b0-main';
+const sceneDetectorId = process.env.HODOS_NATIVE_SCENE_DETECTOR ?? 'coco2017-yolo11n-main';
 const expectedOrigin = 'http://tauri.localhost';
 assert.equal(process.platform, 'win32', 'This check requires an interactive Windows session.');
 assert.ok(existsSync(executable), 'Build the embedded desktop with node scripts/hodos.mjs check.');
@@ -167,7 +168,7 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.10.3.dev0');
+  assert.equal(visible.version, '0.10.4.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 
@@ -347,6 +348,7 @@ try {
       && existsSync(join(root, 'artifacts/registry/models/kitti-segformer-b0-main.json'))) {
       await choose(streetClip);
       await configure('track_instance', 'coco2017-yolo11n-seg-main');
+      await select('[data-analysis-device]', maskDevice);
       await select('[data-analysis-camera]', 'stationary');
       await number('[data-analysis-sample]', '5');
       await number('[data-analysis-confidence]', '0.15');
@@ -358,6 +360,24 @@ try {
         120_000, 'ByteTrack objects from trained instance inference in a real video');
       const rows = await evaluate("document.querySelectorAll('[data-tracking-result] select option').length - 1");
       assert.ok(rows > 0);
+      assert.equal(await hasOverlay(), true);
+      const beforeTrackExport = new Set(readdirSync(downloads));
+      await evaluate("document.querySelector('.studio-review .icon-button').click()");
+      const trackingFile = await until(
+        () => readdirSync(downloads).find((file) => file.endsWith('.json') && !beforeTrackExport.has(file)),
+        10000, 'exported native tracking and region evidence',
+      );
+      const trackingExport = JSON.parse(readFileSync(join(downloads, trackingFile), 'utf8'));
+      assert.equal(trackingExport.runtime.device, maskDevice);
+      const nativeTrackingEvents = Object.fromEntries(
+        ['crossing', 'entry', 'exit'].map((kind) => [kind,
+          trackingExport.tracking.events.filter((event) => event.kind === kind).length]),
+      );
+      assert.ok(Object.values(nativeTrackingEvents).every((count) => count > 0));
+      const longest = [...trackingExport.tracking.tracks].sort((a, b) => b.trajectory.length - a.trajectory.length)[0];
+      assert.ok(longest.trajectory.some((point) => point.continuous));
+      await select('[data-tracking-result] select', String(longest.id));
+      await select('[data-analysis-frame]', String(longest.trajectory.at(-1).frame_index));
       assert.equal(await hasOverlay(), true);
       const trackingShot = await message('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(profile, 'tracking-instance.png'), Buffer.from(trackingShot.data, 'base64'));
@@ -466,7 +486,7 @@ try {
 
       await configure('scene', 'coco2017-yolo11n-seg-main');
       await select('[data-analysis-device]', maskDevice);
-      await select('[data-scene-detector]', 'coco2017-yolo11n-main');
+      await select('[data-scene-detector]', sceneDetectorId);
       await evaluate("document.querySelector('.studio-controls > .studio-check input').click()");
       await start();
       await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('[data-scene-mask=current]') && document.querySelector('.studio-semantic-overlay')?.naturalWidth > 0)"),
@@ -527,6 +547,12 @@ try {
         10000, 'fixed scene export',
       );
       const fixedScene = JSON.parse(readFileSync(join(downloads, fixedFile), 'utf8'));
+      assert.equal(fixedScene.scene.models.detector.id, sceneDetectorId);
+      assert.equal(fixedScene.tracking.algorithm, 'ByteTrack');
+      assert.ok(fixedScene.tracking.tracks.some((track) =>
+        track.trajectory.some((point) => point.continuous)));
+      assert.ok(fixedScene.configuration.tracking.lines.length > 0);
+      assert.ok(fixedScene.configuration.tracking.regions.length > 0);
       await choose(videoFixture);
       await select('[data-analysis-camera]', 'mobile');
       await number('[data-analysis-sample]', '20');
@@ -778,7 +804,10 @@ try {
       }
       studio = { ...studio, sceneModels: Object.keys(sceneExport.scene.models).length,
         sceneExport: true, sceneObservation: true, sceneProgress: true, sceneAlignment: aligned,
-        sceneBetweenSamplesHidden: true, sceneCancellation: true, analyticsVerified: true, analyticsId: fixedScene.id, riskVerified: true, ...spatial };
+        sceneBetweenSamplesHidden: true, sceneCancellation: true, analyticsVerified: true,
+        analyticsId: fixedScene.id, riskVerified: true, nativeTrackingEvents, trackingFile,
+        nativeFixedSceneFile: fixedFile,
+        sceneDetectorId, ...spatial };
     }
   }
 

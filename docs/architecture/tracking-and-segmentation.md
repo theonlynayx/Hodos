@@ -6,6 +6,8 @@ Analysis Studio sends the requested task with the model ID and checksum-verified
 
 Each video creates a new Ultralytics ByteTrack session. The tracker associates detections by class, initializes anonymous IDs local to the result, and records creation, loss, recovery and termination. Below the high threshold, eligible detections can maintain existing tracks. Confidence is the observed detection confidence. Persisted paths use normalized box bottom centers and break after missed observations. A track duration is elapsed time from the first to last observation. A fragmented physical object can produce multiple tracks.
 
+Phase O keeps the existing runtime configuration and result schemas. The scientific replay freezes media timestamps, candidate boxes, trajectory settings and counting geometry. Its 5 Hz control and separate 10 Hz experiment include same-frame identity diagnostics. Scientific results and candidate configurations have an independent history alongside the operational settings. [Controlled tracking replay](../experiments/bytetrack-v0104-refinement.md)
+
 Fit counting geometry to a fixed camera. Line crossings require a transition between stable sides and intersection with the finite drawn segment. The boundary margin and cooldown suppress small oscillations and fast repeated transitions. Entry and exit use polygon containment with a boundary margin. Dwell sums observed intervals with continuous inside endpoints. Missing observations reset counting continuity and do not establish a physical exit. Unknown and mobile modes expose image-space tracking and withhold flow and dwell. Speed and physical distance require external calibration and are outside this contract.
 
 ## Result schema version 2

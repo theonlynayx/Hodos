@@ -52,3 +52,7 @@ Added a bounded row-run raster alongside instance contours and rendered it in St
 ## Phase N · Semantic refinement runtime verification
 
 Added verified safetensors encoder transfer and a same-controls class-weighting contrast. Candidate held-out IoU is carried into scene provenance with its scope. Windows verified CUDA semantic rendering, export, scene alignment and project reopening. See the [acceptance report](../validation/phase-n.md).
+
+## Phase O · Tracking replay and native acceptance
+
+Added a frozen box replay and exact source-frame label projection. The native CUDA instance tracking check exported four crossings, two entries and three exits, then verified the preferred optional detector, statistics, Risk, the geographic workflow and project restart. See [Phase O](../validation/phase-o.md).

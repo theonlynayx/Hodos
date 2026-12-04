@@ -61,6 +61,8 @@ nav:
       - YOLO11n class-enrichment contrast: experiments/yolo11n-v0101-enrichment.md
       - YOLO11n-seg resolution and mask representation: experiments/yolo11n-v0102-instance-refinement.md
       - SegFormer B0 infrastructure refinement: experiments/segformer-b0-v0103-infrastructure.md
+      - ByteTrack controlled replay: experiments/bytetrack-v0104-refinement.md
+      - Refinement cycle and final validation: experiments/refinement-cycle.md
   - Validation:
       - Verification: validation/index.md
       - Validation report: validation/validation-report.md
@@ -78,6 +80,7 @@ nav:
       - Phase L: validation/phase-l.md
       - Phase M: validation/phase-m.md
       - Phase N: validation/phase-n.md
+      - Phase O: validation/phase-o.md
   - Decisions:
       - Index: decisions/index.md
       - Local engine: decisions/0001-local-engine.md

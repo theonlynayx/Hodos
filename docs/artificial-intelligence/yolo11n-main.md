@@ -20,3 +20,6 @@ The [licensing decision](../decisions/0003-licensing.md) documents Ultralytics a
 ## Phase L registered composition candidate
 
 `coco2017-yolo11n-v0101-enriched` is a locally trained YOLO11n alternative using the same eight classes, transferred upstream initialization and FP32 configuration with a composition-controlled 5,000-image train set. The best checkpoint is `315a27cc056acfb246517d57a11e3a06f84466f74d43d367e268bbec7dea2b40`. COCO development AP50–95 was 0.4223, compared with 0.4025 for the preferred incumbent. The required vulnerable-class recall and precision combination was unmet. The recorded KITTI confirmation covers cars and trucks. Keep the candidate experimental and retain `coco2017-yolo11n-v05-lower-lr` as the preferred detector. [Evidence](../experiments/yolo11n-v0101-enrichment.md)
+# Phase O tracking provenance
+
+The preferred `coco2017-yolo11n-v05-lower-lr` detector was frozen as the optional scene source and used in a separate detector-only arm. No detector candidate was promoted. See the [refinement decisions](../experiments/refinement-cycle.md).

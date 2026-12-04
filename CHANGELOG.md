@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.10.4-dev
+
+- Replayed eight ByteTrack parameter and cadence arms on frozen CUDA predictions, with an annotated mobile development sequence and two reserved confirmation panels.
+- Retained the historical tracker configuration after the directional error criterion remained unmet. Recorded the 10 Hz gains and trade-offs in identity and event metrics.
+- Verified native counted passages, region events, analytics exports and project reopening. Consolidated the refinement-cycle evidence and final pedestrian-to-surface validation plan.
+
 ## v0.10.3-dev
 
 - Trained matched SegFormer B0 transfer arms on CUDA with and without capped class weighting. Selected the weighted arm on development and verified the aggregate road and sidewalk IoU gains on reserved KITTI.
