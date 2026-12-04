@@ -1,0 +1,53 @@
+{
+  "schema": "hodos-validation-plan-v1",
+  "annotation_protocol": "hodos-human-road-scene-v1",
+  "checkpoint_sha256": {
+    "coco2017-yolo11n-seg-main": "89c0ba13e1fbc8f7e1142c014bbfb801168f449df3efa84062be4ec766dd90e2",
+    "coco2017-yolo11n-v05-lower-lr": "4c81fa8b909cd040c109426699dad9a4a5712af93fa9a31f8fa92be2ce6751f5",
+    "kitti-segformer-b0-main": "f6d6f7dc05f79c4a6c1b19feabd65c4fc94a3783703a2f3a98a3aa4277679b31",
+    "kitti-segformer-b0-v0103-transfer": "d504802bac71016f0ec718b88cde8626f138d924c0ecc19277296f68543bb472"
+  },
+  "perception": {
+    "instance_model_id": "coco2017-yolo11n-seg-main",
+    "optional_detector_id": "coco2017-yolo11n-v05-lower-lr",
+    "image_size": 640,
+    "confidence": 0.15,
+    "nms_iou": 0.70,
+    "device": "cuda",
+    "semantic_update_seconds": 1,
+    "max_semantic_age_seconds": 1
+  },
+  "contact": {
+    "control": "kitti-segformer-b0-main",
+    "candidate": "kitti-segformer-b0-v0103-transfer",
+    "sampling_hz": 5,
+    "max_normalized_anchor_distance": 0.04,
+    "minimum_certain_sidewalk_contacts": 50,
+    "minimum_certain_road_contacts": 50,
+    "min_independent_fixed_cameras": 3,
+    "minimum_sidewalk_to_road_reduction": 0.05,
+    "maximum_road_recall_loss": 0.02,
+    "maximum_observation_coverage_loss": 0.02,
+    "require_positive_paired_confirmation": true,
+    "owner_approval_required": true
+  },
+  "passages": {
+    "control_hz": 5,
+    "candidate_hz": 10,
+    "semantic_model_id": "kitti-segformer-b0-main",
+    "high_threshold": 0.25,
+    "low_threshold": 0.10,
+    "new_threshold": 0.30,
+    "match_threshold": 0.80,
+    "lost_seconds": 1,
+    "image_boundary_margin": 0.015,
+    "per_track_cooldown_seconds": 1,
+    "match_tolerance_seconds": 1,
+    "minimum_eligible_events_per_primary_cohort": 50,
+    "min_independent_fixed_cameras": 3,
+    "minimum_coverage": 0.95,
+    "maximum_event_f1_loss": 0.02
+  },
+  "paired_bootstrap": {"unit": "camera_group", "seed": 42, "repetitions": 2000},
+  "state": "pre_registered_no_confirmation_labels"
+}

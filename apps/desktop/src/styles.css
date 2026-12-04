@@ -1,5 +1,82 @@
 @import 'tailwindcss';
 
+.annotation-workspace {
+  margin-top: 18px;
+}
+.annotation-workspace form,
+.annotation-workspace details,
+.annotation-toolbar {
+  margin-block: 10px;
+}
+.annotation-fields,
+.annotation-toolbar,
+.annotation-scores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 14px;
+}
+.annotation-fields label {
+  display: grid;
+  gap: 4px;
+  min-width: 10rem;
+}
+.annotation-fields p {
+  flex-basis: 100%;
+}
+.annotation-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 20px;
+  align-items: start;
+}
+.annotation-canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  cursor: crosshair;
+}
+.annotation-canvas img,
+.annotation-grid video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.annotation-canvas svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.annotation-canvas circle {
+  fill: #ffcc65;
+}
+.annotation-canvas line,
+.annotation-canvas rect {
+  fill: none;
+  stroke: #ffcc65;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.annotation-canvas .annotation-region-1 {
+  stroke: #69b7ff;
+}
+.annotation-canvas .annotation-region-2 {
+  stroke: #ff8fb6;
+}
+.annotation-case {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+@media (max-width: 1050px) {
+  .annotation-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .project-list {
   display: flex;
   flex-wrap: wrap;

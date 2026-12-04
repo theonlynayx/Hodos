@@ -32,3 +32,7 @@ The transfer candidate improved sidewalk IoU on reserved KITTI while increasing 
 ## Phase O tracking limits
 
 The 10 Hz experiment improved development event F1 with the same directional count error. On the reserved fixed camera it increased identity switches and fragments at common scoring times. Three reserved pedestrian events and two moving KITTI windows leave stationary vehicle counting and broad camera generalization unverified. Broader human assessment must review pedestrian ground contact and surface relationships. [Tracking replay](../experiments/bytetrack-v0104-refinement.md) · [Final validation plan](../experiments/refinement-cycle.md)
+
+## Scientific annotation preparation
+
+The catalog contains nine prepared panels and no new human reference labels. Confirmation staging has two fixed passage cameras. Independent rater aliases rely on a local trusted workflow. The framework carries observable support rectangles and frozen passage lines. Full infrastructure polygon and dense identity annotation remain open. [Annotation and selection protocol](../scientific-methodology/annotation-validation.md)

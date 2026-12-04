@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.11.0-dev
+
+- Added project-local surface and directional passage annotation in Model Lab, with verified source frames, two independent submissions, append-only revisions, agreement and adjudication.
+- Added versioned JSON references and CSV summaries. Prepared nine licensed panel definitions across six public media sources without generating scientific labels.
+- Froze the final SegFormer and tracking comparisons, documented uncertainty and sample requirements, and added instructions for human annotators and the coordinator.
+
 ## v0.10.4-dev
 
 - Replayed eight ByteTrack parameter and cadence arms on frozen CUDA predictions, with an annotated mobile development sequence and two reserved confirmation panels.

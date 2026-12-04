@@ -21,3 +21,5 @@ See [Phase M](phase-m.md) for the YOLO11n-seg resolution contrast, exact predict
 See [Phase N](phase-n.md) for SegFormer transfer, directional surface errors, reserved KITTI confirmation and native integration.
 
 See [Phase O](phase-o.md) for frozen tracking replays, passage scoring and native integration. The [final validation plan](../experiments/refinement-cycle.md) defines the independent evidence needed for pedestrian-to-surface claims.
+
+See [Phase P](phase-p.md) for the prepared annotation panels, human annotation contract, native verification and remaining human study tasks.

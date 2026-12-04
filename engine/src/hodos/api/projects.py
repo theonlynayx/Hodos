@@ -60,7 +60,10 @@ def mapped(operation, *args):
 
 
 def project_router(sessions: ProjectSessions) -> APIRouter:
+    from hodos.api.annotations import annotation_router
+
     router = APIRouter(prefix="/v1/projects")
+    router.include_router(annotation_router(sessions))
 
     def snapshot():
         return sessions.state()

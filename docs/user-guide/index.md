@@ -47,3 +47,7 @@ Open Spatial Map, create a study site with verified coordinates, and confirm the
 8. Export a portable archive or create a recovery backup. Include embedded media only when redistribution is permitted. Open archives through **Import or restore to a new folder**. Project IDs and scene evidence are preserved on restore. Use **Duplicate project** to create a new project identity.
 
 See [project storage and portability](../architecture/projects.md) and [recommendation screening](../scientific-methodology/recommendations.md).
+
+## Annotation workspace
+
+See the [annotation instructions](annotations.md) for prepared panels, independent work, adjudication and export.

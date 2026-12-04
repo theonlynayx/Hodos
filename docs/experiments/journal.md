@@ -51,3 +51,7 @@ The weighted transfer candidate met the preregistered development and reserved I
 ## Phase O · Tracking controls and confirmation
 
 Replayed eight single-factor arms on MOT17-09 and MOT17-05, and compared the sealed cadence contrast on MOT17-04 and KITTI. Preserved the original reports from the label-coordinate correction and rescored the frozen predictions. Retained the historical configuration after the directional error criterion remained unmet. See the [tracking experiment](bytetrack-v0104-refinement.md) and [final validation plan](refinement-cycle.md).
+
+## Phase P · Human reference preparation
+
+Staged nine panels across six sources. Confirmation staging has two independent fixed passage cameras and 17 surface frames. New scientific reference labels remain unavailable. The [protocol](../scientific-methodology/annotation-validation.md) pre-registers the directional surface error, tracking comparisons and scope limits before human confirmation.

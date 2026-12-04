@@ -6,6 +6,7 @@ import { createServer, isIP } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { verifyAnnotations, verifyReopenedAnnotations } from './annotation-desktop.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const executable = join(root, 'cache/tauri-target/debug/hodos.exe');
@@ -168,7 +169,7 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.10.4.dev0');
+  assert.equal(visible.version, '0.11.0.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 
@@ -183,10 +184,16 @@ try {
     await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('[data-analysis-frame]'))"), 10_000, 'restarted saved scene');
     const restartShot = await message('Page.captureScreenshot', { format: 'png' });
     writeFileSync(join(profile, 'project-restart.png'), Buffer.from(restartShot.data, 'base64'));
+    if (expected.annotations) {
+      await verifyReopenedAnnotations({ evaluate, until, annotation: expected.annotations });
+      const reopened = await message('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(join(profile, 'annotation-restart.png'), Buffer.from(reopened.data, 'base64'));
+    }
     await evaluate("document.querySelector('[data-workspace=project]').click()");
     await evaluate("document.querySelector('[data-project-close]').click()");
     await until(() => evaluate("Boolean(document.querySelector('[data-project-state=closed]'))"), 10_000, 'close verification project after restart');
-    projectEvidence = { restart: true, id: expected.id, screenshot: join(profile, 'project-restart.png') };
+    projectEvidence = { restart: true, id: expected.id, screenshot: join(profile, 'project-restart.png'),
+      annotationRestart: Boolean(expected.annotations) };
   }
 
   await evaluate("document.querySelector('[data-workspace=models]').click()");
@@ -775,6 +782,11 @@ try {
         await number('[data-project-relink-path]', replacement);
         await click('[data-project-media-relink]');
         await waitElement('[data-project-media-state=verified]', 'relocated media hash validated in UI');
+        let annotations;
+        if (process.env.HODOS_NATIVE_ANNOTATIONS === '1') {
+          await workspace('models');
+          annotations = await verifyAnnotations({ evaluate, until, select, number, downloads, screenshot });
+        }
         await workspace('project');
         await click('[data-project-backup]');
         await waitElement('[data-project-message=projectBackupSaved]', 'backup created in native application');
@@ -798,7 +810,7 @@ try {
         projectEvidence = {
           id: projectId, analysisId: fixedScene.id, mapSite: geography.site_id, mapSegment: road.id,
           recommendation: report.recommendations[0].rule, researchId: report.configuration_id,
-          runtimePath: profile, relocation: true, relink: true, portable: true, backup: true,
+          runtimePath: profile, relocation: true, relink: true, portable: true, backup: true, annotations,
         };
         writeFileSync(join(profile, 'project-restart-input.json'), JSON.stringify(projectEvidence));
       }

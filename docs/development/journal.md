@@ -56,3 +56,7 @@ Added verified safetensors encoder transfer and a same-controls class-weighting 
 ## Phase O · Tracking replay and native acceptance
 
 Added a frozen box replay and exact source-frame label projection. The native CUDA instance tracking check exported four crossings, two entries and three exits, then verified the preferred optional detector, statistics, Risk, the geographic workflow and project restart. See [Phase O](../validation/phase-o.md).
+
+## Phase P · Annotation workspace
+
+Model Lab now works with project-local, checksum-anchored annotation panels. Two independent submissions and a separate adjudication record preserve revision history. Project archives carry the existing annotation records. The test fixtures are marked synthetic. See the [human guide](../user-guide/annotations.md).

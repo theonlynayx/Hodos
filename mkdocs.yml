@@ -44,9 +44,11 @@ nav:
       - Identity and mask datasets: datasets/tracking-and-segmentation.md
       - Refinement dataset review: datasets/refinement-sources.md
       - Infrastructure taxonomy: datasets/infrastructure-taxonomy.md
+      - Annotation panel catalog: datasets/annotation-panels.md
   - Scientific methodology:
       - Overview: scientific-methodology/index.md
       - Assessment methods: scientific-methodology/assessment.md
+      - Human annotation and validation: scientific-methodology/annotation-validation.md
       - Recommendation screening: scientific-methodology/recommendations.md
   - Experiments:
       - Evidence: experiments/index.md
@@ -81,6 +83,7 @@ nav:
       - Phase M: validation/phase-m.md
       - Phase N: validation/phase-n.md
       - Phase O: validation/phase-o.md
+      - Phase P: validation/phase-p.md
   - Decisions:
       - Index: decisions/index.md
       - Local engine: decisions/0001-local-engine.md
@@ -90,4 +93,6 @@ nav:
       - Analytics coverage: decisions/0005-analytics-coverage.md
       - Assessment policy: decisions/0006-assessment.md
       - Geographic studies: decisions/0007-geographic-studies.md
-  - User guide: user-guide/index.md
+  - User guide:
+      - Overview: user-guide/index.md
+      - Annotation instructions: user-guide/annotations.md

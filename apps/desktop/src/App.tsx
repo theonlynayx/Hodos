@@ -3,6 +3,7 @@ import { AnalysisStudio } from './AnalysisStudio';
 import { AnalyticsWorkspace } from './AnalyticsWorkspace';
 import { RiskWorkspace } from './RiskWorkspace';
 import { ModelLab } from './ModelLab';
+import { AnnotationWorkspace } from './AnnotationWorkspace';
 import {
   body,
   MediaWorkspace,
@@ -402,6 +403,7 @@ export function App() {
           {page === 'models' && (
             <>
               <h1 className="page-title">{t('models')}</h1>
+              <AnnotationWorkspace key={scope} projectId={projectState?.current?.id ?? null} />
               <div className="home-columns">
                 <ModelLab />
                 <Diagnostics state={state} refresh={refresh} />

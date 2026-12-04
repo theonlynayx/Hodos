@@ -493,7 +493,22 @@ class Project:
                     report = Assessment.model_validate_json(payload)
                     if report.id != identity or report.source_analytics_sha256 != source:
                         raise ProjectError("project_integrity")
+                from hodos.annotation_types import Panel
                 from hodos.recommendations import verify_recommendations
+
+                for key, owner, payload in db.execute(
+                    "SELECT id,parent,payload FROM records WHERE kind='annotation-panel-v1'"
+                ):
+                    panel = Panel.model_validate_json(payload)
+                    source = owners[owner]
+                    if (
+                        panel.id != key
+                        or panel.media_id != owner
+                        or panel.media.id != owner
+                        or panel.media.sha256 != source.sha256
+                        or panel.end >= panel.media.frames
+                    ):
+                        raise ProjectError("project_integrity")
 
                 verify_recommendations(db, self.manifest.id, self.validate_geography(db))
         except (OSError, sqlite3.Error, KeyError, ValueError) as exc:

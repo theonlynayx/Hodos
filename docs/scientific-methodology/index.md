@@ -25,3 +25,7 @@ Scene outputs report image-coordinate observations under the [scene evidence con
 Use indicator-specific eligible time or eligible mask snapshots as documented by the [analytics contract](../architecture/analytics.md). Count errors against human evidence with a frozen geometry and time tolerance. Keep observations outside eligible time in the human audit and publish coverage beside errors. See the [Phase G protocol](../validation/phase-g.md).
 
 The [geographic study protocol](../architecture/geography.md) defines confirmed observation locations, compatible temporal cohorts, exposure-based pools and segment evidence bounds. A 500 m buffer identifies an experimental study extent. Local safety inference requires independently supported observations in that extent.
+
+## Human reference evidence
+
+The [annotation and selection protocol](annotation-validation.md) defines image-plane support observations, fixed-line counting, review agreement and the final frozen model comparisons.

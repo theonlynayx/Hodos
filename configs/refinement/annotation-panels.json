@@ -1,0 +1,186 @@
+[
+  {
+    "id": "shibuya",
+    "title": "Shibuya crossing",
+    "split": "pilot",
+    "path": "data/public-demo/shibuya-stationary.mp4",
+    "sha256": "872210bb3bd71b9a332abcc48f374633c71ad77c3878ed026e2b3189999d24bf",
+    "tasks": [
+      "surface",
+      "passage"
+    ],
+    "stationary": true,
+    "provenance": {
+      "source_url": "https://commons.wikimedia.org/wiki/File:Shibuya_Crossing.ogv",
+      "creator": "Emran Kassim",
+      "license": "https://creativecommons.org/licenses/by/2.0/",
+      "redistribution": "Retain credit, license and changes. Share derivatives alike where the source license requires it.",
+      "acquisition_date": "2026-12-02",
+      "camera_group": "shibuya-crossing",
+      "sequence_group": "shibuya-crossing",
+      "geographic_description": "Shibuya crossing, Tokyo, Japan",
+      "original_sha256": "68f0d2f3b7acd107c462ac14ba30c7ffce7572594b30fe576c45f68ad1b43d42",
+      "source_start_seconds": 15,
+      "processing": "14-second H.264 excerpt without audio"
+    },
+    "line": {
+      "id": "central",
+      "start": [
+        0.5,
+        0.7
+      ],
+      "end": [
+        0.5,
+        0.998
+      ]
+    },
+    "original": "data/public-demo/shibuya-stationary.ogv"
+  },
+  {
+    "id": "mot17-09",
+    "title": "MOT17-09",
+    "split": "development",
+    "path": "data/analytics-development/mot17-09/source.mp4",
+    "sha256": "44472faa5643b173fa9b0d4837d3018cd1f5c4a3f13ab4bc9f865cf552022f9d",
+    "tasks": [
+      "passage"
+    ],
+    "stationary": true,
+    "provenance": {
+      "source_url": "https://motchallenge.net/data/MOT17/",
+      "creator": "MOTChallenge",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/3.0/",
+      "redistribution": "Retain credit, license and changes. Share derivatives alike where the source license requires it.",
+      "acquisition_date": "2026-12-04",
+      "camera_group": "mot17-09",
+      "sequence_group": "mot17-09",
+      "geographic_description": "Exact camera location unavailable."
+    },
+    "line": {
+      "id": "central",
+      "start": [
+        0.5,
+        0.4
+      ],
+      "end": [
+        0.5,
+        0.99
+      ]
+    }
+  },
+  {
+    "id": "portland",
+    "title": "Portland crossing",
+    "split": "development",
+    "path": "data/public-demo/portland-crossing.jpg",
+    "sha256": "7c3dd7e7e9a70b05c5b1732bb6f151869040e9b69c500f54a024da02924b9582",
+    "tasks": [
+      "surface"
+    ],
+    "stationary": false,
+    "provenance": {
+      "source_url": "https://commons.wikimedia.org/wiki/File:Bike_and_pedestrian_crossing_in_Portland%2C_Oregon.jpg",
+      "creator": "nickfalbo",
+      "license": "https://creativecommons.org/licenses/by-sa/2.0/",
+      "redistribution": "Retain credit, license and changes. Share derivatives alike where the source license requires it.",
+      "acquisition_date": "2026-12-02",
+      "camera_group": "portland-crossing",
+      "sequence_group": "portland-crossing",
+      "geographic_description": "Portland, Oregon, United States"
+    }
+  },
+  {
+    "id": "ljubljana",
+    "title": "Stari trg, Ljubljana",
+    "split": "confirmation",
+    "path": "data/annotation-foundation/ljubljana-30s.mp4",
+    "sha256": "1323fdb7e6e6cf138e38e682db006e961bf1c96d14143d976f239f9402dd9068",
+    "tasks": [
+      "surface",
+      "passage"
+    ],
+    "stationary": true,
+    "provenance": {
+      "source_url": "https://commons.wikimedia.org/wiki/File:Pedestrian_area_%E2%80%93_during_delivery_time.webm",
+      "creator": "Sounds of Changes",
+      "license": "https://creativecommons.org/licenses/by/3.0/",
+      "redistribution": "Retain credit, license and changes. Share derivatives alike where the source license requires it.",
+      "acquisition_date": "2026-12-04",
+      "camera_group": "stari-trg-ljubljana",
+      "sequence_group": "stari-trg-ljubljana",
+      "geographic_description": "Stari trg, Ljubljana, Slovenia",
+      "original_sha256": "2fe2656f84f1cb86a108d36174263a706e21c05d62ece58865e41be4b9f71d07",
+      "source_start_seconds": 30,
+      "processing": "30-second silent 960 × 540 H.264 crop in time at 25 fps"
+    },
+    "line": {
+      "id": "central",
+      "start": [
+        0.24,
+        0.8
+      ],
+      "end": [
+        0.91,
+        0.8
+      ]
+    },
+    "original": "data/annotation-foundation/ljubljana.webm"
+  },
+  {
+    "id": "munich",
+    "title": "Munich pedestrian area",
+    "split": "confirmation",
+    "path": "data/annotation-foundation/munich-15s.mp4",
+    "sha256": "649d7551483cbbd3ac327e1ffad099441146d27df948b2263136ca5b43937fc0",
+    "tasks": [
+      "surface",
+      "passage"
+    ],
+    "stationary": true,
+    "provenance": {
+      "source_url": "https://commons.wikimedia.org/wiki/File:Video_Codec_Test_pedestrian_area_1080p25.y4m.webm",
+      "creator": "Taurus Media Technik",
+      "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "redistribution": "Retain attribution for provenance.",
+      "acquisition_date": "2026-12-04",
+      "camera_group": "munich-pedestrian-area",
+      "sequence_group": "munich-pedestrian-area",
+      "geographic_description": "Munich pedestrian area, publisher location category.",
+      "original_sha256": "bfadaa62cccb42db875d50bb842aa0964fbf72040432e4097c1df59e043e0c26",
+      "processing": "Silent 960 × 540 H.264 encoding at 25 fps"
+    },
+    "line": {
+      "id": "central",
+      "start": [
+        0.5,
+        0.55
+      ],
+      "end": [
+        0.5,
+        0.99
+      ]
+    },
+    "original": "data/annotation-foundation/munich.webm"
+  },
+  {
+    "id": "kenya",
+    "title": "Kenya roadside still",
+    "split": "confirmation",
+    "path": "data/annotation-foundation/kenya.jpg",
+    "sha256": "5dde013a2a39f76f6d86bf94d36f1562fc2df9948fc3d53cc71c8ebc1887093d",
+    "tasks": [
+      "surface"
+    ],
+    "stationary": false,
+    "provenance": {
+      "source_url": "https://commons.wikimedia.org/wiki/File:Pedestrian_checking_before_crossing_the_road.jpg",
+      "creator": "Victor Kibiwott",
+      "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "redistribution": "Retain credit, license and changes. Share derivatives alike where the source license requires it.",
+      "acquisition_date": "2026-12-04",
+      "camera_group": "kenya-roadside-still",
+      "sequence_group": "kenya-roadside-still",
+      "geographic_description": "Kenya. Specific camera coordinates unavailable."
+    }
+  }
+]

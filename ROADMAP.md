@@ -19,6 +19,7 @@ Dates are in December 2026, Korea time. Track actual outcomes in [STATUS.md](STA
 | v0.10.2-dev | After detection | [Instance segmentation refinement accepted](docs/validation/phase-m.md) |
 | v0.10.3-dev | After instance segmentation | [Infrastructure segmentation refinement accepted](docs/validation/phase-n.md) |
 | v0.10.4-dev | Before release candidates | [ByteTrack refinement accepted](docs/validation/phase-o.md) |
+| v0.11.0-dev | Before independent scoring | [Scientific annotation foundation accepted](docs/validation/phase-p.md) |
 | v1.0.0-rc.1 | Dec 14 | Scientific validation using independent, rights-cleared public road scenes |
 | v1.0.0-rc.2 | Dec 15 | Final acceptance |
 | v1.0.0 | Dec 16 | Release and university deliverables |
@@ -34,3 +35,5 @@ For v0.10.3-dev, preserve the frozen KITTI holdout and test sidewalk-versus-road
 For v0.10.4-dev, hold both perception sources and the line geometry fixed during ByteTrack development. Use stationary MOT17-09 to examine ID switches and passage errors, preserve MOT17-04 for locked confirmation, and add independently reviewed, camera-separated road clips before broadening counting or pedestrian-surface claims.
 
 For the release candidate, prioritize independently reviewed pedestrian-to-surface associations and camera-separated stationary passage validation. Keep the [final evidence protocol](docs/experiments/refinement-cycle.md) separate from the exploratory tracking and segmentation cohorts.
+
+Before final confirmation, recruit the human reviewers, review the pilot, complete the minimum camera and event support, and seal the annotation references. The [annotation protocol](docs/scientific-methodology/annotation-validation.md) fixes the comparisons and acceptance margins before model scoring. The academic submission target remains Dec 17 in Korea time.
