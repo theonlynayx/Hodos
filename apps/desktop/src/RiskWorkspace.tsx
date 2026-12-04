@@ -1,3 +1,4 @@
+import { sceneLabel } from './ProjectWorkspace';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
@@ -121,7 +122,7 @@ export function RiskWorkspace() {
         setJobs(eligible);
         setMethod(definitions);
         setConfig(definitions.configuration);
-        setJob(eligible[0]?.id ?? '');
+        setJob((eligible.find((entry) => entry.status === 'completed') ?? eligible[0])?.id ?? '');
         setStatus(eligible.length ? 'ready' : 'empty');
       } catch {
         if (!controller.signal.aborted) setStatus('error');
@@ -194,9 +195,10 @@ export function RiskWorkspace() {
   function summary(score: Score) {
     return (
       <p>
-        {state(score.state)} · {number(score.value)} / 100 · {t('riskAvailableWeight')}{' '}
-        {number(score.available_weight * 100)} % · {t('riskBounds')} {number(score.lower)}–
-        {number(score.upper)}
+        <strong>{state(score.state)}</strong> ·{' '}
+        {score.value === null ? t('riskIncompleteScore') : `${number(score.value)} / 100`} ·{' '}
+        {t('riskAvailableWeight')} {number(score.available_weight * 100)} % · {t('riskBounds')}{' '}
+        {number(score.lower)}–{number(score.upper)}
       </p>
     );
   }
@@ -231,8 +233,8 @@ export function RiskWorkspace() {
                 }}
               >
                 {jobs.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.id}
+                  <option key={item.id} value={item.id} title={item.id}>
+                    {sceneLabel(item, i18n.language)} · {t(`labState_${item.status}`)}
                   </option>
                 ))}
               </select>
@@ -265,7 +267,9 @@ export function RiskWorkspace() {
                 {jobs
                   .filter((item) => item.id !== job)
                   .map((item) => (
-                    <option key={item.id}>{item.id}</option>
+                    <option key={item.id} value={item.id}>
+                      {sceneLabel(item, i18n.language)} · {t(`labState_${item.status}`)}
+                    </option>
                   ))}
               </select>
             </label>
@@ -458,17 +462,41 @@ export function RiskWorkspace() {
                 {t('riskDrivers')} · {report.priority_drivers.map(indicator).join(', ')}
               </p>
             )}
-            {dims.map((dim) => (
-              <div className="analytics-bar" key={dim}>
-                <span>{t('riskDim_' + dim)}</span>
-                <meter min={0} max={100} value={report.dimension_contributions[dim]} />
-                <span>
-                  {number(report.dimension_contributions[dim])} · {t('riskBounds')}{' '}
-                  {number(report.dimensions[dim].lower)}–{number(report.dimensions[dim].upper)}
-                </span>
-              </div>
-            ))}
-            <p className="muted">{t('riskKnownPoints')}</p>
+            {dims.map((dim) => {
+              const score = report.dimensions[dim];
+              const missing = report.contributions.filter(
+                (item) => item.dimension === dim && report.missing_indicators.includes(item.id),
+              );
+              return (
+                <div className="risk-dimension" data-risk-dimension-state={score.state} key={dim}>
+                  <strong>{t('riskDim_' + dim)}</strong>
+                  <span>
+                    {state(score.state)} · {t('riskAvailableWeight')}{' '}
+                    {number(score.available_weight * 100)} %
+                  </span>
+                  <span>
+                    {t('riskScore')}{' '}
+                    {score.value === null ? t('riskState_unavailable') : number(score.value)}
+                  </span>
+                  {score.available_weight > 0 && (
+                    <span data-risk-known-points>
+                      {t('riskKnownPoints')} {number(report.dimension_contributions[dim])}
+                    </span>
+                  )}
+                  <span>
+                    {t('riskBounds')} {number(score.lower)}–{number(score.upper)}
+                  </span>
+                  {missing.length > 0 && (
+                    <span className="muted">
+                      {t('riskMissing')} ·{' '}
+                      {missing
+                        .map((item) => `${indicator(item.id)} (${state(item.state)})`)
+                        .join(', ')}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
             <button data-risk-export="json" type="button" onClick={() => void download(false)}>
               JSON
             </button>{' '}
@@ -506,7 +534,13 @@ export function RiskWorkspace() {
               ))}
             </select>
             {row && (
-              <div data-risk-detail>
+              <div data-risk-detail data-risk-indicator-state={row.state}>
+                <p>
+                  <strong>
+                    {indicator(row.id)} · {state(row.state)}
+                  </strong>
+                </p>
+                {report.missing_indicators.includes(row.id) && <p>{t('riskMissing')}</p>}
                 <p>
                   {t('riskValue')} {number(row.raw)} · {t('riskScore')} {number(row.score)} ·{' '}
                   {t('riskKnownPoints')} {number(row.points)} · {t('riskWeight')}{' '}
@@ -514,8 +548,10 @@ export function RiskWorkspace() {
                 </p>
                 <p>
                   {t('riskSourceState')} {state(row.input_state)} · {t('analyticsCoverage')}{' '}
-                  {number(row.coverage == null ? null : row.coverage * 100)} % ·{' '}
-                  {t('analyticsEligible')} {number(row.eligible_seconds)}
+                  {row.coverage === null
+                    ? t('riskState_unavailable')
+                    : `${number(row.coverage * 100)} %`}{' '}
+                  · {t('analyticsEligible')} {number(row.eligible_seconds)}
                 </p>
                 {row.reason && <p>{t('riskReason_' + row.reason)}</p>}
                 {row.source !== 'unsupported' && (

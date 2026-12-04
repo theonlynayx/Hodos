@@ -1,5 +1,5 @@
 import { projectRequest, type ProjectMedia } from './ProjectWorkspace';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, FolderOpen, Play, RefreshCw, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AnalysisRequestError, readEngine } from './engine';
@@ -39,18 +39,20 @@ async function connection() {
   return engine;
 }
 
+async function fileDigest(file: Blob) {
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function useMediaUrl(file: File | null) {
-  const [value, setValue] = useState('');
+  const [preview, setPreview] = useState<{ file: File; url: string }>();
   useEffect(() => {
-    if (!file) {
-      setValue('');
-      return;
-    }
+    if (!file) return;
     const url = URL.createObjectURL(file);
-    setValue(url);
+    setPreview({ file, url });
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return value;
+  return preview?.file === file ? preview.url : '';
 }
 
 function Overlay({
@@ -190,7 +192,14 @@ function Overlay({
 export function AnalysisStudio({
   projectMedia,
   initialJob,
-}: { projectMedia?: ProjectMedia; initialJob?: string } = {}) {
+  projectId,
+  onRelink,
+}: {
+  projectMedia?: ProjectMedia;
+  initialJob?: string;
+  projectId?: string;
+  onRelink?: () => void;
+} = {}) {
   const { t, i18n } = useTranslation();
   const [models, setModels] = useState<ModelChoice[]>([]);
   const [modelId, setModelId] = useState('');
@@ -224,6 +233,9 @@ export function AnalysisStudio({
   const [fingerprint, setFingerprint] = useState<{ file: File; sha256: string } | null>(null);
   const [videoTime, setVideoTime] = useState(0);
   const [error, setError] = useState('');
+  const [restoreError, setRestoreError] = useState('');
+  const [restoring, setRestoring] = useState(false);
+  const manualPreview = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const video = useRef<HTMLVideoElement>(null);
@@ -261,6 +273,35 @@ export function AnalysisStudio({
         )));
   const source = result?.source;
   const fromCurrentRun = result !== null && result.id === previewJobId;
+  const currentRestore = useRef<AbortController | null>(null);
+
+  const openJob = useCallback((entry: AnalysisJob) => {
+    const config = entry.configuration;
+    currentRestore.current?.abort();
+    setRestoring(false);
+    setRestoreError('');
+    setResult(null);
+    setPreviewJobId('');
+    setJob(entry);
+    setTask(config.task ?? 'detect');
+    setModelId(entry.model.id);
+    setConfidence(config.confidence ?? 0.25);
+    setSampleHz(config.sample_hz ?? 1);
+    setClasses(config.classes ?? []);
+    setDevice(config.device ?? 'cuda');
+    setCamera(config.camera_mode ?? 'unknown');
+    setLines(config.tracking?.lines ?? []);
+    setRegions(config.tracking?.regions ?? []);
+    setLostSeconds(config.tracking?.lost_seconds ?? 1);
+    setSemanticModelId(config.scene?.semantic_model_id ?? '');
+    setDetectorModelId(config.scene?.detector_model_id ?? '');
+    setSemanticInterval(config.scene?.semantic_interval_seconds ?? 1);
+    setAcknowledged(false);
+    setDraft(null);
+    setTrackId(null);
+    setEvidenceId('');
+    setVideoTime(0);
+  }, []);
 
   useEffect(() => {
     if (!projectMedia) return;
@@ -290,27 +331,80 @@ export function AnalysisStudio({
       .then((engine) => engine.analysisJobs(controller.signal))
       .then((jobs) => {
         const match = jobs.find((entry) => entry.id === initialJob);
-        if (match && !controller.signal.aborted) setJob(match);
+        if (!controller.signal.aborted) {
+          if (match) openJob(match);
+          else setError('result_unavailable');
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setError('result_unavailable');
       });
     return () => controller.abort();
-  }, [initialJob]);
+  }, [initialJob, openJob]);
 
   useEffect(() => {
-    if (!file || !source || fromCurrentRun || file.size !== source.bytes) return;
+    if (!projectId || !result || !source || file || manualPreview.current) return;
+    const controller = new AbortController();
+    currentRestore.current = controller;
+    setRestoring(true);
+    setRestoreError('');
+    const { id } = result;
+    const expected = source;
+    async function restore() {
+      try {
+        const media = await projectRequest<ProjectMedia>(
+          `current/analyses/${id}/media`,
+          controller.signal,
+        );
+        if (media.sha256 !== expected.sha256 || media.size !== expected.bytes) {
+          throw new AnalysisRequestError('media_changed');
+        }
+        const suffix = media.name.split('.').at(-1)?.toLowerCase() ?? '';
+        if (!videoExtensions.has(suffix) && !imageExtensions.has(suffix)) {
+          throw new AnalysisRequestError('image_unsupported');
+        }
+        const content = await projectRequest<Blob>(
+          `current/media/${media.id}/content`,
+          controller.signal,
+          undefined,
+          'blob',
+        );
+        if (controller.signal.aborted || manualPreview.current) return;
+        const sha256 = await fileDigest(content);
+        if (content.size !== expected.bytes || sha256 !== expected.sha256) {
+          throw new AnalysisRequestError('media_changed');
+        }
+        if (controller.signal.aborted || manualPreview.current) return;
+        const restored = new File([content], media.name, { type: content.type });
+        setFingerprint({ file: restored, sha256 });
+        setVerifiedMediaId(media.id);
+        setFile(restored);
+      } catch (failure) {
+        if (!controller.signal.aborted && !manualPreview.current) {
+          const code = failure instanceof AnalysisRequestError ? failure.code : 'request_failed';
+          setRestoreError(code === 'project_record_unknown' ? 'media_missing' : code);
+        }
+      } finally {
+        if (!controller.signal.aborted) setRestoring(false);
+      }
+    }
+    void restore();
+    return () => controller.abort();
+  }, [projectId, result, source, file]);
+
+  useEffect(() => {
+    if (
+      !file ||
+      !source ||
+      fromCurrentRun ||
+      file.size !== source.bytes ||
+      fingerprint?.file === file
+    )
+      return;
     let active = true;
     async function hashFile(selected: File) {
-      const digest = await crypto.subtle.digest('SHA-256', await selected.arrayBuffer());
-      if (active) {
-        setFingerprint({
-          file: selected,
-          sha256: Array.from(new Uint8Array(digest), (byte) =>
-            byte.toString(16).padStart(2, '0'),
-          ).join(''),
-        });
-      }
+      const sha256 = await fileDigest(selected);
+      if (active) setFingerprint({ file: selected, sha256 });
     }
     void hashFile(file).catch(() => {
       if (active) setError('preview_unverified');
@@ -318,7 +412,7 @@ export function AnalysisStudio({
     return () => {
       active = false;
     };
-  }, [file, source, fromCurrentRun]);
+  }, [file, source, fromCurrentRun, fingerprint]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -332,13 +426,17 @@ export function AnalysisStudio({
         if (controller.signal.aborted) return;
         setModels(list);
         setRecent(jobs.slice(-8).reverse());
+        if (!initialJob && !projectMedia) {
+          const active = jobs.findLast((entry) => !terminal.has(entry.status));
+          if (active) setJob((previous) => previous ?? active);
+        }
       } catch {
         if (!controller.signal.aborted) setError('request_failed');
       }
     }
     void load();
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, initialJob, projectMedia]);
 
   useEffect(() => () => upload.current?.abort(), []);
 
@@ -385,6 +483,9 @@ export function AnalysisStudio({
     const controller = new AbortController();
     upload.current = controller;
     setError('');
+    currentRestore.current?.abort();
+    setRestoring(false);
+    setRestoreError('');
     setUploading(true);
     setResult(null);
     try {
@@ -535,6 +636,61 @@ export function AnalysisStudio({
 
   return (
     <div className="studio-grid">
+      <section className="studio-jobbar" aria-label={t('studioJob')} data-studio-jobbar>
+        <div className="studio-job-state" role="status">
+          <strong>{t('studioJob')}</strong>
+          {uploading ? (
+            <span>{t('studioImporting')}</span>
+          ) : job ? (
+            <>
+              <strong data-analysis-status={job.status}>{t(`labState_${job.status}`)}</strong>
+              {job.waiting_for_gpu && <span>{t('studioGpuWait')}</span>}
+              {job.status === 'running' && !job.waiting_for_gpu && (
+                <span>
+                  {t(
+                    job.configuration.kind === 'video'
+                      ? 'studioProcessVideo'
+                      : 'studioProcessImage',
+                  )}
+                </span>
+              )}
+              <span>
+                {t('studioCounts', {
+                  frames: job.progress.analyzed_frames,
+                  detections: job.progress.detections,
+                })}
+              </span>
+            </>
+          ) : (
+            <span>{t('studioJobIdle')}</span>
+          )}
+        </div>
+        {running && job && (
+          <progress
+            aria-label={t('studioProgress')}
+            value={
+              job.progress.total_frames
+                ? Math.min(job.progress.decoded_frames, job.progress.total_frames)
+                : undefined
+            }
+            max={job.progress.total_frames ?? undefined}
+          />
+        )}
+        <button
+          type="button"
+          className="studio-action"
+          data-analysis-cancel
+          onClick={() => void cancel()}
+          disabled={!uploading && (!running || job?.status === 'cancelling')}
+        >
+          <Square size={15} /> {t('studioCancel')}
+        </button>
+        {alert && (
+          <p className="studio-error" role="alert">
+            {t(`studioError_${alert}`, { defaultValue: t('studioError_request_failed') })}
+          </p>
+        )}
+      </section>
       <section className="panel studio-controls" aria-labelledby="studio-input">
         <div className="panel-heading">
           <h2 id="studio-input">{t('studioConfigure')}</h2>
@@ -565,6 +721,10 @@ export function AnalysisStudio({
                 setError('image_unsupported');
                 return;
               }
+              currentRestore.current?.abort();
+              manualPreview.current = true;
+              setRestoring(false);
+              setRestoreError('');
               setError('');
               setFile(next);
               setVerifiedMediaId(undefined);
@@ -834,44 +994,7 @@ export function AnalysisStudio({
             <Play size={16} />
             {t('studioStart')}
           </button>
-          <button
-            type="button"
-            className="studio-action"
-            data-analysis-cancel
-            onClick={() => void cancel()}
-            disabled={!running && !uploading}
-          >
-            <Square size={15} />
-            {t('studioCancel')}
-          </button>
         </div>
-        {uploading && <p role="status">{t('studioImporting')}</p>}
-        {job && (
-          <div className="studio-progress" role="status">
-            <strong data-analysis-status={job.status}>{t(`labState_${job.status}`)}</strong>
-            {job.waiting_for_gpu && <p>{t('studioGpuWait')}</p>}
-            {running &&
-              (job.progress.total_frames ? (
-                <progress
-                  value={Math.min(job.progress.decoded_frames, job.progress.total_frames)}
-                  max={job.progress.total_frames}
-                />
-              ) : (
-                <progress />
-              ))}
-            <p>
-              {t('studioCounts', {
-                frames: job.progress.analyzed_frames,
-                detections: job.progress.detections,
-              })}
-            </p>
-          </div>
-        )}
-        {alert && (
-          <p className="studio-error" role="alert">
-            {t(`studioError_${alert}`, { defaultValue: t('studioError_request_failed') })}
-          </p>
-        )}
         {recent.length > 0 && (
           <label className="studio-field">
             {t('studioHistory')}
@@ -879,13 +1002,11 @@ export function AnalysisStudio({
               value={recent.some((entry) => entry.id === jobId) ? jobId : ''}
               disabled={running || uploading}
               onChange={(event) => {
+                setRestoreError('');
                 const item = recent.find((entry) => entry.id === event.target.value);
                 if (item) {
                   setError('');
-                  setResult(null);
-                  setJob(item);
-                  setTrackId(null);
-                  setEvidenceId('');
+                  openJob(item);
                 }
               }}
             >
@@ -913,6 +1034,44 @@ export function AnalysisStudio({
             <Download size={17} />
           </button>
         </div>
+        {restoring && (
+          <p role="status" data-studio-restore="loading">
+            {t('studioRestoreLoading')}
+          </p>
+        )}
+        {restoreError && (
+          <div role="status" data-studio-restore={restoreError}>
+            <p>
+              {t(`studioError_${restoreError}`, {
+                defaultValue: t('studioError_request_failed'),
+              })}
+            </p>
+            {onRelink && ['media_missing', 'media_changed'].includes(restoreError) && (
+              <button type="button" className="studio-action" onClick={onRelink}>
+                {t('studioOpenMedia')}
+              </button>
+            )}
+          </div>
+        )}
+        {file &&
+          verifiedMediaId &&
+          result &&
+          previewMatches &&
+          !fromCurrentRun &&
+          !restoreError && (
+            <p className="muted" data-studio-restore="verified">
+              {t('media_verified')} · {file.name}
+            </p>
+          )}
+        {result?.scene && (
+          <p className="muted">
+            {t('studioExperimentalResult')} ·{' '}
+            {t('sceneMask_' + (frame?.scene?.semantic.status ?? 'unavailable'), {
+              seconds: format.format(frame?.scene?.semantic.age_seconds ?? 0),
+              defaultValue: t('analyticsUnavailable'),
+            })}
+          </p>
+        )}
         {result && (
           <div className="studio-layer-controls">
             {showsBoxLayer && (
@@ -973,13 +1132,18 @@ export function AnalysisStudio({
         {url ? (
           <div className="studio-media">
             {kind === 'image' ? (
-              <img src={url} alt={t('studioPreview')} />
+              <img
+                src={url}
+                alt={t('studioPreview')}
+                onError={() => setRestoreError('image_decode')}
+              />
             ) : (
               <video
                 ref={video}
                 src={url}
                 controls
                 preload="metadata"
+                onError={() => setRestoreError('video_decode')}
                 onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
               />
             )}

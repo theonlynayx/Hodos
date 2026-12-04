@@ -15,7 +15,7 @@ from hodos.analysis_jobs import AnalysisJobs
 from hodos.geo_store import GeographyStore
 from hodos.project_archive import LIMIT, restore_archive, write_archive
 from hodos.project_reports import save_report
-from hodos.projects import Key, Metadata, Project, ProjectError, ProjectSessions, external
+from hodos.projects import Key, Media, Metadata, Project, ProjectError, ProjectSessions, external
 from hodos.recommendations import generate
 from hodos.research import storage_guard
 
@@ -168,18 +168,28 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
     def relink(key: Key, data: PathInput):
         return mapped(mapped(sessions.require).relink, key, mapped(external, data.path))
 
+    def verified_content(project: Project, item: Media):
+        state = project.media_state(item)
+        path = project.media_path(item)
+        if state != "verified" or path is None:
+            raise HTTPException(409, f"media_{state}")
+        return FileResponse(path, filename=item.name, content_disposition_type="inline")
+
     @router.get("/current/media/{key}/content")
     def content(key: Key):
         project = mapped(sessions.require)
         row = project.media(key)
         if not row:
             raise HTTPException(404, "project_record_unknown")
-        item = row[0]
-        state = project.media_state(item)
-        path = project.media_path(item)
-        if state != "verified" or path is None:
-            raise HTTPException(409, f"media_{state}")
-        return FileResponse(path, filename=item.name, content_disposition_type="inline")
+        return verified_content(project, row[0])
+
+    @router.get("/current/analyses/{key}/media")
+    def analysis_media(key: Key):
+        project = mapped(sessions.require)
+        item = mapped(project.analysis_media, key)
+        if item is None:
+            raise HTTPException(404, "project_record_unknown")
+        return item
 
     @router.get("/current/available")
     def available():

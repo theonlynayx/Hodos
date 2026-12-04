@@ -58,6 +58,16 @@ export function projectError(error: unknown) {
   return error instanceof AnalysisRequestError ? error.code : 'request_failed';
 }
 
+export function sceneLabel(job: AnalysisJob, language: string) {
+  const updated = Date.parse(job.progress.updated_at ?? '');
+  const time = Number.isFinite(updated)
+    ? new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'short' }).format(updated)
+    : '';
+  return [job.media_name || job.id.slice(0, 12), time].filter(Boolean).join(' · ');
+}
+
+export type SegmentContext = { site: string; snapshot: string; segment: string };
+
 type ProjectProps = {
   state: ProjectState | null;
   onState: (state: ProjectState) => void;
@@ -66,7 +76,7 @@ type ProjectProps = {
 };
 
 export function ProjectWorkspace({ state, onState, onMap, onHistory }: ProjectProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const current = state?.current;
   const [name, setName] = useState(current?.metadata.name ?? '');
   const [description, setDescription] = useState(current?.metadata.description ?? '');
@@ -370,7 +380,7 @@ export function ProjectWorkspace({ state, onState, onMap, onHistory }: ProjectPr
             {current.analyses.map((job) => (
               <li key={job.id}>
                 <button type="button" className="geo-action" onClick={() => onHistory(job.id)}>
-                  {job.id.slice(0, 12)}
+                  {sceneLabel(job, i18n.language)}
                 </button>
                 <span>{t(`labState_${job.status}`, { defaultValue: job.status })}</span>
               </li>
@@ -406,7 +416,7 @@ export function ProjectWorkspace({ state, onState, onMap, onHistory }: ProjectPr
                         disabled={busy}
                         onClick={() => adopt('analysis', job.id)}
                       >
-                        {job.id.slice(0, 12)} · {job.model.id}
+                        {sceneLabel(job, i18n.language)} · {job.model.id}
                       </button>
                     </li>
                   ))}
@@ -423,9 +433,11 @@ export function MediaWorkspace({
   state,
   onAnalyze,
   onMap,
+  onProject,
 }: {
   state: ProjectState | null;
   onAnalyze: (media: ProjectMedia) => void;
+  onProject: () => void;
   onMap: () => void;
 }) {
   const { t } = useTranslation();
@@ -471,7 +483,15 @@ export function MediaWorkspace({
     }
   }
 
-  if (!current) return <p className="panel">{t('project_required')}</p>;
+  if (!current)
+    return (
+      <section className="panel">
+        <p>{t('project_required')}</p>
+        <button type="button" className="geo-action" onClick={onProject}>
+          {t('project')}
+        </button>
+      </section>
+    );
   return (
     <div className="analytics-workspace project-workspace">
       <section className="panel">

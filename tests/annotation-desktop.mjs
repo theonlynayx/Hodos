@@ -7,8 +7,12 @@ const workspace = '[data-annotation-workspace]';
 const action = (name) => `[data-annotation-action=${name}]`;
 const field = (name) => `[data-annotation-field=${name}]`;
 
-export async function verifyAnnotations({ evaluate, until, select, number, downloads, screenshot }) {
-  const click = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+export async function verifyAnnotations({ evaluate, until, select, number, downloads, screenshot, pressKey }) {
+  const click = async (selector) => {
+    if (!pressKey) return evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+    return pressKey(' ');
+  };
   const ready = (expression, detail) => until(() => evaluate(expression), 10000, detail);
   async function newPanel(task) {
     await ready("Boolean(document.querySelector('[data-annotation-create]'))", 'annotation creation controls');
@@ -49,7 +53,6 @@ export async function verifyAnnotations({ evaluate, until, select, number, downl
     await ready(`Boolean(document.querySelector('${field('surface')}'))`, 'surface label editor');
     await ready("Boolean(document.querySelector('[data-annotation-frame-image] img')?.naturalWidth)",
       'new annotation frame decoded after navigation');
-    await select(field('surface'), label);
     async function corner(x,y) {
       await evaluate(`(() => {
         const button = document.querySelector('[data-annotation-frame-image]');
@@ -59,9 +62,35 @@ export async function verifyAnnotations({ evaluate, until, select, number, downl
         }));
       })()`);
     }
-    await corner(.4,.6);
-    await ready("Boolean(document.querySelector('[data-annotation-frame-image] svg > circle'))", 'first support corner');
-    await corner(.47,.67);
+    if (pressKey) {
+      await evaluate("document.querySelector('[data-annotation-frame-image]').focus()");
+      await pressKey(' ');
+      await ready("Boolean(document.querySelector('[data-annotation-frame-image] svg > circle:not(.annotation-cursor)'))",
+        'keyboard starts the draft');
+      await pressKey('Escape');
+      await ready("!document.querySelector('[data-annotation-frame-image] svg > circle:not(.annotation-cursor)')",
+        'keyboard cancels the draft');
+      await pressKey('ArrowLeft', true);
+      await pressKey('ArrowDown', true);
+      await pressKey(' ');
+      await ready("Boolean(document.querySelector('[data-annotation-frame-image] svg > circle:not(.annotation-cursor)'))",
+        'first cursor position placed with the keyboard');
+      await pressKey('ArrowRight', true);
+      await pressKey('ArrowDown', true);
+      await pressKey(' ');
+      const rectangle = await ready("Number(document.querySelector('[data-annotation-frame-image] rect')?.getAttribute('width'))",
+        'keyboard-created nonzero annotation rectangle');
+      await pressKey('2');
+      await pressKey('ArrowRight');
+      const adjusted = await evaluate("Number(document.querySelector('[data-annotation-frame-image] rect')?.getAttribute('width'))");
+      assert.ok(adjusted > rectangle);
+      await screenshot('annotation-keyboard.png');
+    } else {
+      await corner(.4,.6);
+      await ready("Boolean(document.querySelector('[data-annotation-frame-image] svg > circle:not(.annotation-cursor)'))", 'first support corner');
+      await corner(.47,.67);
+    }
+    await select(field('surface'), label);
     await ready(`!document.querySelector('${action('save')}').disabled`, 'contact region captured');
     await click(action('save'));
     await ready("document.querySelectorAll('[data-annotation-record]').length === 1", 'independent surface record saved');

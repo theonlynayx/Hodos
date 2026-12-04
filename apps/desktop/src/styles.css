@@ -869,3 +869,75 @@ svg {
     opacity: 0.25;
   }
 }
+
+.annotation-canvas .annotation-cursor {
+  display: none;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+  paint-order: stroke;
+}
+.annotation-canvas:focus-visible .annotation-cursor {
+  display: block;
+}
+.annotation-coordinate-status {
+  font-variant-numeric: tabular-nums;
+}
+.studio-jobbar {
+  grid-column: 1 / -1;
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-bottom: 2px solid var(--accent);
+}
+.studio-job-state {
+  display: flex;
+  flex: 1 1 230px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.studio-jobbar progress {
+  width: clamp(70px, 12vw, 160px);
+  accent-color: var(--accent);
+}
+.studio-jobbar .studio-error {
+  margin: 0;
+  flex-basis: 100%;
+}
+.risk-dimension {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.risk-dimension .muted {
+  flex-basis: 100%;
+}
+
+.home-project-actions {
+  margin-block: 14px;
+}
+.timeline-scroll {
+  max-height: 22rem;
+  overflow: auto;
+}
+.timeline-scroll th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+.analytics-table td {
+  font-variant-numeric: tabular-nums;
+}

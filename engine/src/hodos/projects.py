@@ -214,7 +214,9 @@ class Project:
 
     def import_media(self, source: Path, embedded: bool, reference: str) -> tuple[Media, bool]:
         ext = source.suffix.lower().lstrip(".")
-        if ext not in EXTENSIONS or not source.is_file():
+        if not source.is_file():
+            raise ProjectError("media_missing")
+        if ext not in EXTENSIONS:
             raise ProjectError("media_format")
         size = source.stat().st_size
         if not 0 < size <= 512 * 1024**2:
@@ -304,6 +306,20 @@ class Project:
         if result.source is not None and (result.source.sha256, result.source.bytes) != row:
             raise ProjectError("media_changed")
         db.execute("UPDATE analyses SET result_sha256=? WHERE id=?", (checksum, key))
+
+    def analysis_media(self, key: str) -> Media | None:
+        with self.connect(True) as db:
+            row = db.execute("SELECT media_id FROM analyses WHERE id=?", (key,)).fetchone()
+        records = self.media(row[0]) if row else []
+        return records[0] if records else None
+
+    def analysis_media_names(self) -> dict[str, str]:
+        with self.connect(True) as db:
+            return dict(
+                db.execute(
+                    "SELECT a.id,m.name FROM analyses AS a JOIN media AS m ON m.id=a.media_id"
+                )
+            )
 
     def result_entries(self):
         with self.connect(True) as db:
@@ -660,6 +676,12 @@ class ProjectSessions:
             raise ProjectError("project_required")
         return self.project
 
+    def list_analyses(self):
+        with self.lock:
+            jobs = self.jobs.listing()
+            names = self.project.analysis_media_names() if self.project else {}
+            return [job.model_dump() | {"media_name": names.get(job.id)} for job in jobs]
+
     def state(self):
         with self.lock:
             with database(self.path, True) as db:
@@ -683,6 +705,6 @@ class ProjectSessions:
                     "metadata": project.metadata(),
                     "database_version": VERSION,
                     "sites": self.geography.sites(),
-                    "analyses": self.jobs.listing(),
+                    "analyses": self.list_analyses(),
                 }
             return {"current": current, "recent": recent, "warning": self.warning}

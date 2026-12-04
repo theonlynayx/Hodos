@@ -1,6 +1,24 @@
 import type en from './en';
 
 export default {
+  studioExperimentalResult: '실험적 장면 관측 자료',
+  class_vehicle: '자동차',
+  analyticsHeatScale: '히트맵 셀은 0초부터 {{max}}초까지의 관측 노출 시간을 표시합니다.',
+  riskIncompleteScore: '전체 점수를 산출할 수 없음',
+  studioJob: '분석 작업',
+  studioJobIdle: '진행 중인 작업 없음',
+  studioProgress: '분석 진행률',
+  studioProcessImage: '이미지 처리 중',
+  studioProcessVideo: '샘플 프레임 디코딩 및 분석 중',
+  studioRestoreLoading: '저장된 미디어 확인 중…',
+  studioOpenMedia: '미디어에서 파일 다시 연결',
+  studioError_media_missing: '저장된 미디어를 찾을 수 없습니다. 미디어에서 원본 파일을 찾으세요.',
+  studioError_media_changed:
+    '미디어 내용이 저장된 분석과 다릅니다. 미디어에서 원본 파일을 다시 연결하세요.',
+  annotationKeyboard:
+    '방향키로 표시를 이동하고 Enter로 각 모서리를 지정합니다. Shift를 누르면 더 빠르게 이동합니다. 1 또는 2로 모서리를 조정하고 Esc로 취소합니다. 저장을 선택하여 확정합니다.',
+  annotationFirstCorner: '첫 번째 모서리',
+  annotationSecondCorner: '두 번째 모서리',
   geoLoading: '로컬 연구 지점 불러오는 중…',
   geoWorking: '공간 연구를 업데이트하는 중…',
   geoSite: '연구 지점',
@@ -23,7 +41,7 @@ export default {
   geoSource: '출처 또는 관측 근거',
   geoPickPoint: '지도에서 지점 선택',
   geoPickHint: '지도를 클릭한 다음 좌표를 확인하세요.',
-  geoConfirmSchool: '학교 위치를 확인했습니다',
+  geoConfirmSchool: '연구 위치를 확인했습니다',
   geoSaveSite: '지점 저장',
   geoMap: '로컬 지리 지도',
   geoFallback: '캐시된 벡터 지도',

@@ -7,6 +7,7 @@ import {
   projectError,
   projectRequest,
   type ProjectState,
+  type SegmentContext,
 } from './ProjectWorkspace';
 
 type GeographicStudy = {
@@ -45,13 +46,21 @@ type Recommendation = {
   limitations: string[];
 };
 
-export default function RecommendationsWorkspace({ state }: { state: ProjectState | null }) {
+export default function RecommendationsWorkspace({
+  state,
+  selection,
+  onProject,
+}: {
+  state: ProjectState | null;
+  selection?: SegmentContext;
+  onProject: () => void;
+}) {
   const { t, i18n } = useTranslation();
   const sites = state?.current?.sites ?? [];
-  const [site, setSite] = useState('');
-  const [snapshot, setSnapshot] = useState('');
+  const [site, setSite] = useState(selection?.site ?? '');
+  const [snapshot, setSnapshot] = useState(selection?.snapshot ?? '');
   const [study, setStudy] = useState<GeographicStudy | null>(null);
-  const [segment, setSegment] = useState('');
+  const [segment, setSegment] = useState(selection?.segment ?? '');
   const [category, setCategory] = useState('');
   const [results, setResults] = useState<Recommendation[]>([]);
   const [error, setError] = useState('');
@@ -127,7 +136,15 @@ export default function RecommendationsWorkspace({ state }: { state: ProjectStat
     setError('');
   }
 
-  if (!state?.current) return <p className="panel">{t('project_required')}</p>;
+  if (!state?.current)
+    return (
+      <section className="panel">
+        <p>{t('project_required')}</p>
+        <button type="button" className="geo-action" onClick={onProject}>
+          {t('project')}
+        </button>
+      </section>
+    );
   const shown = results.filter((item) => !category || item.category === category);
   return (
     <div className="analytics-workspace project-workspace" data-recommendations>
@@ -238,10 +255,10 @@ export default function RecommendationsWorkspace({ state }: { state: ProjectStat
       </section>
       {shown.map((row) => (
         <section key={row.id} className="panel" data-rec-rule={row.rule}>
-          <h2>{t(`rec_${row.rule}`)}</h2>
-          <p>
-            {t(`rec_${row.category}`)} · {t(`rec_${row.state}`)}
-          </p>
+          <h2>
+            {t(`rec_${row.rule}`)} · {t(`rec_${row.state}`)}
+          </h2>
+          <p>{t(`rec_${row.category}`)}</p>
           <p>{t(`rec_${row.action}`)}</p>
           <p className="muted">{t(`rec_${row.trigger}`)}</p>
           {!!row.missing.length && (

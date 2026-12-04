@@ -84,6 +84,7 @@ nav:
       - Phase N: validation/phase-n.md
       - Phase O: validation/phase-o.md
       - Phase P: validation/phase-p.md
+      - Product experience: validation/product-experience.md
   - Decisions:
       - Index: decisions/index.md
       - Local engine: decisions/0001-local-engine.md

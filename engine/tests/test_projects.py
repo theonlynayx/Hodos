@@ -89,6 +89,36 @@ def test_project_manifest_relocation_and_media_identity(tmp_path):
         Project.open(marker)
 
 
+@pytest.mark.parametrize("embedded", [False, True])
+def test_analysis_media_tracks_verified_identity_across_reopen(tmp_path, embedded):
+    project = new_project(tmp_path / "project")
+    original = tmp_path / "sample.mp4"
+    original.write_bytes(CONTENT)
+    media, _ = project.import_media(original, embedded, "engineering fixture")
+    write_job(project, result_fixture())
+    reopened = Project.open(project.path)
+    assert reopened.analysis_media("b" * 32) is None
+    bound = reopened.analysis_media(KEY)
+    assert bound is not None and bound.id == media.id
+    assert reopened.media_state(bound) == "verified"
+    path = reopened.media_path(bound)
+    assert path is not None
+    moved = tmp_path / "relocated.mp4"
+    path.rename(moved)
+    assert reopened.media_state(bound) == "missing"
+    path.write_bytes(b"x" * len(CONTENT))
+    assert reopened.media_state(bound) == "changed"
+    if not embedded:
+        assert reopened.media_state(reopened.relink(bound.id, moved)) == "verified"
+        assert reopened.analysis_media(KEY) == reopened.media(bound.id)[0]
+    with pytest.raises(ProjectError, match="media_missing"):
+        reopened.import_media(tmp_path / "missing.mp4", False, "")
+    bad = tmp_path / "unsupported.txt"
+    bad.write_bytes(CONTENT)
+    with pytest.raises(ProjectError, match="media_format"):
+        reopened.import_media(bad, False, "")
+
+
 def test_historical_schema_transaction_and_backup(tmp_path):
     path = tmp_path / "historical"
     path.mkdir()

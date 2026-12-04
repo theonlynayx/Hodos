@@ -11,6 +11,7 @@ import {
   ProjectWorkspace,
   type ProjectMedia,
   type ProjectState,
+  type SegmentContext,
 } from './ProjectWorkspace';
 import { useTranslation } from 'react-i18next';
 import {
@@ -175,6 +176,7 @@ export function App() {
   const { state, refresh } = useEngine();
   const [projectState, setProjectState] = useState<ProjectState | null>(null);
   const [selectedMedia, setSelectedMedia] = useState<ProjectMedia>();
+  const [roadContext, setRoadContext] = useState<SegmentContext>();
   const [historyId, setHistoryId] = useState<string>();
   const [projectError, setProjectError] = useState('');
   const scope = projectState?.current?.path ?? 'scratch';
@@ -195,6 +197,7 @@ export function App() {
     if (data.current?.path !== projectState?.current?.path) {
       setSelectedMedia(undefined);
       setHistoryId(undefined);
+      setRoadContext(undefined);
     }
     setProjectState(data);
   }
@@ -313,6 +316,24 @@ export function App() {
                   <i />
                 </div>
               </section>
+              <div className="analytics-controls home-project-actions">
+                <button
+                  type="button"
+                  className="studio-action primary"
+                  onClick={() => setPage('project')}
+                >
+                  {projectState?.current ? t('project') : t('projectCreate')}
+                </button>
+                {projectState?.current && (
+                  <button
+                    type="button"
+                    className="studio-action"
+                    onClick={() => setPage(projectState.current?.sites.length ? 'media' : 'map')}
+                  >
+                    {t(projectState.current.sites.length ? 'media' : 'map')}
+                  </button>
+                )}
+              </div>
               {projectError && <p role="alert">{t(projectError)}</p>}
               {projectState?.warning && <p role="alert">{t(projectState.warning)}</p>}
               {!!projectState?.recent.length && (
@@ -414,7 +435,13 @@ export function App() {
           {page === 'studio' && (
             <>
               <h1 className="page-title">{t('studio')}</h1>
-              <AnalysisStudio key={scope} projectMedia={selectedMedia} initialJob={historyId} />
+              <AnalysisStudio
+                key={scope}
+                projectMedia={selectedMedia}
+                initialJob={historyId}
+                projectId={projectState?.current?.id}
+                onRelink={() => setPage('media')}
+              />
             </>
           )}
           {page === 'analytics' && (
@@ -433,7 +460,18 @@ export function App() {
             <>
               <h1 className="page-title">{t('map')}</h1>
               <Suspense fallback={<p role="status">{t('geoLoading')}</p>}>
-                <SpatialWorkspace key={scope} />
+                <SpatialWorkspace
+                  key={scope}
+                  initial={roadContext}
+                  onRecommend={
+                    projectState?.current
+                      ? (selection) => {
+                          setRoadContext(selection);
+                          setPage('recommendations');
+                        }
+                      : undefined
+                  }
+                />
               </Suspense>
             </>
           )}
@@ -457,6 +495,7 @@ export function App() {
             <>
               <h1 className="page-title">{t('media')}</h1>
               <MediaWorkspace
+                onProject={() => setPage('project')}
                 key={scope}
                 state={projectState}
                 onMap={() => setPage('map')}
@@ -472,7 +511,12 @@ export function App() {
             <>
               <h1 className="page-title">{t('recommendations')}</h1>
               <Suspense fallback={<p role="status">{t('geoLoading')}</p>}>
-                <RecommendationsWorkspace key={scope} state={projectState} />
+                <RecommendationsWorkspace
+                  key={scope}
+                  state={projectState}
+                  selection={roadContext}
+                  onProject={() => setPage('project')}
+                />
               </Suspense>
             </>
           )}

@@ -32,8 +32,8 @@ def analysis_router(sessions: ProjectSessions) -> APIRouter:
         return available_models(sessions.jobs.root)
 
     @router.get("/analysis")
-    def listing() -> list[JobView]:
-        return sessions.jobs.listing()
+    def listing():
+        return sessions.list_analyses()
 
     @router.post("/analysis", status_code=202)
     async def submit(request: Request) -> JobView:

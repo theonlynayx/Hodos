@@ -783,9 +783,18 @@ try {
         await click('[data-project-media-relink]');
         await waitElement('[data-project-media-state=verified]', 'relocated media hash validated in UI');
         let annotations;
+        const pressKey = async (key, shift = false) => {
+          const codes = { ' ': 32, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, '2': 50, Escape: 27, Tab: 9 };
+          const code = key === ' ' ? 'Space' : key === '2' ? 'Digit2' : key;
+          for (const type of ['keyDown', 'keyUp']) {
+            await message('Input.dispatchKeyEvent', {
+              type, key, code, windowsVirtualKeyCode: codes[key], modifiers: shift ? 8 : 0,
+            });
+          }
+        };
         if (process.env.HODOS_NATIVE_ANNOTATIONS === '1') {
           await workspace('models');
-          annotations = await verifyAnnotations({ evaluate, until, select, number, downloads, screenshot });
+          annotations = await verifyAnnotations({ evaluate, until, select, number, downloads, screenshot, pressKey });
         }
         await workspace('project');
         await click('[data-project-backup]');

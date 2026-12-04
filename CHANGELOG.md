@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased product experience
+
+- Clarifies partial SRRI, independent DQI, known weighted contributions and unsupported evidence.
+- Keeps job state and cancellation visible and reopens saved scenes with SHA-256-verified project media where available.
+- Adds keyboard annotation controls, contextual map-to-recommendation navigation, and localized scene labels and heatmap units.
+
 ## v0.11.0-dev
 
 - Added project-local surface and directional passage annotation in Model Lab, with verified source frames, two independent submissions, append-only revisions, agreement and adjudication.

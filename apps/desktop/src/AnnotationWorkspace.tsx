@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from 'react';
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { body, download, projectRequest, type ProjectMedia } from './ProjectWorkspace';
@@ -334,6 +335,9 @@ function AnnotationPanel({
   const [refresh, setRefresh] = useState(0);
   const [draft, setDraft] = useState<Region | null>(null);
   const [first, setFirst] = useState<Point | null>(null);
+  const [cursor, setCursor] = useState<Point | null>(null);
+  const [corner, setCorner] = useState<'first' | 'second' | null>(null);
+  const keyboardPoint: Point = cursor ?? [0.5, 0.5];
   const [editing, setEditing] = useState<Revision | null>(null);
   const [caseId, setCase] = useState('');
   const [inspected, setInspected] = useState(false);
@@ -343,6 +347,7 @@ function AnnotationPanel({
   const [player, setPlayer] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const isReviewer = actor === panel.reviewer;
+  const canDraw = !!work && !isReviewer && !work.submitted && panel.task === 'surface';
   const path = `${base}/${panel.id}`;
   const frameUrl = useProjectBlob(actor ? `${path}/frame/${frame}` : null);
   const mediaUrl = useProjectBlob(
@@ -367,6 +372,8 @@ function AnnotationPanel({
   function clear() {
     setDraft(null);
     setFirst(null);
+    setCursor(null);
+    setCorner(null);
     setEditing(null);
     setState('certain');
     setLabel('sidewalk');
@@ -376,16 +383,69 @@ function AnnotationPanel({
   function move(value: number) {
     setFrame(value);
     setFirst(null);
+    setCursor(null);
+    setCorner(null);
     if (!editing) setDraft(null);
   }
 
   function markRegion(event: MouseEvent<HTMLButtonElement>) {
-    if (!frameUrl || isReviewer || work?.submitted || panel.task !== 'surface') return;
+    if (!frameUrl || !canDraw) return;
+    if (!event.detail && corner) return;
     const rect = event.currentTarget.getBoundingClientRect();
+    if (event.detail) {
+      setCursor(null);
+      setCorner(null);
+    }
+    placeCorner(
+      event.detail
+        ? [(event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height]
+        : keyboardPoint,
+    );
+  }
+
+  function handleGeometryKey(event: KeyboardEvent<HTMLButtonElement>) {
+    if (!canDraw || !frameUrl) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      clear();
+      return;
+    }
+    if (draft && (event.key === '1' || event.key === '2')) {
+      event.preventDefault();
+      const second = event.key === '2';
+      setCorner(second ? 'second' : 'first');
+      setCursor(second ? [draft.x2, draft.y2] : [draft.x1, draft.y1]);
+      return;
+    }
+    const direction = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    }[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    const increment = event.shiftKey ? 0.05 : 0.01;
+    const limit = (value: number) => Math.min(1, Math.max(0, value));
     const point: Point = [
-      event.detail ? (event.clientX - rect.left) / rect.width : 0.5,
-      event.detail ? (event.clientY - rect.top) / rect.height : 0.5,
+      limit(keyboardPoint[0] + direction[0] * increment),
+      limit(keyboardPoint[1] + direction[1] * increment),
     ];
+    if (draft && corner) {
+      if (corner === 'first') {
+        point[0] = Math.max(0, Math.min(point[0], draft.x2 - 0.0001));
+        point[1] = Math.max(0, Math.min(point[1], draft.y2 - 0.0001));
+        setDraft({ ...draft, x1: point[0], y1: point[1] });
+      } else {
+        point[0] = Math.min(1, Math.max(point[0], draft.x1 + 0.0001));
+        point[1] = Math.min(1, Math.max(point[1], draft.y1 + 0.0001));
+        setDraft({ ...draft, x2: point[0], y2: point[1] });
+      }
+    }
+    setCursor(point);
+  }
+
+  function placeCorner(point: Point) {
     if (!first) {
       setFirst(point);
       return;
@@ -516,6 +576,11 @@ function AnnotationPanel({
         <div className="annotation-grid">
           <div>
             <p className="muted">{t('annotationBlind')}</p>
+            {canDraw && (
+              <p className="muted" id="annotation-keyboard-help">
+                {t('annotationKeyboard')}
+              </p>
+            )}
             <div className="annotation-toolbar">
               <button
                 type="button"
@@ -561,7 +626,9 @@ function AnnotationPanel({
                 type="button"
                 className="annotation-canvas"
                 aria-label={t('annotationMarkContact')}
+                aria-describedby={canDraw ? 'annotation-keyboard-help' : undefined}
                 onClick={markRegion}
+                onKeyDown={handleGeometryKey}
                 data-annotation-frame-image
               >
                 <img src={frameUrl} alt={t('annotationSourceFrame')} />
@@ -576,6 +643,14 @@ function AnnotationPanel({
                       />
                       <circle cx={panel.line.end[0]} cy={panel.line.end[1]} r="0.012" />
                     </g>
+                  )}
+                  {canDraw && (
+                    <circle
+                      className="annotation-cursor"
+                      cx={keyboardPoint[0]}
+                      cy={keyboardPoint[1]}
+                      r="0.012"
+                    />
                   )}
                   {first && <circle cx={first[0]} cy={first[1]} r="0.008" />}
                   {regions.map(
@@ -593,6 +668,17 @@ function AnnotationPanel({
                   )}
                 </svg>
               </button>
+            )}
+            {canDraw && (
+              <p className="annotation-coordinate-status muted" role="status">
+                {t(
+                  corner === 'first' || (!corner && !first)
+                    ? 'annotationFirstCorner'
+                    : 'annotationSecondCorner',
+                )}
+                {' · '}
+                {number.format(keyboardPoint[0])}, {number.format(keyboardPoint[1])}
+              </p>
             )}
             {panel.media.fps !== null && (
               <details onToggle={(e) => setPlayer(e.currentTarget.open)}>
@@ -760,7 +846,7 @@ function AnnotationPanel({
                 >
                   {t(editing ? 'annotationSaveRevision' : 'annotationSave')}
                 </button>
-                {editing && (
+                {(editing || draft || first) && (
                   <button type="button" onClick={clear}>
                     {t('annotationCancelEdit')}
                   </button>

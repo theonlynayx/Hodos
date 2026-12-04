@@ -74,11 +74,13 @@ export interface AnalysisConfig {
 
 export interface AnalysisJob {
   id: string;
+  media_name?: string | null;
   status: AnalysisStatus;
   configuration: AnalysisConfig;
   model: AnalysisModel;
   progress: {
     sequence: number;
+    updated_at?: string;
     decoded_frames: number;
     analyzed_frames: number;
     total_frames: number | null;

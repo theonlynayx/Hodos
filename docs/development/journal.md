@@ -60,3 +60,9 @@ Added a frozen box replay and exact source-frame label projection. The native CU
 ## Phase P · Annotation workspace
 
 Model Lab now works with project-local, checksum-anchored annotation panels. Two independent submissions and a separate adjudication record preserve revision history. Project archives carry the existing annotation records. The test fixtures are marked synthetic. See the [human guide](../user-guide/annotations.md).
+
+## Product experience · Preparation for v0.11.4-dev
+
+Implemented the priority findings from the 50-capture native audit on the dedicated feature branch. Risk now separates available evidence and weighted contributions from a complete score. Studio keeps progress and cancellation visible and checks a saved media preview against its recorded SHA-256. The annotation canvas supports keyboard positioning and boundary adjustment alongside numeric coordinates. Results, methods and annotations retain their original scientific contracts. See the [remediation register](../validation/product-experience.md) for native comparison evidence, deferred items and acceptance checks.
+
+Validated 126 automated tests and the native Windows workflows. The last full run reached keyboard adjudication before a fixture selected its label before Escape reset the draft form. A focused rerun selected the label after drawing and verified disagreement, adjudication, export and persistence after relaunch. The copied original audit project provided the comparison screenshots.

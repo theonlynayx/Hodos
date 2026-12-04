@@ -1,3 +1,4 @@
+import { sceneLabel } from './ProjectWorkspace';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
@@ -67,7 +68,11 @@ export function AnalyticsWorkspace() {
         );
         if (!controller.signal.aborted) {
           setJobs(scenes);
-          setJob((old) => (scenes.some((scene) => scene.id === old) ? old : (scenes[0]?.id ?? '')));
+          setJob((old) =>
+            scenes.some((scene) => scene.id === old)
+              ? old
+              : ((scenes.find((entry) => entry.status === 'completed') ?? scenes[0])?.id ?? ''),
+          );
           setStatus(scenes.length ? 'ready' : 'empty');
         }
       } catch {
@@ -163,8 +168,8 @@ export function AnalyticsWorkspace() {
           >
             {!jobs.length && <option value="">{t('analyticsUnavailable')}</option>}
             {jobs.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.id} ·{' '}
+              <option key={row.id} value={row.id} title={row.id}>
+                {sceneLabel(row, i18n.language)} · {t(`labState_${row.status}`)} ·{' '}
                 {t('studio_' + row.configuration.kind, { defaultValue: row.configuration.kind })}
               </option>
             ))}
@@ -319,49 +324,52 @@ export function AnalyticsWorkspace() {
                 </button>
               ))}
             {!!report.bins.length && (
-              <table className="analytics-table" data-analytics-timeline>
-                <caption>{t('analyticsTimeline')}</caption>
-                <thead>
-                  <tr>
-                    {['time', 'passages', 'occupancy', 'eligible'].map((key) => (
-                      <th key={key}>{t('analyticsColumn_' + key)}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.bins.map((row) => (
-                    <tr key={row.start_seconds}>
-                      <td>{num(row.start_seconds)}</td>
-                      <td>
-                        {num(row.eligible_seconds ? row.passages : null)}{' '}
-                        {row.eligible_seconds > 0 && (
-                          <meter min={0} max={passagesMax} value={row.passages} />
-                        )}
-                      </td>
-                      <td>
-                        {num(
-                          row.object_coverage_seconds
-                            ? row.object_seconds / row.object_coverage_seconds
-                            : null,
-                        )}
-                        {row.object_coverage_seconds > 0 && (
-                          <meter
-                            min={0}
-                            max={occupancyMax}
-                            value={row.object_seconds / row.object_coverage_seconds}
-                          />
-                        )}
-                      </td>
-                      <td>{num(row.eligible_seconds)}</td>
+              <div className="timeline-scroll">
+                <table className="analytics-table" data-analytics-timeline>
+                  <caption>{t('analyticsTimeline')}</caption>
+                  <thead>
+                    <tr>
+                      {['time', 'passages', 'occupancy', 'eligible'].map((key) => (
+                        <th key={key}>{t('analyticsColumn_' + key)}</th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {report.bins.map((row) => (
+                      <tr key={row.start_seconds}>
+                        <td>{num(row.start_seconds)}</td>
+                        <td>
+                          {num(row.eligible_seconds ? row.passages : null)}{' '}
+                          {row.eligible_seconds > 0 && (
+                            <meter min={0} max={passagesMax} value={row.passages} />
+                          )}
+                        </td>
+                        <td>
+                          {num(
+                            row.object_coverage_seconds
+                              ? row.object_seconds / row.object_coverage_seconds
+                              : null,
+                          )}
+                          {row.object_coverage_seconds > 0 && (
+                            <meter
+                              min={0}
+                              max={occupancyMax}
+                              value={row.object_seconds / row.object_coverage_seconds}
+                            />
+                          )}
+                        </td>
+                        <td>{num(row.eligible_seconds)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
           <section className="panel">
             <h2>{t('analyticsTrajectories')}</h2>
             <p>{t('analyticsImagePlane')}</p>
+            {report.heatmap.length > 0 && <p>{t('analyticsHeatScale', { max: num(heatMax) })}</p>}
             <label className="studio-field">
               {t('analyticsTrack')}
               <select value={track} onChange={(event) => setTrack(event.target.value)}>

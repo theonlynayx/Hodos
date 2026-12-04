@@ -1,6 +1,25 @@
 import type en from './en';
 
 export default {
+  studioExperimentalResult: 'Observations de scène expérimentales',
+  class_vehicle: 'Véhicule motorisé',
+  analyticsHeatScale: 'Chaque cellule indique la durée d’exposition observée, de 0 à {{max}} s.',
+  riskIncompleteScore: 'Le score complet est indisponible',
+  studioJob: 'Tâche d’analyse',
+  studioJobIdle: 'Aucune tâche active',
+  studioProgress: 'Progression de l’analyse',
+  studioProcessImage: 'Traitement de l’image',
+  studioProcessVideo: 'Décodage et analyse des images échantillonnées',
+  studioRestoreLoading: 'Vérification du média enregistré…',
+  studioOpenMedia: 'Ouvrir Médias pour rétablir le lien',
+  studioError_media_missing:
+    'Le média enregistré est introuvable. Localisez le fichier d’origine dans Médias.',
+  studioError_media_changed:
+    'Le contenu du média diffère de celui de l’analyse enregistrée. Rétablissez le lien vers le fichier d’origine dans Médias.',
+  annotationKeyboard:
+    'Déplacez le marqueur avec les flèches et placez chaque coin avec Entrée. Maintenez Maj pour aller plus vite. Appuyez sur 1 ou 2 pour ajuster un coin, ou sur Échap pour annuler. Enregistrez pour confirmer.',
+  annotationFirstCorner: 'Premier coin',
+  annotationSecondCorner: 'Second coin',
   geoLoading: 'Chargement des sites locaux…',
   geoWorking: 'Mise à jour de l’étude géographique…',
   geoSite: 'Site d’étude',
@@ -23,7 +42,7 @@ export default {
   geoSource: 'Source ou référence de l’observation',
   geoPickPoint: 'Choisir un point sur la carte',
   geoPickHint: 'Cliquez sur la carte, puis vérifiez les coordonnées du point.',
-  geoConfirmSchool: 'J’ai vérifié l’emplacement de l’école',
+  geoConfirmSchool: 'J’ai vérifié le lieu de l’étude',
   geoSaveSite: 'Enregistrer le site',
   geoMap: 'Carte géographique locale',
   geoFallback: 'Carte vectorielle en cache',

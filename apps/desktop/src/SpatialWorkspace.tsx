@@ -1,3 +1,4 @@
+import type { SegmentContext } from './ProjectWorkspace';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalysisRequestError, readEngine } from './engine';
@@ -142,12 +143,18 @@ async function query<T>(path: string, signal: AbortSignal, body?: unknown, plain
   );
 }
 
-export default function SpatialWorkspace() {
+export default function SpatialWorkspace({
+  initial,
+  onRecommend,
+}: {
+  initial?: SegmentContext;
+  onRecommend?: (selection: SegmentContext) => void;
+}) {
   const { t, i18n } = useTranslation();
   const [sites, setSites] = useState<Site[]>([]);
   const [project, setProject] = useState<Project>();
-  const [site, setSite] = useState('');
-  const [snapshot, setSnapshot] = useState('');
+  const [site, setSite] = useState(initial?.site ?? '');
+  const [snapshot, setSnapshot] = useState(initial?.snapshot ?? '');
   const [fields, setFields] = useState<Fields>(defaults);
   const [observation, setObservation] = useState<ObservationFields>(observationDefaults);
   const [jobs, setJobs] = useState<AnalysisJob[]>([]);
@@ -159,7 +166,7 @@ export default function SpatialWorkspace() {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [layer, setLayer] = useState<Layer>('srri');
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(initial?.segment ?? '');
   const [joined, setJoined] = useState<string[]>([]);
   const [pick, setPick] = useState<'site' | 'observation' | null>(null);
   const [targetSite, setTargetSite] = useState('');
@@ -205,7 +212,9 @@ export default function SpatialWorkspace() {
         if (controller.signal.aborted) return;
         setSites(values.sites);
         setGeocoder(values.geocoder_enabled);
-        setSite(values.sites[0]?.id ?? '');
+        setSite((current) =>
+          values.sites.some(({ id }) => id === current) ? current : (values.sites[0]?.id ?? ''),
+        );
         setJobs(
           available
             .filter((item) => item.configuration.task === 'scene' && item.result_available)
@@ -714,6 +723,17 @@ export default function SpatialWorkspace() {
               </label>
               {segment && (
                 <div data-geo-inspect>
+                  {onRecommend && project.network && (
+                    <button
+                      type="button"
+                      className="geo-action"
+                      onClick={() =>
+                        onRecommend({ site, snapshot: project.network!.id, segment: selected })
+                      }
+                    >
+                      {t('recommendations')}
+                    </button>
+                  )}
                   <p>
                     {t('geoState_' + segment.state)} · {num(road?.properties.length_m as number)} m
                   </p>

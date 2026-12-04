@@ -13,6 +13,10 @@ A coordinator chooses the same source for two independent annotators and a separ
 5. Save each observation. Before submitting, select a saved observation to correct its frame, class, label or notes. Keep the same assigned line and image slots. Specify frame coordinates using the exact frame input. A change becomes a new revision.
 6. After reviewing the complete window or all sampled frames, mark the inspection box and select **Submit independently**. Export your submitted JSON. A genuinely inspected empty window can be submitted with zero records. The reviewer makes decisions after both submissions.
 
+### Keyboard geometry
+
+Tab to the source frame. Move the marker with the arrow keys and hold Shift for a larger step. Use Enter or Space to place each corner. After drawing, press 1 or 2 and move that corner with the arrows. Escape clears the current edit. Select an existing record with Tab and Enter to revise it, and use Save to commit the revision. The Support coordinates disclosure also accepts the four normalized values.
+
 ## Review and export
 
 Select the separate adjudicator identity once both submissions are in. Open each agreement, disagreement or unpaired item. Compare the two original observations, time and geometry. Keep the most defensible existing revision or exclude the item with a reason. Preserve genuinely ambiguous labels. Seal the reference once every item has a decision. Export JSON for deterministic evaluation and CSV for the summary. Store them in the protected evidence folder with the originating project and media manifest. Exported JSON contains image and event provenance and revision history. Do not share private identity mappings or restricted media.
