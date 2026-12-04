@@ -21,7 +21,7 @@ from hodos.detection_types import (
     ModelSnapshot,
     SemanticLayer,
 )
-from hodos.instance_masks import mask_contours
+from hodos.instance_masks import mask_contours, mask_raster
 from hodos.research import ExperimentRecord, ModelRecord, Registry, now, sha256
 from hodos.scene import FAILURES, SceneSession
 from hodos.scene_types import FrameIdentity, ModelRole, SceneModel
@@ -367,6 +367,9 @@ def inference_runtime(root: Path, config: DetectionConfig, weights: Path, classe
                         confidence=confidence,
                         box=box,
                         mask=mask_contours(masks[index], width, height)
+                        if masks is not None
+                        else None,
+                        mask_raster=mask_raster(masks[index], width, height)
                         if masks is not None
                         else None,
                     )

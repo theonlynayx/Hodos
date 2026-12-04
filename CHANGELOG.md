@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.10.2-dev
+
+- Ran a controlled 640-pixel YOLO11n-seg training experiment and an independent 20-scene KITTI instance comparison. Retained the preferred 512-trained checkpoint after vulnerable-class and small-object regressions.
+- Added lossless row-run export and desktop rendering for predicted instance components and holes, with continued support for saved contour-only results.
+- Verified CUDA mask and scene analysis in Windows, project reopening, and original-label boundary, topology and size metrics.
+
 ## v0.10.1-dev
 
 - Prepared a reproducible 5,000-image COCO enrichment cohort with an unchanged 857-image validation split.

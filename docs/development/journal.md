@@ -44,3 +44,7 @@ The audit reads the registry and preserved score outputs, verifies checkpoint ha
 ## Phase L · Controlled detector training and replay
 
 The owner's power-mode correction restored the existing RTX 5070 environment. Verified a synchronized CUDA tensor and permitted-media inference before training. The equal-size replacement preserves validation membership and trained with the earlier fixed arguments. A reference NMS timing warning came from the dummy-input warmup. Both incumbent and reference validation scores reproduced the archived values and all 857 samples were captured. Verified the new candidate on CUDA in Windows Analysis Studio, then exercised the end-to-end project and restart regressions. [Acceptance](../validation/phase-l.md)
+
+## Phase M · Instance raster and CUDA verification
+
+Added a bounded row-run raster alongside instance contours and rendered it in Studio. Native WebView2 checked exported grid alignment, overlapping cells and project reopening, and the historical contour-only scene retained its original fingerprint. Four geometry and compatibility fixtures plus one KITTI encoding fixture cover the new paths. See the [acceptance report](../validation/phase-m.md).

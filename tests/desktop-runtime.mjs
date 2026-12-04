@@ -13,6 +13,7 @@ const interpreter = join(root, 'engine/.venv/Scripts/python.exe');
 const projectRestart = process.env.HODOS_NATIVE_PROJECT_RESTART;
 const detectorId = process.env.HODOS_NATIVE_DETECTOR ?? 'coco2017-yolo11n-stability-probe';
 const detectionDevice = process.env.HODOS_NATIVE_DETECTOR ? 'cuda' : 'cpu';
+const maskDevice = process.env.HODOS_NATIVE_CUDA_MASKS === '1' ? 'cuda' : 'cpu';
 const expectedOrigin = 'http://tauri.localhost';
 assert.equal(process.platform, 'win32', 'This check requires an interactive Windows session.');
 assert.ok(existsSync(executable), 'Build the embedded desktop with node scripts/hodos.mjs check.');
@@ -165,7 +166,7 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.10.1.dev0');
+  assert.equal(visible.version, '0.10.2.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 
@@ -362,14 +363,76 @@ try {
 
       await choose(imageFixture);
       await configure('instance', 'coco2017-yolo11n-seg-main');
+      await select('[data-analysis-device]', maskDevice);
+      const maskStarted = performance.now();
       await start();
       await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('.studio-detections .lab-record'))"),
         60_000, 'trained native image instance masks');
+      const maskSeconds = (performance.now() - maskStarted) / 1000;
       await evaluate("document.querySelector('.studio-layer-controls input[type=checkbox]').click()");
       assert.equal(await hasOverlay(), true, 'Instance mask remains visible with boxes disabled');
       const instanceShot = await message('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(profile, 'instance.png'), Buffer.from(instanceShot.data, 'base64'));
 
+      const beforeMaskExport = new Set(readdirSync(downloads));
+      await evaluate("document.querySelector('.studio-review .icon-button').click()");
+      const instanceFile = await until(
+        () => readdirSync(downloads).find((file) => file.endsWith('.json') && !beforeMaskExport.has(file)),
+        10000, 'exported instance raster analysis',
+      );
+      const instance = JSON.parse(readFileSync(join(downloads, instanceFile), 'utf8'));
+      assert.equal(instance.runtime.device, maskDevice);
+      assert.equal(instance.model.id, 'coco2017-yolo11n-seg-main');
+      const masks = instance.frames[0].detections.map((item) => item.mask_raster).filter(Boolean);
+      assert.ok(masks.length > 0);
+      assert.ok(masks.every((mask) => mask.encoding === 'row-rle-v1'
+        && mask.counts.reduce((sum, run) => sum + run, 0) === mask.width * mask.height));
+      const rasterAlignment = await evaluate(`(() => {
+        const canvas = document.querySelector('.studio-overlay');
+        const { width, height } = canvas;
+        const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+        const expected = new Uint16Array(width * height);
+        const nearBoundary = new Uint8Array(width * height);
+        for (const { width: w, height: h, counts } of ${JSON.stringify(masks)}) {
+          const dx = width / w, dy = height / h;
+          let start = 0;
+          for (let run = 0; run < counts.length; run += 1) {
+            const end = start + counts[run];
+            if (run % 2 === 1) {
+              while (start < end) {
+                const col = start % w, row = Math.floor(start / w);
+                const length = Math.min(end - start, w - col);
+                for (let y = Math.floor(row * dy); y < Math.ceil((row + 1) * dy); y += 1) {
+                  for (let x = Math.floor(col * dx); x < Math.ceil((col + length) * dx); x += 1) {
+                    if (x < width && y < height) {
+                      const at = y * width + x;
+                      if (x >= col * dx && x + 1 <= (col + length) * dx
+                        && y >= row * dy && y + 1 <= (row + 1) * dy) expected[at] += 1;
+                      else nearBoundary[at] = 1;
+                    }
+                  }
+                }
+                start += length;
+              }
+            }
+            start = end;
+          }
+        }
+        let interior = 0, overlap = 0, missing = 0, outside = 0;
+        for (let i = 0; i < expected.length; i += 1) {
+          const alpha = pixels[i * 4 + 3];
+          if (expected[i]) {
+            interior += 1;
+            if (expected[i] >= 2) overlap += 1;
+            if (!alpha) missing += 1;
+          } else if (!nearBoundary[i] && alpha > 10) outside += 1;
+        }
+        return { interior, overlap, missing, outside };
+      })()`);
+      assert.ok(rasterAlignment.interior > 0);
+      assert.ok(rasterAlignment.missing / rasterAlignment.interior < 0.01);
+      assert.ok(rasterAlignment.outside / rasterAlignment.interior < 0.01);
+      await select('[data-analysis-device]', 'cpu');
       await configure('semantic', 'kitti-segformer-b0-main');
       await start();
       await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('.studio-semantic-overlay')?.naturalWidth > 0)"),
@@ -377,9 +440,11 @@ try {
       const semanticShot = await message('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(profile, 'semantic.png'), Buffer.from(semanticShot.data, 'base64'));
       studio = { ...studio, trackedIdentities: rows, geometry: 2, instanceMasks: true,
+        maskDevice, masks: masks.length, rasterAlignment, maskSeconds, instanceFile,
         semanticMasks: true, phaseEOutput: profile };
 
       await configure('scene', 'coco2017-yolo11n-seg-main');
+      await select('[data-analysis-device]', maskDevice);
       await select('[data-scene-detector]', 'coco2017-yolo11n-main');
       await evaluate("document.querySelector('.studio-controls > .studio-check input').click()");
       await start();
@@ -401,6 +466,8 @@ try {
       );
       const sceneExport = JSON.parse(readFileSync(join(downloads, sceneFile), 'utf8'));
       assert.equal(sceneExport.schema_version, 3);
+      assert.equal(sceneExport.runtime.device, maskDevice);
+      assert.ok(sceneExport.frames[0].detections.some((item) => item.mask_raster));
       assert.equal(Object.keys(sceneExport.scene.models).length, 3);
       assert.equal(sceneExport.frames[0].scene.semantic.origin.source_sha256, sceneExport.source.sha256);
       assert.ok(sceneExport.frames[0].scene.objects.some((object) => object.association === 'matched'));

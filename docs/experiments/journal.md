@@ -39,3 +39,7 @@ Verified the historical YOLO11n, YOLO11n-seg, SegFormer B0 and ByteTrack evidenc
 ## Phase L · Equal-size detector refinement
 
 The class-enriched cohort retained the frozen development split and replaced 450 training images. The controlled 27-epoch CUDA run increased aggregate development AP50–95 from 0.4025 to 0.4223. At fixed confidence the person recall gain was 1.44 points. Lowering confidence to 0.20 exceeded the precision-loss margin. No candidate operating point met the predeclared criteria. Independent KITTI results used the sealed descriptive comparison and support two vehicle classes only. See the [experiment record](yolo11n-v0101-enrichment.md).
+
+## Phase M · Instance resolution and geometry
+
+Ran one-epoch CUDA probes at 640 and 768 pixels and a 16-epoch controlled arm at 640. Kept the 512-trained checkpoint after the candidate missed recall guardrails. Replayed exact versus contour masks at fixed weights and corrected the sealed KITTI scoring decoder using the unchanged prediction files. The [experiment record](yolo11n-v0102-instance-refinement.md) preserves denominators, results and independent panel limits.

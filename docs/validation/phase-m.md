@@ -1,0 +1,15 @@
+# Phase M · YOLO11n instance segmentation refinement
+
+| Gate | State | Evidence |
+| --- | --- | --- |
+| A · Baseline and geometry audit | PASS | Comparable original and prepared COCO labels across 480 scenes. Class, size and error diagnostics, one-polygon loss audit, and deterministic topology, overlap, small-instance and annotation-format fixtures. |
+| B · Controlled experiments | PASS | Genuine 640/768 one-epoch CUDA probes and a complete 640-pixel 16-epoch run with unchanged training controls. Fixed-checkpoint mask representation replay isolated from training. |
+| C · Scientific evaluation | PASS | Three frozen 512-pixel evaluations, source-grid boundary and topology results, 20 independently annotated KITTI scenes, and a documented negative model-selection result. |
+| D · Downstream and native integration | PASS | CUDA scene comparisons with ByteTrack, surface associations and Analytics. Windows Tauri/WebView2 verified raster alignment, overlap, native export, prior-result readability and project reopening. |
+| E · Engineering and documentation | PASS | 99 Python, eight frontend and two Rust tests. Static checks, desktop build and strict MkDocs passed. Evidence and decisions are archived and journals updated. |
+
+On the RTX 5070 Laptop GPU, PyTorch 2.8.0+cu128 with CUDA 12.8 synchronized a calculation returning 14. The NVIDIA driver was 621.47. The initial hardware reading was 7,891 MiB free of 8,151 MiB. Both bounded probes and the principal training run recorded changes to the trained parameters and reloaded their selected checkpoint on CUDA.
+
+The native instance analysis on the licensed Paris still completed in 3.22 s including job startup and reporting. It exported five independent masks on CUDA, including two bicycles with disconnected components and a person mask with holes. With boxes disabled the tested canvas had 476,758 fully covered pixels and 8,206 interior overlap pixels. The check found zero missing fully covered pixels and zero unexpected pixels beyond the edge allowance. The screenshot shows source-aligned overlays and small visible components. The same native pass verified three-model scene fusion, tracking, Analytics, Risk, the portable project, and CUDA scene export. A fresh WebView2 process reopened the restored project and its saved scene. A genuine earlier version 3 scene containing 986 legacy outlines also loaded successfully and retained its original file digest.
+
+Protected evidence lives under `artifacts/refinement/v0.10.2/`. It includes `native-primary.json`, `native-restart.json`, native proof images, the instance export, `historical-scene.json`, `development.json`, `representation.json`, `independent-lock.json`, `independent.json`, scene and analytics records, and the SHA-256 index. See the [controlled experiment](../experiments/yolo11n-v0102-instance-refinement.md) for checkpoint identities, metrics and limitations. The independent KITTI panel has three people, three bicycles and no motorcycles. Local Jinju performance remains unmeasured.

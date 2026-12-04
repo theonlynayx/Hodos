@@ -126,14 +126,35 @@ function Overlay({
       }
     }
     for (const item of frame?.detections ?? []) {
-      if (masks && item.mask) {
+      if (masks && (item.mask_raster || item.mask)) {
         ctx.globalAlpha = opacity;
         ctx.fillStyle = '#47e8cd';
-        for (const ring of item.mask) {
+        const raster = item.mask_raster;
+        if (raster) {
+          const dx = width / raster.width;
+          const dy = height / raster.height;
+          let offset = 0;
           ctx.beginPath();
-          ring.forEach(([x, y], index) => (index === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-          ctx.closePath();
+          raster.counts.forEach((length, run) => {
+            const end = offset + length;
+            if (run % 2 === 1) {
+              while (offset < end) {
+                const x = offset % raster.width;
+                const count = Math.min(end - offset, raster.width - x);
+                ctx.rect(x * dx, Math.floor(offset / raster.width) * dy, count * dx, dy);
+                offset += count;
+              }
+            }
+            offset = end;
+          });
           ctx.fill();
+        } else {
+          for (const ring of item.mask ?? []) {
+            ctx.beginPath();
+            ring.forEach(([x, y], index) => (index === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+            ctx.closePath();
+            ctx.fill();
+          }
         }
         ctx.globalAlpha = 1;
       }

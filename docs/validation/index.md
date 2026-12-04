@@ -15,3 +15,5 @@ See [Phase J](phase-j.md) for portable projects, migration, interruption recover
 See [Phase K](phase-k.md) for the scientific baseline audit, source review and refinement protocols.
 
 See [Phase L](phase-l.md) for the fixed-size YOLO11n composition contrast.
+
+See [Phase M](phase-m.md) for the YOLO11n-seg resolution contrast, exact predicted geometry test and native CUDA evidence.

@@ -102,6 +102,12 @@ export interface DetectionFrame {
     box: { x1: number; y1: number; x2: number; y2: number };
     track_id?: number | null;
     mask?: ScenePoint[][] | null;
+    mask_raster?: {
+      encoding: 'row-rle-v1';
+      width: number;
+      height: number;
+      counts: number[];
+    } | null;
   }>;
   semantic?: {
     width: number;

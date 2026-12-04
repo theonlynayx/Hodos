@@ -36,3 +36,5 @@
 | SCI-06 | Separate development and independent confirmation by source and protocol | [Refinement plan](docs/experiments/refinement-plan.md) frozen panels and [Phase K](docs/validation/phase-k.md) stationary development preparation |
 | DATA-03 | Verify candidate access and terms and retain exact class/geometry mappings before training | [Dataset review](docs/datasets/refinement-sources.md) and [research taxonomy](docs/datasets/infrastructure-taxonomy.md) |
 | AI-05 | Run controlled detector refinements with fixed validation, per-class selection and reserved confirmation | [Phase L](docs/validation/phase-l.md) and [contrast](docs/experiments/yolo11n-v0101-enrichment.md) |
+| AI-06 | Compare instance refinements on immutable development and independent masks, with boundary, topology and per-size evidence | [Phase M](docs/validation/phase-m.md) and [YOLO11n-seg protocol](docs/experiments/yolo11n-v0102-instance-refinement.md) |
+| AI-07 | Preserve predicted instance topology in export and display and reopen historical projects | [Instance schema](docs/architecture/tracking-and-segmentation.md) and [native verification](docs/validation/phase-m.md) |

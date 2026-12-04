@@ -410,37 +410,57 @@ def metrics_report(metrics, classes: list[ClassDefinition]) -> dict:
     return result
 
 
-def capturing_validator(base, rows: list[dict]):
-    """Capture the same post-NMS boxes and targets seen by the box validator."""
+def capturing_validator(base, rows: list[dict], *, segment: bool = False):
+    """Capture the same post-NMS boxes and optional masks seen by the validator."""
+
+    from hodos.instance_masks import mask_raster
+
+    ops = importlib.import_module("ultralytics.utils.ops")
 
     class CapturingValidator(base):
         def update_metrics(self, preds, batch):
             super().update_metrics(preds, batch)
             for index, pred in enumerate(preds):
                 source = self._prepare_batch(index, batch)
-                targets = self.scale_preds({"bboxes": source["bboxes"]}, source)
-                detections = self.scale_preds(pred, source)
-                rows.append(
-                    {
-                        "image_id": str(int(Path(source["im_file"]).stem)),
-                        "shape": source["ori_shape"],
-                        "targets": [
-                            [int(kind), *coords]
-                            for kind, coords in zip(
-                                source["cls"].tolist(), targets["bboxes"].tolist(), strict=True
-                            )
-                        ],
-                        "predictions": [
-                            [int(kind), conf, *coords]
-                            for kind, conf, coords in zip(
-                                detections["cls"].tolist(),
-                                detections["conf"].tolist(),
-                                detections["bboxes"].tolist(),
-                                strict=True,
-                            )
-                        ],
-                    }
-                )
+
+                def coordinates(boxes, source=source):
+                    return ops.scale_boxes(
+                        source["imgsz"],
+                        boxes.clone(),
+                        source["ori_shape"],
+                        ratio_pad=source["ratio_pad"],
+                    ).tolist()
+
+                row = {
+                    "image_id": str(int(Path(source["im_file"]).stem)),
+                    "shape": source["ori_shape"],
+                    "targets": [
+                        [int(kind), *coords]
+                        for kind, coords in zip(
+                            source["cls"].tolist(), coordinates(source["bboxes"]), strict=True
+                        )
+                    ],
+                    "predictions": [
+                        [int(kind), conf, *coords]
+                        for kind, conf, coords in zip(
+                            pred["cls"].tolist(),
+                            pred["conf"].tolist(),
+                            coordinates(pred["bboxes"]),
+                            strict=True,
+                        )
+                    ],
+                }
+                if segment:
+                    h, w = source["ori_shape"]
+                    image_h, image_w = source["imgsz"]
+                    dx, dy = source["ratio_pad"][1]
+                    row["predicted_masks"] = [
+                        mask_raster(
+                            mask, w, h, (dx * mask.shape[1] / image_w, dy * mask.shape[0] / image_h)
+                        ).model_dump()
+                        for mask in pred["masks"].detach().cpu().numpy()
+                    ]
+                rows.append(row)
 
     return CapturingValidator
 
@@ -472,8 +492,8 @@ def _evaluate(
     model = registry.read("models", model_id, ModelRecord)
     if model.architecture != config.architecture or model.task != dataset.task:
         raise ValueError("Model, evaluation dataset and configuration tasks must match")
-    if save_detections and (dataset.task != "detect" or dataset.version != "2017"):
-        raise ValueError("Detection capture requires COCO detection image identifiers")
+    if save_detections and dataset.version != "2017":
+        raise ValueError("Detection capture requires COCO image identifiers")
     validate(root, dataset)
     weight = trusted_weight(root, model)
     storage_guard(root, GIB)
@@ -506,11 +526,12 @@ def _evaluate(
         elif model.classes != dataset.classes:
             raise ValueError("Checkpoint taxonomy does not match the evaluation dataset")
         if save_detections:
-            validator = (
-                options.get("validator")
-                or importlib.import_module("ultralytics.models.yolo.detect.val").DetectionValidator
+            segment = dataset.task == "segment"
+            vendor = importlib.import_module(f"ultralytics.models.yolo.{dataset.task}.val")
+            validator = options.get("validator") or (
+                vendor.SegmentationValidator if segment else vendor.DetectionValidator
             )
-            options["validator"] = capturing_validator(validator, detections)
+            options["validator"] = capturing_validator(validator, detections, segment=segment)
         protocol = {"conf": 0.001, "iou": 0.7, "max_det": 300, "half": False}
         torch.cuda.reset_peak_memory_stats(config.device)
         started = perf_counter()

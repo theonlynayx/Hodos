@@ -18,6 +18,7 @@ Detection-only results keep schema version 1. New analysis tasks emit version 2 
 | `configuration.tracking` | Normalized line and polygon coordinates and effective ByteTrack thresholds, time buffer and counting hysteresis |
 | `frames[].detections[].track_id` | Optional anonymous video-session identity |
 | `frames[].detections[].mask` | List of external polygon rings in original displayed pixels. Holes and subpixel structure are approximated. |
+| `frames[].detections[].mask_raster` | Optional original-oriented instance projection. `row-rle-v1` alternates background and foreground run lengths across a row-major unpadded prediction grid. An initial zero denotes foreground at the first pixel. |
 | `frames[].semantic` | Indexed PNG encoded as Base64 at the model grid size, with listed observed canonical IDs |
 | `semantic_taxonomy` | Canonical IDs, dense output IDs, unsupported classes, ignore index and model checkpoint |
 | `tracking.tracks` | Timestamped trajectories, confidence, lifecycle, elapsed track time and observed dwell by region |
@@ -25,3 +26,5 @@ Detection-only results keep schema version 1. New analysis tasks emit version 2 
 | `tracking.unique_tracks` | Unique exported track IDs by canonical class |
 
 For rendered output, the instance mask and box coordinate frame follows the oriented original media. The semantic palette indices are dense model IDs. Index 255 marks transparent unknown or filtered cells. Upscale the semantic class grid with nearest-neighbor rendering. Observed indicates predicted coverage. A supported class with zero predicted coverage is not detected. Unsupported categories, excluded or unobservable pixels, and ambiguous observations remain distinct in interpretation. No absence claim follows from non-detection.
+
+Studio fills raster cells in the source frame, with a contour fallback for historical analyses. The raster keeps predicted disconnected components and holes inside the same object and preserves overlaps between separate objects. ByteTrack uses boxes and scene ground contact uses the existing contour proxy. The raster is optional in version 2 instance exports and version 3 scene exports.

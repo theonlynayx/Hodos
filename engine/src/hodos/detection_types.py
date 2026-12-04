@@ -78,6 +78,25 @@ class Box(BaseModel):
         return self
 
 
+class InstanceRaster(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    encoding: Literal["row-rle-v1"] = "row-rle-v1"
+    width: int = Field(gt=0, le=1280, strict=True)
+    height: int = Field(gt=0, le=1280, strict=True)
+    counts: list[Annotated[int, Field(ge=0, strict=True)]] = Field(
+        min_length=1, max_length=1280**2 + 1
+    )
+
+    @model_validator(mode="after")
+    def complete_grid(self):
+        if (
+            any(count == 0 for count in self.counts[1:])
+            or sum(self.counts) != self.width * self.height
+        ):
+            raise ValueError("Mask runs must exactly cover their grid")
+        return self
+
+
 class Detection(BaseModel):
     canonical_id: int = Field(ge=0)
     model_class_id: int = Field(ge=0)
@@ -86,6 +105,7 @@ class Detection(BaseModel):
     box: Box
     track_id: int | None = Field(default=None, ge=1)
     mask: list[list[tuple[Pixel, Pixel]]] | None = None
+    mask_raster: InstanceRaster | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class SemanticLayer(BaseModel):
