@@ -29,7 +29,7 @@ def iou(a: Box, b: Box) -> float:
 
 
 def score(
-    rows: list[dict], category: int, threshold: float
+    rows: list[dict], category: int, threshold: float, operating_point: float = 0.25
 ) -> tuple[list[float], list[float], int, int, int]:
     annotations = {
         row["id"]: [
@@ -73,7 +73,7 @@ def score(
         hits += int(matched)
         precisions.append(hits / attempt)
         recalls.append(hits / labels if labels else 0.0)
-    at_operating_point = [(conf, matched) for conf, matched in results if conf >= 0.25]
+    at_operating_point = [(conf, matched) for conf, matched in results if conf >= operating_point]
     true = sum(matched for _, matched in at_operating_point)
     return precisions, recalls, labels, true, len(at_operating_point) - true
 
@@ -93,10 +93,12 @@ def interpolated_ap(precision: list[float], recall: list[float]) -> float:
     return total / 101
 
 
-def metrics(rows: list[dict]) -> dict:
+def metrics(rows: list[dict], operating_point: float = 0.25) -> dict:
+    if not 0.001 <= operating_point <= 1:
+        raise ValueError("Operating point is outside the captured score range")
     per_class = {}
     for category, label in CLASSES.items():
-        scores = [score(rows, category, k / 100) for k in range(50, 100, 5)]
+        scores = [score(rows, category, k / 100, operating_point) for k in range(50, 100, 5)]
         precision, recall, target_count, true, false = scores[0]
         p = true / (true + false) if true + false else 0.0
         r = true / target_count if target_count else 0.0
@@ -108,7 +110,11 @@ def metrics(rows: list[dict]) -> dict:
             "f1": 2 * p * r / (p + r) if p + r else 0.0,
             "AP50": curve[0],
             "AP50_95": sum(curve) / len(curve),
-            "confusion_at_iou_50_conf_25": {
+            (
+                "confusion_at_iou_50_conf_25"
+                if operating_point == 0.25
+                else "confusion_at_operating_point"
+            ): {
                 "true_positives": true,
                 "false_positives": false,
                 "false_negatives": target_count - true,
@@ -122,7 +128,19 @@ def metrics(rows: list[dict]) -> dict:
     return {"macro": aggregate, "per_class": per_class}
 
 
-def evaluate_public(root: Path, model_id: str, device: str = "cpu") -> dict:
+def evaluate_public(
+    root: Path,
+    model_id: str,
+    device: str = "cpu",
+    *,
+    operating_point: float = 0.25,
+    output_id: str | None = None,
+    record_model: bool = True,
+) -> dict:
+    identity = identifier(output_id or f"kitti-independent-{model_id}")
+    directory = within(root, Path("artifacts/experiments", identity))
+    if directory.exists():
+        raise FileExistsError(directory)
     verification = verify_kitti(root)
     path = root / "data/kitti-independent/test-manifest.json"
     dataset = json.loads(path.read_bytes())
@@ -147,7 +165,7 @@ def evaluate_public(root: Path, model_id: str, device: str = "cpu") -> dict:
             rows.append(row | {"predictions": predict(image, info.width, info.height)})
         duration = perf_counter() - began
     report = {
-        "id": f"kitti-independent-{model_id}",
+        "id": identity,
         "created_at": now(),
         "model": model.id,
         "checkpoint_sha256": model.weight_sha256,
@@ -159,14 +177,14 @@ def evaluate_public(root: Path, model_id: str, device: str = "cpu") -> dict:
         "elapsed_seconds": duration,
         "images_per_second_end_to_end": len(rows) / duration,
         "config": config.model_dump(),
+        "operating_confidence": operating_point,
         "limits": [
             "Two-class Hodos public test panel. Uses published KITTI boxes.",
             "Class-wise IoU matching with DontCare, Van, Tram and Misc ignore zones. "
             "Includes all box sizes. Scores are separate from the KITTI leaderboard.",
         ],
-        **metrics(rows),
+        **metrics(rows, operating_point),
     }
-    directory = within(root, Path("artifacts/experiments", identifier(report["id"])))
     directory.mkdir(parents=True, exist_ok=False)
     write_json(directory / "evaluation.json", report)
     write_json(
@@ -176,7 +194,7 @@ def evaluate_public(root: Path, model_id: str, device: str = "cpu") -> dict:
             for row in rows
         ],
     )
-    if model.status == "trained":
+    if record_model and model.status == "trained":
         model.status = "evaluated"
         model.evaluation_status = "evaluated"
         Registry(root).put("models", model)

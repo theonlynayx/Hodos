@@ -45,3 +45,7 @@ The prepared main subset has 5,000 train images and 857 validation images. The o
 The main preparation retained 2,274 empty label files and produced 18,186 boxes. The trainer's validation group remains distinct from the main training group by ID and exact image SHA-256. The verified images total 977,699,727 bytes, including the pilot's reused sources. The two extracted annotations and combined datasets occupy 1,724,110,205 logical bytes with hard-link deduplication. Preparation reported zero clipped boxes. Counts of image licenses and excluded source classes describe the scanned source annotations.
 
 The provider validation split is independent of Hodos's selected train split by image ID and exact content hash. Upstream pretraining may overlap this validation data. Geographic transfer to Jinju and near-duplicate scenes are separate validation questions.
+
+## Fixed-size enrichment control
+
+The v0.10.1 development contrast preserves the validated 857-image set and adds 450 CC BY 2.0 COCO training images under the existing attribution policy. The [dataset and experiment record](../experiments/yolo11n-v0101-enrichment.md) provides the parent and enriched manifest fingerprints, audited composition and size distributions.

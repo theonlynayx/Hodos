@@ -410,17 +410,70 @@ def metrics_report(metrics, classes: list[ClassDefinition]) -> dict:
     return result
 
 
-def evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRecord:
+def capturing_validator(base, rows: list[dict]):
+    """Capture the same post-NMS boxes and targets seen by the box validator."""
+
+    class CapturingValidator(base):
+        def update_metrics(self, preds, batch):
+            super().update_metrics(preds, batch)
+            for index, pred in enumerate(preds):
+                source = self._prepare_batch(index, batch)
+                targets = self.scale_preds({"bboxes": source["bboxes"]}, source)
+                detections = self.scale_preds(pred, source)
+                rows.append(
+                    {
+                        "image_id": str(int(Path(source["im_file"]).stem)),
+                        "shape": source["ori_shape"],
+                        "targets": [
+                            [int(kind), *coords]
+                            for kind, coords in zip(
+                                source["cls"].tolist(), targets["bboxes"].tolist(), strict=True
+                            )
+                        ],
+                        "predictions": [
+                            [int(kind), conf, *coords]
+                            for kind, conf, coords in zip(
+                                detections["cls"].tolist(),
+                                detections["conf"].tolist(),
+                                detections["bboxes"].tolist(),
+                                strict=True,
+                            )
+                        ],
+                    }
+                )
+
+    return CapturingValidator
+
+
+def evaluate(
+    root: Path,
+    config: TrainingConfig,
+    model_id: str,
+    *,
+    save_detections: bool = False,
+    record_model: bool = True,
+) -> ExperimentRecord:
     with gpu_lease(root, config.device):
-        return _evaluate(root, config, model_id)
+        return _evaluate(
+            root, config, model_id, save_detections=save_detections, record_model=record_model
+        )
 
 
-def _evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRecord:
+def _evaluate(
+    root: Path,
+    config: TrainingConfig,
+    model_id: str,
+    *,
+    save_detections: bool = False,
+    record_model: bool = True,
+) -> ExperimentRecord:
     registry = Registry(root)
     dataset = registry.read("datasets", config.dataset_id, DatasetRecord)
     model = registry.read("models", model_id, ModelRecord)
     if model.architecture != config.architecture or model.task != dataset.task:
         raise ValueError("Model, evaluation dataset and configuration tasks must match")
+    if save_detections and (dataset.task != "detect" or dataset.version != "2017"):
+        raise ValueError("Detection capture requires COCO detection image identifiers")
     validate(root, dataset)
     weight = trusted_weight(root, model)
     storage_guard(root, GIB)
@@ -443,6 +496,7 @@ def _evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRe
     with record_execution(registry, record), Samples(config.device) as samples:
         network = ultra.YOLO(str(weight), task=dataset.task)
         options = {}
+        detections: list[dict] = []
         if baseline:
             mapping = mapped_classes(network.names, dataset.classes)
             options["validator"] = baseline_validator(mapping, dataset.classes, dataset.task)
@@ -451,6 +505,12 @@ def _evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRe
             }
         elif model.classes != dataset.classes:
             raise ValueError("Checkpoint taxonomy does not match the evaluation dataset")
+        if save_detections:
+            validator = (
+                options.get("validator")
+                or importlib.import_module("ultralytics.models.yolo.detect.val").DetectionValidator
+            )
+            options["validator"] = capturing_validator(validator, detections)
         protocol = {"conf": 0.001, "iou": 0.7, "max_det": 300, "half": False}
         torch.cuda.reset_peak_memory_stats(config.device)
         started = perf_counter()
@@ -499,13 +559,39 @@ def _evaluate(root: Path, config: TrainingConfig, model_id: str) -> ExperimentRe
             )
         ]
         write_json(run / "evaluation-curves.json", curves)
+        if save_detections:
+            manifest = json.loads((root / dataset.local_paths["manifest"]).read_bytes())
+            expected = {
+                row["key"]: row["image_sha256"] for row in manifest if row["split"] == "val"
+            }
+            observed = {row["image_id"] for row in detections}
+            if observed != expected.keys() or len(detections) != len(expected):
+                raise ValueError(
+                    "Captured detections do not match the frozen validation membership"
+                )
+            path = run / "detections.json"
+            write_json(
+                path,
+                {
+                    "model_id": model.id,
+                    "checkpoint_sha256": model.weight_sha256,
+                    "manifest_sha256": dataset.checksums["manifest"],
+                    "protocol": protocol,
+                    "class_order": report["class_order"],
+                    "images": [
+                        row | {"image_sha256": expected[row["image_id"]]} for row in detections
+                    ],
+                },
+            )
+            record.observations["detections_sha256"] = sha256(path)
         write_json(run / "resource-samples.json", list(samples.rows))
         report["measurements"] = record.observations
         write_json(run / "evaluation.json", report)
         record.metrics = report["aggregate"]
-        model.evaluation_status = "evaluated"
-        model.metrics = record.metrics
-        registry.put("models", model)
+        if record_model:
+            model.evaluation_status = "evaluated"
+            model.metrics = record.metrics
+            registry.put("models", model)
     return record
 
 

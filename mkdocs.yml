@@ -58,6 +58,7 @@ nav:
       - Detector rate control: experiments/yolo11n-v05-rate-control.md
       - Refinement baseline: experiments/refinement-baseline.md
       - Controlled refinement plan: experiments/refinement-plan.md
+      - YOLO11n class-enrichment contrast: experiments/yolo11n-v0101-enrichment.md
   - Validation:
       - Verification: validation/index.md
       - Validation report: validation/validation-report.md
@@ -72,6 +73,7 @@ nav:
       - Phase I: validation/phase-i.md
       - Phase J: validation/phase-j.md
       - Phase K: validation/phase-k.md
+      - Phase L: validation/phase-l.md
   - Decisions:
       - Index: decisions/index.md
       - Local engine: decisions/0001-local-engine.md

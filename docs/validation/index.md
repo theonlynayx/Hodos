@@ -13,3 +13,5 @@ See [Phase I](phase-i.md) for geographic acquisition, metric geometry, spatial a
 See [Phase J](phase-j.md) for portable projects, migration, interruption recovery and integrated recommendation verification.
 
 See [Phase K](phase-k.md) for the scientific baseline audit, source review and refinement protocols.
+
+See [Phase L](phase-l.md) for the fixed-size YOLO11n composition contrast.

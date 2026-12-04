@@ -40,3 +40,7 @@ Implemented project-local queue and geographic store selection, versioned SQLite
 ## Phase K · Evidence inventory and development preparation
 
 The audit reads the registry and preserved score outputs, verifies checkpoint hashes without deserialization, and validates existing dataset manifests. A first audit compared the MOT17 archive digest against its label member. The corrected check verifies the archive bytes and fingerprints the individual label entry for provenance. Prepared a small reproducible MOT17-09 development cohort using official endpoints and a verified annotation archive. See [Phase K](../validation/phase-k.md).
+
+## Phase L · Controlled detector training and replay
+
+The owner's power-mode correction restored the existing RTX 5070 environment. Verified a synchronized CUDA tensor and permitted-media inference before training. The equal-size replacement preserves validation membership and trained with the earlier fixed arguments. A reference NMS timing warning came from the dummy-input warmup. Both incumbent and reference validation scores reproduced the archived values and all 857 samples were captured. Verified the new candidate on CUDA in Windows Analysis Studio, then exercised the end-to-end project and restart regressions. [Acceptance](../validation/phase-l.md)

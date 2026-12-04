@@ -11,6 +11,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const executable = join(root, 'cache/tauri-target/debug/hodos.exe');
 const interpreter = join(root, 'engine/.venv/Scripts/python.exe');
 const projectRestart = process.env.HODOS_NATIVE_PROJECT_RESTART;
+const detectorId = process.env.HODOS_NATIVE_DETECTOR ?? 'coco2017-yolo11n-stability-probe';
+const detectionDevice = process.env.HODOS_NATIVE_DETECTOR ? 'cuda' : 'cpu';
 const expectedOrigin = 'http://tauri.localhost';
 assert.equal(process.platform, 'win32', 'This check requires an interactive Windows session.');
 assert.ok(existsSync(executable), 'Build the embedded desktop with node scripts/hodos.mjs check.');
@@ -163,7 +165,7 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.10.0.dev0');
+  assert.equal(visible.version, '0.10.1.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 
@@ -216,11 +218,11 @@ try {
     await evaluate(`(() => {
       const model = document.querySelector('[data-analysis-model]');
       const device = document.querySelector('[data-analysis-device]');
-      const requested = [...model.options].find(o => o.value === 'coco2017-yolo11n-stability-probe');
+      const requested = [...model.options].find(o => o.value === ${JSON.stringify(detectorId)});
       if (!requested) throw Error('Missing trained engineering checkpoint');
       model.value = requested.value;
       model.dispatchEvent(new Event('change', { bubbles: true }));
-      device.value = 'cpu';
+      device.value = ${JSON.stringify(detectionDevice)};
       device.dispatchEvent(new Event('change', { bubbles: true }));
     })()`);
 
@@ -262,6 +264,9 @@ try {
       10000, 'exported analysis JSON');
     const exported = JSON.parse(readFileSync(join(downloads, saved), 'utf8'));
     assert.equal(exported.schema_version, 1);
+    assert.equal(exported.model.id, detectorId);
+    assert.equal(exported.runtime.device, detectionDevice);
+    await select('[data-analysis-device]', 'cpu');
     assert.equal(exported.frames[0].detections.length, imageBoxes);
 
     await choose(videoFixture);
@@ -292,7 +297,7 @@ try {
     await evaluate("document.querySelector('.studio-action:not(.primary)').click()");
     await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=cancelled]'))"),
       15000, 'video cancellation in the Studio');
-    studio = { imageBoxes, overlay, exported: true, relinkVerified: true, videoFrames, cancellation: true,
+    studio = { detectorId, detectionDevice, imageBoxes, overlay, exported: true, relinkVerified: true, videoFrames, cancellation: true,
       screenshot: join(profile, 'analysis-studio.png') };
 
     async function select(selector, value) {

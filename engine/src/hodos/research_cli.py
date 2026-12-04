@@ -44,6 +44,7 @@ def run(arguments: list[str]) -> int:
     evaluation = commands.add_parser("evaluate")
     evaluation.add_argument("config", type=Path)
     evaluation.add_argument("model")
+    evaluation.add_argument("--save-detections", action="store_true")
     resume = commands.add_parser("resume")
     resume.add_argument("id")
     args = parser.parse_args(arguments)
@@ -89,7 +90,10 @@ def run(arguments: list[str]) -> int:
             )
         case "evaluate":
             result = evaluate(
-                root, TrainingConfig.model_validate_json(args.config.read_bytes()), args.model
+                root,
+                TrainingConfig.model_validate_json(args.config.read_bytes()),
+                args.model,
+                save_detections=args.save_detections,
             )
         case "resume":
             previous = registry.read("experiments", args.id, ExperimentRecord)

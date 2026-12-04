@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.10.1-dev
+
+- Prepared a reproducible 5,000-image COCO enrichment cohort with an unchanged 857-image validation split.
+- Trained a local YOLO11n candidate on CUDA and recorded comparable PR, class and box-size results plus a sealed independent KITTI comparison.
+- Retained the preferred experimental detector after the candidate missed the predefined selection criteria. Verified native CUDA inference with the registered candidate.
+
 ## v0.10.0-dev
 
 - Added a checksum-verifying catalogue audit, a canonical scientific baseline and development error analysis.

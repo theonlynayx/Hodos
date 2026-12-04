@@ -1,0 +1,22 @@
+{
+  "id": "coco2017-yolo11n-v0101-enriched",
+  "dataset_id": "coco2017-road-v0101-enriched",
+  "architecture": "yolo11n",
+  "initialization": "yolo11n-upstream",
+  "epochs": 30,
+  "imgsz": 640,
+  "batch": 16,
+  "device": 0,
+  "workers": 2,
+  "seed": 42,
+  "optimizer": "AdamW",
+  "learning_rate": 0.00025,
+  "patience": 7,
+  "amp": false,
+  "cache_images": false,
+  "preserve_classifier": true,
+  "warmup_epochs": 1,
+  "warmup_bias_lr": 0,
+  "save_period": -1,
+  "kind": "main"
+}

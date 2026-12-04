@@ -16,3 +16,7 @@
 - Project and media paths refer to local drives. Portable copies require relinking when external files are excluded.
 - Archives have per-entry, total-size and entry-count limits. Large research collections can be exported as research summaries with separately retained project evidence.
 - Physical infrastructure, temporal representativeness and local applicability still require independent evidence. The recommendation thresholds remain experimental.
+
+## Phase L detection limits
+
+The enriched detector improved aggregate COCO development AP but did not meet the predeclared person/class recall and precision criteria. The independent KITTI panel covers cars and trucks. Larger camera-separated panels are still needed for vulnerable-road-user confirmation and instance-mask boundary evaluation. See the [controlled detector contrast](../experiments/yolo11n-v0101-enrichment.md).
