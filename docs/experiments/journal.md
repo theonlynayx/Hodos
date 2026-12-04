@@ -43,3 +43,7 @@ The class-enriched cohort retained the frozen development split and replaced 450
 ## Phase M · Instance resolution and geometry
 
 Ran one-epoch CUDA probes at 640 and 768 pixels and a 16-epoch controlled arm at 640. Kept the 512-trained checkpoint after the candidate missed recall guardrails. Replayed exact versus contour masks at fixed weights and corrected the sealed KITTI scoring decoder using the unchanged prediction files. The [experiment record](yolo11n-v0102-instance-refinement.md) preserves denominators, results and independent panel limits.
+
+## Phase N · Road and sidewalk refinement
+
+The weighted transfer candidate met the preregistered development and reserved IoU criteria. Reserved sidewalk-to-road substitutions increased from 18.31% to 31.24%. The matched weighting contrast had an uncertain sidewalk IoU increment. The [experiment record](segformer-b0-v0103-infrastructure.md) archives the frozen evidence and downstream descriptive differences.

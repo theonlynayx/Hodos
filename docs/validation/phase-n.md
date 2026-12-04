@@ -1,0 +1,15 @@
+# Phase N · Urban infrastructure segmentation refinement
+
+| Gate | State | Evidence |
+| --- | --- | --- |
+| A · Baseline and taxonomy | PASS | Recovered 21,957 sidewalk-to-road errors out of 70,207 development sidewalk pixels. Verified frozen split, input-mask alignment, source conversion and void behavior. Preserved separate infrastructure geometry and unsupported states. |
+| B · Controlled local training | PASS | Trained both transfer arms on CUDA with 570 actual optimizer updates each. Verified encoder-only transfer, fresh segmentation head, weighted versus unweighted settings, resource samples and reloadable checkpoints. |
+| C · Scientific evaluation | PASS | Completed three development comparisons and one sealed paired confirmation on 20 scenes. Weighted transfer met the road and sidewalk IoU criteria. The reserved split revealed a regression in sidewalk-to-road confusion. Runtime promotion remains pending owner approval. |
+| D · Downstream and native integration | PASS | CUDA SegFormer export and source-aligned overlay verified under Tauri/WebView2. The CUDA scene replay exercised both semantic checkpoints through fusion, ByteTrack, Analytics and Risk. Verified native geography and reopened a restored project. Historical scene persisted with its original digest. |
+| E · Engineering and documentation | PASS | 101 Python, eight frontend and two Rust tests. Static checks, desktop build and strict MkDocs passed. The scientific journals, cards, manifests and SHA-256 evidence index are current. |
+
+Actual CUDA readiness was established by a synchronized tensor calculation returning 14 on the RTX 5070 Laptop GPU with PyTorch 2.8.0+cu128. The initial GPU reading showed 7,891 MiB free of 8,151 MiB. The final free-space reading exceeded 92 GiB. The two runs remained within the per-arm time, GPU and disk budgets.
+
+The native candidate analyzed the licensed Paris still on CUDA in 2.63 s including job startup and result delivery. Its exported 96 × 40 indexed mask included road and sidewalk and the displayed overlay aligned with the image. Visual inspection showed coarse edges and a limited sidewalk boundary on parts of the still. The full native suite also verified version 3 CUDA scene export, temporal alignment, Analytics, Risk and project persistence. A fresh Tauri/WebView2 process reopened the restored project. The controlled scene replay holds assessment weights fixed. Overall SRRI and DQI retained partial states and the interaction dimension remained unavailable.
+
+Restricted data, weights, raw predictions, scientific manifests and native proof artifacts remain under `artifacts/refinement/v0.10.3/`, `artifacts/experiments/` and the registered initialization and source paths. The [experiment record](../experiments/segformer-b0-v0103-infrastructure.md) details all model comparisons and denominators. [Source review](../datasets/refinement-sources.md) records the current external access gaps. There are no new operational infrastructure classes and no local Jinju performance finding.

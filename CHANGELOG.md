@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.10.3-dev
+
+- Trained matched SegFormer B0 transfer arms on CUDA with and without capped class weighting. Selected the weighted arm on development and verified the aggregate road and sidewalk IoU gains on reserved KITTI.
+- Added paired directional confusion, boundary, small-component and narrow-region scoring with frozen checkpoint and panel evidence. Documented the independent increase in sidewalk-to-road substitutions.
+- Verified native CUDA semantic export and overlay, downstream analytics and assessment, and historical project compatibility. Kept the candidate an explicit experimental option.
+
 ## v0.10.2-dev
 
 - Ran a controlled 640-pixel YOLO11n-seg training experiment and an independent 20-scene KITTI instance comparison. Retained the preferred 512-trained checkpoint after vulnerable-class and small-object regressions.

@@ -14,6 +14,7 @@ const projectRestart = process.env.HODOS_NATIVE_PROJECT_RESTART;
 const detectorId = process.env.HODOS_NATIVE_DETECTOR ?? 'coco2017-yolo11n-stability-probe';
 const detectionDevice = process.env.HODOS_NATIVE_DETECTOR ? 'cuda' : 'cpu';
 const maskDevice = process.env.HODOS_NATIVE_CUDA_MASKS === '1' ? 'cuda' : 'cpu';
+const semanticId = process.env.HODOS_NATIVE_SEMANTIC ?? 'kitti-segformer-b0-main';
 const expectedOrigin = 'http://tauri.localhost';
 assert.equal(process.platform, 'win32', 'This check requires an interactive Windows session.');
 assert.ok(existsSync(executable), 'Build the embedded desktop with node scripts/hodos.mjs check.');
@@ -166,7 +167,7 @@ try {
   assert.equal(visible.origin, expectedOrigin);
   assert.match(visible.engine, /\bconnected\b/);
   assert.ok(visible.capabilityRows >= 6);
-  assert.equal(visible.version, '0.10.2.dev0');
+  assert.equal(visible.version, '0.10.3.dev0');
   const shot = await message('Page.captureScreenshot', { format: 'png' });
   writeFileSync(join(profile, 'hodos.png'), Buffer.from(shot.data, 'base64'));
 
@@ -432,16 +433,36 @@ try {
       assert.ok(rasterAlignment.interior > 0);
       assert.ok(rasterAlignment.missing / rasterAlignment.interior < 0.01);
       assert.ok(rasterAlignment.outside / rasterAlignment.interior < 0.01);
-      await select('[data-analysis-device]', 'cpu');
-      await configure('semantic', 'kitti-segformer-b0-main');
+      await configure('semantic', semanticId);
+      await select('[data-analysis-device]', maskDevice);
+      const semanticStarted = performance.now();
       await start();
       await until(() => evaluate("Boolean(document.querySelector('[data-analysis-status=completed]') && document.querySelector('.studio-semantic-overlay')?.naturalWidth > 0)"),
         60_000, 'native semantic mask from trained SegFormer');
+      const semanticSeconds = (performance.now() - semanticStarted) / 1000;
+      const semanticAlignment = await evaluate(`(() => {
+        const source = document.querySelector('.studio-media img:not(.studio-semantic-overlay)').getBoundingClientRect();
+        const overlay = document.querySelector('.studio-semantic-overlay').getBoundingClientRect();
+        return ['left', 'top', 'width', 'height'].every(key => Math.abs(source[key] - overlay[key]) < 2);
+      })()`);
+      assert.equal(semanticAlignment, true);
+      const beforeSemanticExport = new Set(readdirSync(downloads));
+      await evaluate("document.querySelector('.studio-review .icon-button').click()");
+      const semanticFile = await until(
+        () => readdirSync(downloads).find((file) => file.endsWith('.json') && !beforeSemanticExport.has(file)),
+        10000, 'exported semantic analysis',
+      );
+      const semanticExport = JSON.parse(readFileSync(join(downloads, semanticFile), 'utf8'));
+      assert.equal(semanticExport.runtime.device, maskDevice);
+      assert.equal(semanticExport.model.id, semanticId);
+      assert.equal(semanticExport.frames[0].semantic.encoding, 'indexed-png-base64');
+      assert.ok(semanticExport.frames[0].semantic.observed_canonical_ids.length > 0);
       const semanticShot = await message('Page.captureScreenshot', { format: 'png' });
       writeFileSync(join(profile, 'semantic.png'), Buffer.from(semanticShot.data, 'base64'));
       studio = { ...studio, trackedIdentities: rows, geometry: 2, instanceMasks: true,
         maskDevice, masks: masks.length, rasterAlignment, maskSeconds, instanceFile,
-        semanticMasks: true, phaseEOutput: profile };
+        semanticMasks: true, semanticId, semanticFile, semanticSeconds, semanticAlignment,
+        phaseEOutput: profile };
 
       await configure('scene', 'coco2017-yolo11n-seg-main');
       await select('[data-analysis-device]', maskDevice);

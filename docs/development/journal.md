@@ -48,3 +48,7 @@ The owner's power-mode correction restored the existing RTX 5070 environment. Ve
 ## Phase M · Instance raster and CUDA verification
 
 Added a bounded row-run raster alongside instance contours and rendered it in Studio. Native WebView2 checked exported grid alignment, overlapping cells and project reopening, and the historical contour-only scene retained its original fingerprint. Four geometry and compatibility fixtures plus one KITTI encoding fixture cover the new paths. See the [acceptance report](../validation/phase-m.md).
+
+## Phase N · Semantic refinement runtime verification
+
+Added verified safetensors encoder transfer and a same-controls class-weighting contrast. Candidate held-out IoU is carried into scene provenance with its scope. Windows verified CUDA semantic rendering, export, scene alignment and project reopening. See the [acceptance report](../validation/phase-n.md).

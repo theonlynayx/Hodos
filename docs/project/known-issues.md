@@ -24,3 +24,7 @@ The enriched detector improved aggregate COCO development AP but did not meet th
 ## Phase M instance mask limits
 
 Predicted topology survives serialization and rendering at the prediction grid resolution. Disjoint polygons and holes remain limited by the stock single-polygon training targets. The 640-pixel model lost bicycle, motorcycle and truck recall under the selection rule. The 20-image KITTI mask check supports a narrow comparison dominated by cars. The Shibuya replay documents observed scene differences with no ground-truth accuracy estimate. See the [instance refinement record](../experiments/yolo11n-v0102-instance-refinement.md).
+
+## Phase N infrastructure limits
+
+The transfer candidate improved sidewalk IoU on reserved KITTI while increasing sidewalk pixels labeled as road from 18.31% to 31.24%. Narrow sidewalk performance varies by split and class weighting. Human labels for pedestrian-to-surface relations, continuity and obstructions remain unavailable in the demonstration. Crosswalk center and markings, curbs and protective barriers remain unsupported. The candidate is available for explicit research use pending owner approval for runtime promotion. See the [SegFormer refinement evidence](../experiments/segformer-b0-v0103-infrastructure.md).

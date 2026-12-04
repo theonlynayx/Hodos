@@ -17,7 +17,7 @@ Dates are in December 2026, Korea time. Track actual outcomes in [STATUS.md](STA
 | v0.10.0-dev | Before refinement | Scientific audit and dataset preparation |
 | v0.10.1-dev | After audit | YOLO11n object detection refinement |
 | v0.10.2-dev | After detection | [Instance segmentation refinement accepted](docs/validation/phase-m.md) |
-| v0.10.3-dev | After instance segmentation | Infrastructure segmentation refinement |
+| v0.10.3-dev | After instance segmentation | [Infrastructure segmentation refinement accepted](docs/validation/phase-n.md) |
 | v0.10.4-dev | Before release candidates | ByteTrack refinement and integrated scientific validation |
 | v1.0.0-rc.1 | Dec 14 | Scientific validation using independent, rights-cleared public road scenes |
 | v1.0.0-rc.2 | Dec 15 | Final acceptance |
@@ -30,3 +30,5 @@ v0.9.0-dev integrated saved scenes, geographic evidence and assessment in portab
 The Jinju school-road case study follows the generic development milestones. Validate explicitly against study-area observations before reporting performance in Jinju.
 
 For v0.10.3-dev, preserve the frozen KITTI holdout and test sidewalk-versus-road separation first. Compare sidewalk IoU and directional boundary error against the road IoU guardrail. Add thin curbs or markings only when compatible, independently annotated geometry supports a separate evaluation.
+
+For v0.10.4-dev, hold both perception sources and the line geometry fixed during ByteTrack development. Use stationary MOT17-09 to examine ID switches and passage errors, preserve MOT17-04 for locked confirmation, and add independently reviewed, camera-separated road clips before broadening counting or pedestrian-surface claims.

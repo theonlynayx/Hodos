@@ -1,6 +1,6 @@
 [package]
 name = "hodos"
-version = "0.10.2-dev"
+version = "0.10.3-dev"
 description = "Hodos desktop application"
 edition = "2021"
 

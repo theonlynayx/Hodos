@@ -1,0 +1,12 @@
+{
+  "id": "kitti-segformer-b0-v0103-transfer",
+  "epochs": 30,
+  "width": 384,
+  "height": 160,
+  "batch": 8,
+  "learning_rate": 0.0006,
+  "seed": 42,
+  "development_only": true,
+  "encoder_sha256": "6618d4242d4809ad0eb72e036293ed70c776a847565119defb66c84c293afa6a",
+  "class_weighting": true
+}

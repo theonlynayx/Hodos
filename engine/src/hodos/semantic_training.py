@@ -41,6 +41,9 @@ class SemanticConfig(BaseModel):
     seed: int = 42
     learning_rate: float = Field(default=0.0006, gt=0, le=0.01)
     pilot: bool = False
+    development_only: bool = False
+    class_weighting: bool = True
+    encoder_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
 
     _id = field_validator("id")(identifier)
 
@@ -53,6 +56,8 @@ def scores_from_confusion(matrix, classes=SUPPORTED) -> dict:
     per_class = {
         name: {
             "iou": float(true[i] / union[i]) if pixels[i] else None,
+            "precision": float(true[i] / predictions[i]) if predictions[i] else None,
+            "recall": float(true[i] / pixels[i]) if pixels[i] else None,
             "ground_truth_pixels": int(pixels[i]),
             "predicted_pixels": int(predictions[i]),
             "target_coverage": float(pixels[i] / pixels.sum()) if pixels.sum() else 0.0,
@@ -79,6 +84,25 @@ def load_examples(root, rows, config, torch):
             target = np.array(label.resize(size, Image.Resampling.NEAREST), dtype=np.uint8)
             examples.append((pixels, torch.from_numpy(target)))
     return torch.stack([item[0] for item in examples]), torch.stack([item[1] for item in examples])
+
+
+def initialize_encoder(root: Path, model, digest: str, seed: int) -> dict:
+    """Load a tensor-only, digest-addressed encoder with a fresh task head."""
+    path = root / "artifacts/initialization" / f"segformer-encoder-{digest}.safetensors"
+    verify_hash(path, digest)
+    provenance = json.loads(path.with_suffix(".json").read_bytes())
+    if provenance["encoder_sha256"] != digest:
+        raise ValueError("Wrong semantic encoder provenance")
+    tensors = import_module("safetensors.torch").load_file(str(path), device="cpu")
+    model.segformer.encoder.load_state_dict(tensors, strict=True)
+    return {
+        "mode": "encoder_transfer",
+        "head_seed": seed,
+        "provenance": provenance,
+        "transferred_elements": sum(t.numel() for t in tensors.values()),
+        "fresh_head_elements": sum(t.numel() for t in model.decode_head.parameters()),
+        "trainable_elements": sum(t.numel() for t in model.parameters() if t.requires_grad),
+    }
 
 
 def evaluate_pixels(torch, model, examples, batch):
@@ -154,7 +178,7 @@ def train_locked(
             ("val", 12 if config.pilot else None),
             ("test", None),
         )
-        if split != "test" or not config.pilot
+        if split != "test" or not (config.pilot or config.development_only)
     }
     directory = root / "artifacts/experiments" / config.id
     best, last = directory / "best.pt", directory / "last.pt"
@@ -164,7 +188,7 @@ def train_locked(
         record = registry.read("experiments", config.id, ExperimentRecord)
         if (
             record.status == "completed"
-            or record.configuration != config.model_dump()
+            or SemanticConfig.model_validate(record.configuration) != config
             or record.manifest_sha256 != dataset.checksums["manifest"]
         ):
             raise ValueError("Cannot resume with a changed dataset, configuration or completed run")
@@ -208,10 +232,13 @@ def train_locked(
             log=(directory / "console.log").relative_to(root).as_posix(),
             limitations=[
                 *dataset.limitations,
-                "Fixed resized pixel grid and random initialization.",
+                "Fixed resized pixel grid.",
             ],
         )
-    model = make_model().cuda()
+    model = make_model()
+    if saved is None and config.encoder_sha256 is not None:
+        record.initialization = initialize_encoder(root, model, config.encoder_sha256, config.seed)
+    model = model.cuda()
     optimizer = torch.optim.AdamW(model.parameters(), lr=config.learning_rate)
     if saved is not None:
         model.load_state_dict(saved["model"], strict=True)
@@ -224,7 +251,12 @@ def train_locked(
     history = list(record.observations.get("history", []))
     train_images, train_masks = prepared["train"]
     counts = torch.bincount(train_masks.long().flatten(), minlength=256)[: len(SUPPORTED)].float()
-    weights = ((counts.max() / counts.clamp_min(1)) ** 0.35).clamp(max=8).cuda()
+    weights = ((counts.max() / counts.clamp_min(1)) ** 0.35).clamp(max=8)
+    record.observations.update(
+        training_class_pixels=counts.int().tolist(),
+        loss_weights=weights.tolist() if config.class_weighting else None,
+    )
+    weights = weights.cuda() if config.class_weighting else None
 
     def checkpoint(path, payload):
         temporary = path.with_suffix(".partial")
@@ -308,7 +340,7 @@ def train_locked(
         model.load_state_dict(pack["model"], strict=True)
         val = evaluate_pixels(torch, model, prepared["val"], config.batch)
         report = {"validation": val}
-        if not config.pilot:
+        if "test" in prepared:
             test = evaluate_pixels(torch, model, prepared["test"], config.batch)
             majority = np.argmax(counts.numpy())
             truth = np.asarray(test["confusion_matrix"]).sum(axis=1)
@@ -337,6 +369,7 @@ def train_locked(
         record.observations.update(
             {
                 "best_epoch": pack["epoch"],
+                "parameter_max_abs_delta": (first.detach().cpu() - original).abs().max().item(),
                 "elapsed_seconds": perf_counter() - started,
                 "torch_peak_allocated_bytes": torch.cuda.max_memory_allocated(),
                 "torch_peak_reserved_bytes": torch.cuda.max_memory_reserved(),
@@ -366,7 +399,11 @@ def train_locked(
                 initialization=record.initialization,
                 status="pilot_trained" if config.pilot else "evaluated",
                 evaluation_status="evaluated",
-                license="Local research checkpoint; KITTI usage terms apply",
+                license=(
+                    "Local research checkpoint; KITTI and NVIDIA SegFormer terms apply"
+                    if config.encoder_sha256
+                    else "Local research checkpoint; KITTI usage terms apply"
+                ),
                 restrictions=f"Noncommercial research on taxonomy {TAXONOMY}.",
                 metrics=record.metrics,
                 limitations=record.limitations,

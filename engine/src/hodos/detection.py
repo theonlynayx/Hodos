@@ -453,13 +453,22 @@ def analyze(
         info = {"python": python_version(), "device": config.device}
         for role, (adapter, active_model, weight, taxonomy) in specs.items():
             metrics = active_model.metrics
-            scope = (
-                "KITTI semantic held-out test; per-class IoU has class-dependent support"
-                if role == "semantic"
-                else "COCO development validation; experimental checkpoint"
-            )
-            if role == "semantic" and active_model.id == "kitti-segformer-b0-main":
-                metrics = metrics | {"road_iou": 0.7607, "sidewalk_iou": 0.2675}
+            scope = "COCO development validation; experimental checkpoint"
+            if role == "semantic":
+                scope = "KITTI semantic development validation"
+                if active_model.id == "kitti-segformer-b0-main":
+                    metrics = metrics | {"road_iou": 0.7607, "sidewalk_iou": 0.2675}
+                    scope = (
+                        "KITTI semantic held-out test; per-class IoU has class-dependent support"
+                    )
+                elif {"test_road_iou", "test_sidewalk_iou"} <= metrics.keys():
+                    metrics = metrics | {
+                        "road_iou": metrics["test_road_iou"],
+                        "sidewalk_iou": metrics["test_sidewalk_iou"],
+                    }
+                    scope = (
+                        "KITTI semantic held-out test; per-class IoU has class-dependent support"
+                    )
             provenance[role] = SceneModel(
                 **model_snapshot(active_model).model_dump(),
                 limits=active_model.limitations,
