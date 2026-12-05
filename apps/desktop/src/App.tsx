@@ -1,10 +1,11 @@
 import { RecentProjects } from './RecentProjects';
-import { WorkspaceNotice, WorkspaceTitle } from './WorkspaceUI';
+import { ViewTabs, WorkspaceNotice, WorkspaceTitle } from './WorkspaceUI';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AnalysisStudio } from './AnalysisStudio';
 import { AnalyticsWorkspace } from './AnalyticsWorkspace';
 import { RiskWorkspace } from './RiskWorkspace';
 import { ModelLab } from './ModelLab';
+import { useMediaPreview } from './MediaThumbnail';
 import { GeographySettings } from './GeographySettings';
 import { AnnotationWorkspace } from './AnnotationWorkspace';
 import {
@@ -20,8 +21,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
-  ArrowUpRight,
-  ChevronLeft,
+  Archive,
   ChevronRight,
   Clapperboard,
   FlaskConical,
@@ -32,6 +32,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   RefreshCw,
+  Play,
+  Plus,
+  BookOpen,
   ScanLine,
   Settings,
   ShieldAlert,
@@ -61,11 +64,33 @@ const items = [
 
 type Page = (typeof items)[number]['id'];
 
-const links = [
-  { page: 'project', text: 'projectStep', icon: FolderOpen },
-  { page: 'media', text: 'mediaStep', icon: Clapperboard },
-  { page: 'models', text: 'modelsStep', icon: FlaskConical },
+const quickAccess = items.filter(({ id }) => !['home', 'project', 'settings'].includes(id));
+const settingsSections = [
+  { id: 'preferences', icon: Settings },
+  { id: 'theme', icon: House },
+  { id: 'map', icon: Map },
+  { id: 'engine', icon: Gauge },
 ] as const;
+
+function ProjectHeroImage({ projectId }: { projectId: string }) {
+  const [asset, setAsset] = useState<ProjectMedia>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void projectRequest<ProjectMedia[]>('current/media', controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setAsset(rows.find(({ state }) => state === 'verified'));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [projectId]);
+  const preview = useMediaPreview(asset, true);
+  return preview && asset ? (
+    <figure className="hero-image">
+      <img src={preview} alt="" />
+      <figcaption>{asset.name}</figcaption>
+    </figure>
+  ) : null;
+}
 
 function CapabilitiesList({ data }: { data: Capabilities }) {
   const { t, i18n } = useTranslation();
@@ -177,6 +202,10 @@ export function App() {
   const [createRequested, setCreateRequested] = useState(false);
   const [homeBusy, setHomeBusy] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [labView, setLabView] = useState<'models' | 'labAnnotations' | 'engine'>('models');
+  const [settingsView, setSettingsView] =
+    useState<(typeof settingsSections)[number]['id']>('preferences');
+  const [settingsQuery, setSettingsQuery] = useState('');
   const [theme, setTheme] = useState<Theme>(getTheme);
   const [language, setLanguage] = useState<Language>(getLanguage);
   const { state, refresh } = useEngine();
@@ -264,6 +293,14 @@ export function App() {
     }
   }
   const ActiveIcon = items.find((item) => item.id === page)?.icon ?? House;
+  const heading = (
+    <WorkspaceTitle
+      icon={<ActiveIcon size={32} strokeWidth={1.65} />}
+      description={t(`workspaceDescription_${page}`)}
+    >
+      {t(page)}
+    </WorkspaceTitle>
+  );
 
   useEffect(() => applyTheme(theme), [theme]);
   useEffect(() => {
@@ -272,14 +309,17 @@ export function App() {
   }, [language, i18n]);
 
   return (
-    <div className={`desktop ${collapsed ? 'collapsed' : ''}`}>
+    <div className={`desktop ${collapsed ? 'collapsed' : ''}`} data-page={page}>
       <a className="skip-workspace" href="#workspace-main">
         {t('skipWorkspace')}
       </a>
       <aside className="sidebar">
         <div className="brand">
-          <img src="/hodos-mark.png" alt="" width="32" height="32" />
-          <span>Hodos</span>
+          <img src="/hodos-mark.png" alt="" width="42" height="42" />
+          <div>
+            <span>Hodos</span>
+            <small>{t('tagline')}</small>
+          </div>
         </div>
         <div className="sidebar-body">
           <p className="sidebar-label">{t('workspace')}</p>
@@ -305,6 +345,16 @@ export function App() {
             ))}
           </nav>
         </div>
+        {projectState?.current && (
+          <button className="sidebar-project" type="button" onClick={() => setPage('project')}>
+            <FolderOpen size={19} aria-hidden="true" />
+            <span>
+              <small>{t('recentActive')}</small>
+              <strong>{projectState.current.metadata.name}</strong>
+            </span>
+            <ChevronRight size={14} aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           className="collapse-button"
@@ -324,14 +374,12 @@ export function App() {
               <button
                 type="button"
                 className="icon-button"
-                aria-label={t('home')}
-                onClick={() => setPage('home')}
+                aria-label={t('project')}
+                onClick={() => setPage('project')}
               >
-                <ChevronLeft size={18} />
+                <FolderOpen size={17} />
               </button>
             )}
-            <ActiveIcon size={17} strokeWidth={1.7} />
-            <span>{t(page)}</span>
             {projectState?.current ? (
               <button
                 className="geo-action"
@@ -344,6 +392,8 @@ export function App() {
             ) : (
               <span className="workspace-context muted">{t('workspaceScratch')}</span>
             )}
+            <ChevronRight size={13} aria-hidden="true" />
+            <span>{t(page)}</span>
             {roadContext?.site && ['map', 'recommendations'].includes(page) && (
               <span className="workspace-context muted">
                 {projectState?.current?.sites.find(({ id }) => id === roadContext.site)?.label}
@@ -357,12 +407,17 @@ export function App() {
           {page === 'home' && (
             <>
               <section className="hero">
+                <div className="hero-mark" aria-hidden="true">
+                  <img src="/hodos-mark.png" alt="" />
+                </div>
                 <div className="hero-text">
-                  <p className="eyebrow">{t('context')}</p>
                   <h1>{t('title')}</h1>
                   <p className="tagline">{t('tagline')}</p>
                   <p className="hero-description">{t('heroText')}</p>
                 </div>
+                {projectState?.current && (
+                  <ProjectHeroImage key={scope} projectId={projectState.current.id} />
+                )}
               </section>
               <div className="analytics-controls home-project-actions">
                 <button
@@ -374,7 +429,7 @@ export function App() {
                     setPage('project');
                   }}
                 >
-                  {t('projectCreate')}
+                  <Plus size={23} aria-hidden="true" /> {t('projectCreate')}
                 </button>
                 <button
                   type="button"
@@ -382,7 +437,7 @@ export function App() {
                   disabled={homeBusy}
                   onClick={() => void pickOnHome('manifest')}
                 >
-                  {t('projectOpen')}
+                  <FolderOpen size={23} aria-hidden="true" /> {t('projectOpen')}
                 </button>
                 <button
                   type="button"
@@ -390,7 +445,7 @@ export function App() {
                   disabled={homeBusy}
                   onClick={() => void pickOnHome('archive')}
                 >
-                  {t('projectImport')}
+                  <Archive size={23} aria-hidden="true" /> {t('projectImport')}
                 </button>
                 {projectState?.current && (
                   <button
@@ -401,99 +456,168 @@ export function App() {
                       setPage('project');
                     }}
                   >
-                    {t('recentActive')} · {projectState.current.metadata.name}
+                    <Play size={23} aria-hidden="true" /> {t('recentActive')} ·{' '}
+                    {projectState.current.metadata.name}
                   </button>
                 )}
               </div>
               {projectError && <WorkspaceNotice error>{t(projectError)}</WorkspaceNotice>}
               {projectState?.warning && <p role="alert">{t(projectState.warning)}</p>}
-              <RecentProjects
-                rows={projectState?.recent ?? []}
-                active={projectState?.current?.path}
-                onOpen={openRecent}
-                onUpdate={updateProject}
-              />
-              <div className="home-columns">
+              <div className="home-dashboard">
+                <RecentProjects
+                  rows={projectState?.recent ?? []}
+                  active={projectState?.current?.path}
+                  onOpen={openRecent}
+                  onUpdate={updateProject}
+                />
                 <section className="panel" aria-labelledby="workflow-heading">
                   <div className="panel-heading">
                     <h2 id="workflow-heading">{t('workflow')}</h2>
                   </div>
                   <ul className="workflow-list">
-                    {links.map(({ page: target, text, icon: Icon }) => (
+                    {quickAccess.map(({ id: target, icon: Icon }) => (
                       <li key={target}>
-                        <button type="button" onClick={() => setPage(target)}>
+                        <button
+                          type="button"
+                          aria-label={t('quickOpen', { workspace: t(target) })}
+                          onClick={() => setPage(target)}
+                        >
                           <span className="workflow-icon">
                             <Icon size={19} />
                           </span>
-                          <span className="workflow-text">{t(text)}</span>
-                          <ArrowUpRight size={16} />
+                          <span className="workflow-text">{t(target)}</span>
                         </button>
                       </li>
                     ))}
                   </ul>
                 </section>
-                <Diagnostics state={state} refresh={refresh} />
+                <aside className="home-status">
+                  <Diagnostics state={state} refresh={refresh} />
+                  <section className="panel">
+                    <h2>
+                      <BookOpen size={17} aria-hidden="true" /> {t('documentation')}
+                    </h2>
+                    <a
+                      href="https://github.com/theonlynayx/Hodos/tree/dev/docs/user-guide"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {t('userGuide')}
+                    </a>
+                  </section>
+                </aside>
               </div>
             </>
           )}
 
           {page === 'settings' && (
             <>
-              <WorkspaceTitle>{t('settings')}</WorkspaceTitle>
-              <div className="home-columns">
-                <section className="panel">
-                  <div className="panel-heading">
-                    <h2>{t('preferences')}</h2>
-                  </div>
-                  <div className="preference">
-                    <label htmlFor="language">{t('language')}</label>
-                    <select
-                      id="language"
-                      value={language}
-                      onChange={(event) => setLanguage(event.target.value as Language)}
-                    >
-                      {languages.map((option) => (
-                        <option key={option} value={option}>
-                          {t(`language_${option}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="preference">
-                    <label htmlFor="theme">{t('theme')}</label>
-                    <select
-                      id="theme"
-                      value={theme}
-                      onChange={(event) => setTheme(event.target.value as Theme)}
-                    >
-                      {themes.map((option) => (
-                        <option key={option} value={option}>
-                          {t(option)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <GeographySettings />
-                </section>
-                <Diagnostics state={state} refresh={refresh} />
+              {heading}
+              <div className="settings-layout">
+                <nav className="settings-nav" aria-label={t('settings')}>
+                  <input
+                    type="search"
+                    value={settingsQuery}
+                    onChange={(event) => setSettingsQuery(event.target.value)}
+                    aria-label={t('searchSettings')}
+                    placeholder={t('searchSettings')}
+                  />
+                  {settingsSections
+                    .filter(({ id }) =>
+                      t(id)
+                        .toLocaleLowerCase(i18n.language)
+                        .includes(settingsQuery.trim().toLocaleLowerCase(i18n.language)),
+                    )
+                    .map(({ id, icon: Icon }) => (
+                      <button
+                        className="panel"
+                        key={id}
+                        type="button"
+                        aria-current={settingsView === id ? 'true' : undefined}
+                        onClick={() => setSettingsView(id)}
+                      >
+                        <Icon size={21} />
+                        {t(id)}
+                      </button>
+                    ))}
+                </nav>
+                <div className="settings-panels">
+                  {settingsView === 'preferences' && (
+                    <section className="panel">
+                      <h2>{t('preferences')}</h2>
+                      <div className="preference">
+                        <label htmlFor="language">{t('language')}</label>
+                        <select
+                          id="language"
+                          value={language}
+                          onChange={(event) => setLanguage(event.target.value as Language)}
+                        >
+                          {languages.map((option) => (
+                            <option key={option} value={option}>
+                              {t(`language_${option}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </section>
+                  )}
+                  {(settingsView === 'preferences' || settingsView === 'theme') && (
+                    <section className="panel">
+                      <h2>{t('theme')}</h2>
+                      <div className="preference">
+                        <label htmlFor="theme">{t('theme')}</label>
+                        <select
+                          id="theme"
+                          value={theme}
+                          onChange={(event) => setTheme(event.target.value as Theme)}
+                        >
+                          {themes.map((option) => (
+                            <option key={option} value={option}>
+                              {t(option)}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </section>
+                  )}
+                  {settingsView === 'map' && (
+                    <section className="panel">
+                      <h2>{t('map')}</h2>
+                      <GeographySettings />
+                    </section>
+                  )}
+                  {settingsView === 'engine' && <Diagnostics state={state} refresh={refresh} />}
+                </div>
               </div>
             </>
           )}
 
           {page === 'models' && (
             <>
-              <WorkspaceTitle>{t('models')}</WorkspaceTitle>
-              <AnnotationWorkspace key={scope} projectId={projectState?.current?.id ?? null} />
-              <div className="home-columns">
-                <ModelLab />
-                <Diagnostics state={state} refresh={refresh} />
+              {heading}
+              <ViewTabs
+                tabs={(['models', 'labAnnotations', 'engine'] as const).map((value) => ({
+                  value,
+                  label: t(value),
+                }))}
+                value={labView}
+                onChange={setLabView}
+                label={t('models')}
+                panel="lab-view"
+              />
+              <div id="lab-view" role="tabpanel" aria-labelledby={`lab-view-${labView}`}>
+                {labView === 'models' && <ModelLab />}
+                {labView === 'labAnnotations' && (
+                  <AnnotationWorkspace key={scope} projectId={projectState?.current?.id ?? null} />
+                )}
+                {labView === 'engine' && <Diagnostics state={state} refresh={refresh} />}
               </div>
             </>
           )}
 
           {page === 'studio' && (
             <>
-              <WorkspaceTitle>{t('studio')}</WorkspaceTitle>
+              {heading}
               <AnalysisStudio
                 key={scope + ':' + (selectedMedia?.id ?? '')}
                 onMediaSelect={(media) => {
@@ -523,19 +647,19 @@ export function App() {
           )}
           {page === 'analytics' && (
             <>
-              <WorkspaceTitle>{t('analytics')}</WorkspaceTitle>
+              {heading}
               <AnalyticsWorkspace key={scope} initialJob={sceneId} onSceneChange={setSceneId} />
             </>
           )}
           {page === 'risk' && (
             <>
-              <WorkspaceTitle>{t('risk')}</WorkspaceTitle>
+              {heading}
               <RiskWorkspace key={scope} initialJob={sceneId} onSceneChange={setSceneId} />
             </>
           )}
           {page === 'map' && (
             <>
-              <WorkspaceTitle>{t('map')}</WorkspaceTitle>
+              {heading}
               <Suspense fallback={<WorkspaceNotice>{t('geoLoading')}</WorkspaceNotice>}>
                 <SpatialWorkspace
                   key={scope}
@@ -563,7 +687,7 @@ export function App() {
           )}
           {page === 'project' && (
             <>
-              <WorkspaceTitle>{t('project')}</WorkspaceTitle>
+              {heading}
               <ProjectWorkspace
                 key={scope + (createRequested ? ':create' : '')}
                 createRequested={createRequested}
@@ -581,7 +705,7 @@ export function App() {
           )}
           {page === 'media' && (
             <>
-              <WorkspaceTitle>{t('media')}</WorkspaceTitle>
+              {heading}
               <MediaWorkspace
                 onProject={() => setPage('project')}
                 key={scope}
@@ -598,7 +722,7 @@ export function App() {
           )}
           {page === 'recommendations' && (
             <>
-              <WorkspaceTitle>{t('recommendations')}</WorkspaceTitle>
+              {heading}
               <Suspense fallback={<WorkspaceNotice>{t('geoLoading')}</WorkspaceNotice>}>
                 <RecommendationsWorkspace
                   key={scope}

@@ -2,6 +2,7 @@ import { WorkspaceEmpty } from './WorkspaceUI';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
+import { StudyOverviewMap, type OverviewGeography } from './StudyOverviewMap';
 import {
   body,
   download,
@@ -11,14 +12,17 @@ import {
   type SegmentContext,
 } from './ProjectWorkspace';
 
-type GeographicStudy = {
+type GeographicStudy = Omit<OverviewGeography, 'roads'> & {
   network: { id: string } | null;
   snapshots: Array<{ id: string; acquired_at: string }>;
   roads: {
-    features: Array<{
-      id: string;
-      properties: { osm_way_id: number; length_m: number; osm_tags?: { name?: string } };
-    }>;
+    type: 'FeatureCollection';
+    features: Array<
+      OverviewGeography['roads']['features'][number] & {
+        id: string;
+        properties: { osm_way_id: number; length_m: number; osm_tags?: { name?: string } };
+      }
+    >;
   };
 };
 type Recommendation = {
@@ -201,8 +205,11 @@ export default function RecommendationsWorkspace({
     siteReport ? siteReport.recommendations.filter((item) => item.segment_id === segment) : results
   ).filter((item) => !category || item.category === category);
   return (
-    <div className="analytics-workspace project-workspace" data-recommendations>
-      <section className="panel">
+    <div
+      className="analytics-workspace project-workspace recommendation-layout"
+      data-recommendations
+    >
+      <section className="panel recommendation-toolbar">
         <p className="muted">{t('recommendationScope')}</p>
         {!sites.length && <p>{t('recommendationNoSites')}</p>}
         <div className="analytics-controls">
@@ -359,6 +366,12 @@ export default function RecommendationsWorkspace({
         {error && <p role="alert">{t(error, { defaultValue: t('request_failed') })}</p>}
         {ready && !shown.length && <p role="status">{t('recommendationNoMatch')}</p>}
       </section>
+      {study && (
+        <section className="panel recommendation-map">
+          <h2>{t('map')}</h2>
+          <StudyOverviewMap data={study} selected={segment} />
+        </section>
+      )}
       {siteReport && (
         <section className="panel" data-rec-site-report>
           <h2>{t('recommendationSiteCoverage')}</h2>
@@ -401,76 +414,83 @@ export default function RecommendationsWorkspace({
           )}
         </section>
       )}
-      {shown.map((row) => (
-        <section key={row.id} className="panel" data-rec-rule={row.rule}>
-          <h2>
-            {t(`rec_${row.rule}`)} · {t(`rec_${row.state}`)}
-          </h2>
-          <p>{t(`rec_${row.category}`)}</p>
-          <p>{t(`rec_${row.action}`)}</p>
-          <p className="muted">{t(`rec_${row.trigger}`)}</p>
-          {!!row.missing.length && (
-            <p>
-              {t('recommendationMissing')} ·{' '}
-              {row.missing
-                .map((key) =>
-                  t(`geoReason_${key}`, {
-                    defaultValue: t(`riskIndicator_${key}`, { defaultValue: key }),
-                  }),
-                )
-                .join(', ')}
-            </p>
-          )}
-          <details>
-            <summary>{t('recommendationEvidence')}</summary>
-            <p>
-              SRRI ·{' '}
-              {t(`geoState_${row.srri.segment_state}`, { defaultValue: row.srri.segment_state })} ·{' '}
-              {row.srri.bounds?.map(number).join(' – ') ?? t('unknown')}
-            </p>
-            <p>
-              {t('recommendationSources')} · {row.assessments.join(', ') || t('unknown')}
-            </p>
-            <ul>
-              {row.indicators.map((item, index) => (
-                <li key={item.observation + item.id + index}>
-                  {t(`analyticsIndicator_${item.id}`, { defaultValue: item.id })} ·{' '}
-                  {number(item.value ?? item.raw)} {item.unit} ·{' '}
-                  {t(`evidence_${item.state}`, { defaultValue: item.state })}
-                </li>
-              ))}
-            </ul>
-            <ul>
-              {row.observations.map((item) => (
-                <li key={item.id}>
-                  {item.reference} · <code>{item.id}</code>
-                </li>
-              ))}
-            </ul>
-            {Object.keys(row.dqi_components).length > 0 && <p>{t('recommendationQuality')}</p>}
-            <ul>
-              {Object.entries(row.dqi_components).flatMap(([assessment, components]) =>
-                Object.entries(components).map(([key, value]) => (
-                  <li key={assessment + key}>
-                    {t(`riskQuality_${key}`, { defaultValue: key })} · {number(value.score)}
-                  </li>
-                )),
+      {shown.length > 0 && (
+        <div className="recommendation-inspector">
+          {shown.map((row) => (
+            <section key={row.id} className="panel" data-rec-rule={row.rule}>
+              <h2>
+                {t(`rec_${row.rule}`)} · {t(`rec_${row.state}`)}
+              </h2>
+              <p>{t(`rec_${row.category}`)}</p>
+              <p>{t(`rec_${row.action}`)}</p>
+              <p className="muted">{t(`rec_${row.trigger}`)}</p>
+              {!!row.missing.length && (
+                <p>
+                  {t('recommendationMissing')} ·{' '}
+                  {row.missing
+                    .map((key) =>
+                      t(`geoReason_${key}`, {
+                        defaultValue: t(`riskIndicator_${key}`, { defaultValue: key }),
+                      }),
+                    )
+                    .join(', ')}
+                </p>
               )}
-            </ul>
-            <p>
-              {row.geography.attribution} · {row.geography.source} · OSM {row.geography.osm_way_id}
-            </p>
-            <ul>
-              {row.limitations.map((key) => (
-                <li key={key}>{t(`rec_${key}`)}</li>
-              ))}
-            </ul>
-            <p className="muted">
-              {row.version} · <code>{row.id}</code>
-            </p>
-          </details>
-        </section>
-      ))}
+              <details>
+                <summary>{t('recommendationEvidence')}</summary>
+                <p>
+                  SRRI ·{' '}
+                  {t(`geoState_${row.srri.segment_state}`, {
+                    defaultValue: row.srri.segment_state,
+                  })}{' '}
+                  · {row.srri.bounds?.map(number).join(' – ') ?? t('unknown')}
+                </p>
+                <p>
+                  {t('recommendationSources')} · {row.assessments.join(', ') || t('unknown')}
+                </p>
+                <ul>
+                  {row.indicators.map((item, index) => (
+                    <li key={item.observation + item.id + index}>
+                      {t(`analyticsIndicator_${item.id}`, { defaultValue: item.id })} ·{' '}
+                      {number(item.value ?? item.raw)} {item.unit} ·{' '}
+                      {t(`evidence_${item.state}`, { defaultValue: item.state })}
+                    </li>
+                  ))}
+                </ul>
+                <ul>
+                  {row.observations.map((item) => (
+                    <li key={item.id}>
+                      {item.reference} · <code>{item.id}</code>
+                    </li>
+                  ))}
+                </ul>
+                {Object.keys(row.dqi_components).length > 0 && <p>{t('recommendationQuality')}</p>}
+                <ul>
+                  {Object.entries(row.dqi_components).flatMap(([assessment, components]) =>
+                    Object.entries(components).map(([key, value]) => (
+                      <li key={assessment + key}>
+                        {t(`riskQuality_${key}`, { defaultValue: key })} · {number(value.score)}
+                      </li>
+                    )),
+                  )}
+                </ul>
+                <p>
+                  {row.geography.attribution} · {row.geography.source} · OSM{' '}
+                  {row.geography.osm_way_id}
+                </p>
+                <ul>
+                  {row.limitations.map((key) => (
+                    <li key={key}>{t(`rec_${key}`)}</li>
+                  ))}
+                </ul>
+                <p className="muted">
+                  {row.version} · <code>{row.id}</code>
+                </p>
+              </details>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

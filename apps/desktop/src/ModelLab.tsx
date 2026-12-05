@@ -81,6 +81,20 @@ export function ModelLab() {
       )}
       {state.status === 'ready' && (
         <>
+          <dl className="analytics-metrics lab-inventory">
+            <div>
+              <dt>{t('labModels')}</dt>
+              <dd>{state.catalog.models.length}</dd>
+            </div>
+            <div>
+              <dt>{t('labDatasets')}</dt>
+              <dd>{state.catalog.datasets.length}</dd>
+            </div>
+            <div>
+              <dt>{t('labExperiments')}</dt>
+              <dd>{state.catalog.experiments.length}</dd>
+            </div>
+          </dl>
           <label className="studio-field">
             {t('labCollection')}
             <select

@@ -490,47 +490,14 @@ export function RiskWorkspace({
                 {t('riskDrivers')} · {report.priority_drivers.map(indicator).join(', ')}
               </p>
             )}
-            {dims.map((dim) => {
-              const score = report.dimensions[dim];
-              const missing = report.contributions.filter(
-                (item) => item.dimension === dim && report.missing_indicators.includes(item.id),
-              );
-              return (
-                <div className="risk-dimension" data-risk-dimension-state={score.state} key={dim}>
-                  <strong>{t('riskDim_' + dim)}</strong>
-                  <span>
-                    {state(score.state)} · {t('riskAvailableWeight')}{' '}
-                    {number(score.available_weight * 100)} %
-                  </span>
-                  <span>
-                    {t('riskScore')}{' '}
-                    {score.value === null ? t('riskState_unavailable') : number(score.value)}
-                  </span>
-                  {score.available_weight > 0 && (
-                    <span data-risk-known-points>
-                      {t('riskKnownPoints')} {number(report.dimension_contributions[dim])}
-                    </span>
-                  )}
-                  <span>
-                    {t('riskBounds')} {number(score.lower)}–{number(score.upper)}
-                  </span>
-                  {missing.length > 0 && (
-                    <span className="muted">
-                      {t('riskMissing')} ·{' '}
-                      {missing
-                        .map((item) => `${indicator(item.id)} (${state(item.state)})`)
-                        .join(', ')}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-            <button data-risk-export="json" type="button" onClick={() => void download(false)}>
-              JSON
-            </button>{' '}
-            <button data-risk-export="csv" type="button" onClick={() => void download(true)}>
-              CSV
-            </button>
+            <div className="analytics-controls">
+              <button data-risk-export="json" type="button" onClick={() => void download(false)}>
+                JSON
+              </button>
+              <button data-risk-export="csv" type="button" onClick={() => void download(true)}>
+                CSV
+              </button>
+            </div>
           </section>
           <section className="panel" data-risk-quality>
             <h2>DQI · {t('riskQuality')}</h2>
@@ -548,7 +515,47 @@ export function RiskWorkspace({
               </details>
             ))}
           </section>
-          <section className="panel">
+          <section className="panel risk-factors">
+            <h2>{t('riskDrivers')}</h2>
+            <div className="risk-factor-grid">
+              {dims.map((dim) => {
+                const score = report.dimensions[dim];
+                const missing = report.contributions.filter(
+                  (item) => item.dimension === dim && report.missing_indicators.includes(item.id),
+                );
+                return (
+                  <div className="risk-dimension" data-risk-dimension-state={score.state} key={dim}>
+                    <strong>{t('riskDim_' + dim)}</strong>
+                    <span>
+                      {state(score.state)} · {t('riskAvailableWeight')}{' '}
+                      {number(score.available_weight * 100)} %
+                    </span>
+                    <span>
+                      {t('riskScore')}{' '}
+                      {score.value === null ? t('riskState_unavailable') : number(score.value)}
+                    </span>
+                    {score.available_weight > 0 && (
+                      <span data-risk-known-points>
+                        {t('riskKnownPoints')} {number(report.dimension_contributions[dim])}
+                      </span>
+                    )}
+                    <span>
+                      {t('riskBounds')} {number(score.lower)}–{number(score.upper)}
+                    </span>
+                    {missing.length > 0 && (
+                      <span className="muted">
+                        {t('riskMissing')} ·{' '}
+                        {missing
+                          .map((item) => `${indicator(item.id)} (${state(item.state)})`)
+                          .join(', ')}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+          <section className="panel risk-indicator-card">
             <h2>{t('analyticsInspect')}</h2>
             <select
               aria-label={t('analyticsInspect')}

@@ -1,0 +1,825 @@
+:root {
+  --canvas: light-dark(#eef6f8, #071b26);
+  --surface: light-dark(#fcfeff, #0d2936);
+  --line: light-dark(#bfd5dc, #244653);
+  --soft: light-dark(#deefef, #133944);
+  --text: light-dark(#132d39, #eaf4f7);
+  --muted: light-dark(#455f6c, #9db6c3);
+  --accent: light-dark(#006961, #43e7d7);
+  --focus: light-dark(#086f67, #62eee0);
+  --shell: light-dark(#e4f0f3, #09232f);
+  --shell-muted: var(--muted);
+  --shell-line: var(--line);
+  --shell-hover: var(--soft);
+  --toolbar: light-dark(#e6f1f4, #0b2531);
+  --panel-inset: light-dark(#edf5f7, #0a222e);
+  --warning: light-dark(#825900, #f5bf43);
+  --control-radius: 7px;
+  --gutter: 12px;
+}
+
+.desktop {
+  grid-template-columns: clamp(188px, 14vw, 224px) minmax(0, 1fr);
+}
+.sidebar {
+  color: var(--text);
+}
+.brand {
+  min-height: 86px;
+  height: auto;
+  padding: 10px 14px;
+}
+.brand img {
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 45%, transparent));
+}
+.brand small {
+  display: block;
+  max-width: 15ch;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.collapsed .brand > div,
+.collapsed .sidebar-project {
+  display: none;
+}
+.collapsed .brand {
+  padding-inline: 3px;
+}
+.sidebar-body {
+  padding: 12px 9px;
+}
+.sidebar nav {
+  gap: 2px;
+}
+.nav-item,
+.collapse-button {
+  min-height: 36px;
+  color: var(--text);
+}
+.nav-item:hover,
+.collapse-button:hover {
+  color: var(--text);
+}
+.nav-item.active,
+.settings-nav [aria-current='true'] {
+  background: light-dark(#cfedec, #104651);
+  color: var(--text);
+}
+.nav-item.active > svg:first-child,
+.nav-arrow {
+  color: var(--accent);
+}
+.sidebar-project {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin: 8px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--panel-inset);
+  text-align: left;
+}
+.sidebar-project small,
+.sidebar-project strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar-project small {
+  color: var(--muted);
+}
+.sidebar-project svg {
+  color: var(--accent);
+}
+.topbar {
+  min-height: 44px;
+  padding-inline: 14px;
+  background: var(--toolbar);
+}
+.breadcrumbs [data-active-project] {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 6px;
+}
+.workspace-body {
+  max-width: none;
+  padding: 10px 14px 14px;
+  min-width: 0;
+}
+.workspace-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  padding: 2px 3px 10px;
+}
+.workspace-heading .page-title {
+  font-size: clamp(22px, 2vw, 29px);
+  margin: 0;
+  line-height: 1.18;
+}
+.workspace-heading p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.workspace-heading-icon,
+.panel-heading h2 > svg {
+  color: var(--accent);
+}
+.workspace-heading-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  flex: none;
+}
+.panel {
+  border-radius: 9px;
+  padding: 12px;
+}
+.panel h2 {
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+.panel h2 svg {
+  vertical-align: middle;
+  color: var(--accent);
+}
+.analytics-workspace {
+  gap: var(--gutter);
+}
+.analytics-controls {
+  gap: 8px 12px;
+}
+.workspace-tabs {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 10px;
+  gap: 4px;
+}
+.workspace-tabs button {
+  padding-inline: 14px;
+  border-radius: 7px 7px 0 0;
+}
+.workspace-tabs [aria-selected='true'] {
+  box-shadow: inset 0 -2px var(--accent);
+  background: var(--soft);
+}
+.studio-action.primary {
+  border-color: var(--accent);
+  background: light-dark(#d3f4ee, #0d5155);
+  color: var(--text);
+}
+.geo-action {
+  background: var(--panel-inset);
+}
+.hero {
+  min-height: 158px;
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  padding: 22px 20px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: radial-gradient(ellipse at 88% 50%, var(--soft), transparent 62%), var(--panel-inset);
+}
+.hero-mark img {
+  width: clamp(40px, 6vw, 84px);
+  filter: drop-shadow(0 0 13px color-mix(in srgb, var(--accent) 45%, transparent));
+}
+.hero .tagline {
+  margin-top: 4px;
+}
+.hero .hero-description {
+  max-width: 54ch;
+}
+.hero-image {
+  position: relative;
+  flex: 1 1 36%;
+  min-width: 0;
+  margin: 0 0 0 auto;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.hero-image img {
+  display: block;
+  width: 100%;
+  height: clamp(130px, 21vh, 215px);
+  object-fit: cover;
+}
+.hero-image figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  background: #0a222eea;
+  color: #eaf4f7;
+  padding: 5px 9px;
+  overflow-wrap: anywhere;
+}
+.home-project-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.home-project-actions .studio-action {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-height: 59px;
+  white-space: normal;
+  text-align: start;
+  padding-inline: 12px;
+}
+.home-project-actions svg {
+  color: var(--accent);
+}
+.home-dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) minmax(215px, 1fr);
+  align-items: start;
+  gap: var(--gutter);
+}
+.home-dashboard > :first-child,
+.home-dashboard > :nth-child(2) {
+  grid-column: 1;
+}
+.home-status {
+  grid-area: 1 / 2 / span 2;
+  display: grid;
+  gap: var(--gutter);
+}
+.home-dashboard .workflow-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 6px;
+}
+.home-dashboard .workflow-list button {
+  flex-direction: column;
+  min-height: 70px;
+  text-align: center;
+  gap: 5px;
+  border: 1px solid var(--line);
+  background: var(--panel-inset);
+  padding: 6px;
+}
+.home-dashboard .workflow-text {
+  font-size: 12px;
+}
+.home-status a {
+  color: var(--accent);
+}
+.settings-layout {
+  display: grid;
+  grid-template-columns: minmax(170px, 235px) minmax(0, 1fr);
+  gap: var(--gutter);
+}
+.settings-nav,
+.settings-panels {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.settings-nav input {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-inset);
+  color: var(--text);
+  min-height: 36px;
+  padding: 6px 9px;
+  width: 100%;
+}
+.settings-nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: start;
+  min-height: 52px;
+}
+.settings-nav svg {
+  color: var(--accent);
+}
+.settings-panels .preference {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.studio-grid {
+  grid-template-columns: minmax(0, 2fr) minmax(245px, 1fr);
+  grid-template-areas: 'job job' 'viewer config';
+  gap: var(--gutter);
+}
+.studio-grid:has(.studio-library) {
+  grid-template-columns: minmax(155px, 0.8fr) minmax(0, 2.35fr) minmax(225px, 1.08fr);
+  grid-template-areas: 'job job job' 'library viewer config';
+}
+.studio-grid > .studio-jobbar {
+  grid-area: job;
+  position: static;
+}
+.studio-grid > .studio-library {
+  grid-area: library;
+}
+.studio-grid > .studio-controls {
+  grid-area: config;
+}
+.studio-grid > .studio-review {
+  grid-area: viewer;
+}
+.studio-grid .studio-library-items {
+  grid-template-columns: repeat(auto-fit, minmax(86px, 1fr));
+}
+.studio-grid .studio-library-items .media-select {
+  display: grid;
+  width: 100%;
+  text-align: start;
+}
+.studio-grid .studio-library-items strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.studio-grid .studio-library-items .media-thumbnail {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/10;
+}
+.studio-review .studio-media {
+  background: var(--panel-inset);
+  border-radius: 8px;
+}
+.studio-review .studio-media :is(img, video) {
+  max-height: 55vh;
+}
+.media-workspace {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.72fr) minmax(0, 2fr) minmax(210px, 1.05fr);
+  align-items: start;
+}
+.media-workspace > .media-toolbar {
+  grid-column: 1 / -1;
+  padding: 9px 12px;
+}
+.media-workspace > .media-library-shell {
+  display: contents;
+}
+.media-workspace .media-library-controls {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+}
+.media-workspace > :is(.media-library, .workspace-empty) {
+  grid-column: 2;
+  grid-row: 2;
+}
+.media-workspace .media-library-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 175px), 1fr));
+}
+.media-workspace .media-card {
+  padding: 6px;
+  position: relative;
+}
+.media-workspace .media-card .media-thumbnail {
+  aspect-ratio: 16/10;
+  height: auto;
+  width: 100%;
+  border-radius: 6px;
+}
+.media-workspace .media-card .media-select {
+  display: grid;
+  text-align: start;
+}
+.media-workspace .media-card strong {
+  overflow-wrap: anywhere;
+}
+.media-workspace .media-card p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 4px 0;
+}
+.media-workspace .media-library-preview {
+  grid-column: 3;
+  grid-row: 2;
+  overflow-wrap: anywhere;
+}
+.media-workspace .media-library-preview > details {
+  margin-top: 8px;
+}
+.media-workspace .media-library-preview textarea {
+  width: 100%;
+}
+.media-toolbar .media-import-area {
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.media-toolbar > details {
+  margin-top: 8px;
+}
+.geo-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(220px, 1fr);
+  align-items: start;
+}
+.geo-workspace > :is(.geo-toolbar, [data-geo-create], [role], .geo-toolbar-note) {
+  grid-column: 1 / -1;
+}
+.geo-workspace .geo-map-panel {
+  grid-column: 1;
+}
+.geo-workspace .geo-inspector {
+  grid-column: 2;
+  display: grid;
+  align-content: start;
+  gap: var(--gutter);
+}
+.geo-workspace .geo-road-list {
+  grid-column: 1;
+}
+.geo-workspace .geo-road-list .table-scroll {
+  max-height: 235px;
+  overflow: auto;
+}
+.geo-workspace .geo-map {
+  height: clamp(350px, 54vh, 650px);
+}
+.geo-inspector [data-geo-context] {
+  overflow-wrap: anywhere;
+}
+.geo-road-list tr[aria-selected='true'] {
+  background: var(--soft);
+}
+.geo-road-list td:first-child button {
+  text-align: start;
+  color: var(--accent);
+}
+.geo-workspace .geo-road-list td {
+  padding-block: 4px;
+}
+.geo-overview-metrics {
+  margin-top: 8px;
+}
+.geo-overview-metrics dd {
+  font-weight: 700;
+}
+
+.project-dashboard,
+.risk-workspace,
+.recommendation-layout,
+.analytics-dashboard {
+  display: grid;
+  align-items: start;
+  gap: 12px;
+}
+.project-dashboard {
+  grid-template-columns: minmax(0, 1.9fr) minmax(240px, 1fr);
+}
+.project-dashboard > :is([role='alert'], [role='status']),
+.project-dashboard:not(:has(.project-overview)) > .project-metadata {
+  grid-column: 1 / -1;
+}
+.project-research {
+  grid-column: 2;
+  grid-row: 1;
+}
+.project-dashboard:has(> :is([role='alert'], [role='status'])) .project-research {
+  grid-row: auto;
+}
+.project-metrics > div,
+.lab-inventory > div {
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--panel-inset);
+}
+.project-metrics dd,
+.lab-inventory dd {
+  color: var(--accent);
+  font-weight: 690;
+  font-size: 20px;
+}
+.study-overview-map {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--panel-inset);
+}
+.analytics-workspace .study-overview-map svg {
+  display: block;
+  width: 100%;
+  height: clamp(215px, 36vh, 420px);
+  background: light-dark(#e4edeb, #101f2c);
+}
+.study-overview-map figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 6px 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.study-overview-map a {
+  color: var(--accent);
+}
+.study-overview-map .context_water {
+  fill: light-dark(#a0c9da, #19405c);
+}
+.study-overview-map .context_green {
+  fill: light-dark(#cadfc8, #1e3836);
+}
+.study-overview-map .context_building {
+  fill: light-dark(#c4d0d3, #263b4a);
+}
+.study-overview-map polyline {
+  fill: none;
+}
+.overview-background-road {
+  stroke: light-dark(#a8b9b7, #384b58);
+  stroke-width: 1;
+}
+.overview-boundary {
+  fill: color-mix(in srgb, var(--accent) 9%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 3;
+}
+.overview-road {
+  stroke: light-dark(#637c82, #708a98);
+  stroke-width: 1.15;
+}
+.overview-road.selected {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+.overview-school {
+  fill: var(--accent);
+  stroke: var(--panel-inset);
+  stroke-width: 2;
+}
+.recommendation-layout {
+  grid-template-columns: minmax(176px, 0.95fr) minmax(0, 1.8fr) minmax(230px, 1fr);
+}
+.recommendation-layout > :is(.recommendation-toolbar, [role='alert'], [role='status']) {
+  grid-column: 1 / -1;
+}
+.recommendation-layout > [data-rec-site-report] {
+  grid-column: 1;
+  grid-row: 2;
+}
+.recommendation-layout > .recommendation-map {
+  grid-column: 2;
+  grid-row: 2;
+}
+.recommendation-layout > .recommendation-inspector {
+  grid-column: 3;
+  grid-row: 2;
+}
+.recommendation-layout:has(> :is([role='alert'], [role='status'])) > * {
+  grid-row: auto;
+}
+.recommendation-inspector {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.recommendation-layout .recommendation-groups {
+  padding-inline-start: 0;
+  list-style: none;
+}
+.recommendation-groups button {
+  text-align: start;
+  width: 100%;
+}
+.analytics-dashboard {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.2fr) minmax(164px, 0.9fr);
+}
+.analytics-dashboard
+  > :is(.analytics-controls, .analytics-overview, .analytics-table-card, [role]) {
+  grid-column: 1 / -1;
+}
+.analytics-evidence {
+  grid-column: 2 / -1;
+}
+.analytics-dashboard .analytics-metrics {
+  gap: 6px;
+}
+.analytics-overview .analytics-metrics > div {
+  background: var(--panel-inset);
+  border-radius: 6px;
+  padding: 8px;
+}
+.analytics-overview dd {
+  font-size: 20px;
+  font-weight: 690;
+  color: var(--accent);
+}
+.analytics-composition .composition-layout {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+.composition-layout svg {
+  max-width: 120px;
+  height: auto;
+}
+.composition-layout ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+}
+.composition-layout li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.composition-layout li > svg {
+  width: 10px;
+  flex: none;
+}
+.analytics-table th,
+.analytics-table td {
+  font-variant-numeric: tabular-nums;
+}
+.risk-workspace {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.risk-workspace > :not([data-risk-summary], [data-risk-quality]) {
+  grid-column: 1 / -1;
+}
+.risk-workspace > :is(.risk-factors, .risk-indicator-card) {
+  grid-column: auto;
+}
+.risk-factor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 8px;
+}
+.risk-dimension {
+  background: var(--panel-inset);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+}
+.lab-panel .lab-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+  gap: 8px;
+}
+.lab-panel .lab-record {
+  background: var(--panel-inset);
+  padding: 12px;
+  border-radius: 8px;
+}
+.lab-panel .lab-group > h3 {
+  margin-block: 8px 0;
+  grid-column: 1 / -1;
+}
+.settings-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 10px;
+}
+
+@media (min-width: 1130px) and (min-height: 670px) {
+  [data-page='studio'] .workspace-body {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  [data-page='studio'] .workspace-heading {
+    flex: none;
+  }
+  .studio-grid {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .studio-grid > :is(.studio-library, .studio-controls, .studio-review) {
+    overflow: auto;
+    min-height: 0;
+  }
+  .geo-workspace .geo-inspector {
+    max-height: calc(clamp(350px, 54vh, 650px) + 75px);
+    overflow: auto;
+    scrollbar-gutter: stable;
+  }
+}
+@media (max-width: 1129px) {
+  .recommendation-layout {
+    grid-template-columns: minmax(155px, 0.8fr) minmax(0, 1.7fr);
+  }
+  .recommendation-layout > .recommendation-inspector {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .studio-grid:has(.studio-library) {
+    grid-template-columns: minmax(0, 1.5fr) minmax(215px, 1fr);
+    grid-template-areas: 'job job' 'library library' 'viewer config';
+  }
+  .studio-grid .studio-library-items {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 110px;
+    grid-template-columns: none;
+    max-height: 180px;
+    overflow-x: auto;
+  }
+  .media-workspace {
+    grid-template-columns: minmax(135px, 1fr) minmax(0, 2fr);
+  }
+  .media-workspace .media-library-preview {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+}
+@media (max-width: 825px) {
+  .hero {
+    flex-wrap: wrap;
+  }
+  .hero-image {
+    flex-basis: 100%;
+  }
+  .project-dashboard,
+  .risk-workspace,
+  .analytics-dashboard,
+  .recommendation-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .project-dashboard > *,
+  .analytics-dashboard > *,
+  .recommendation-layout > :is(.recommendation-map, [data-rec-site-report]) {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .desktop {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .desktop
+    :is(
+      .brand > div,
+      .nav-item span,
+      .nav-arrow,
+      .sidebar-label,
+      .collapse-button,
+      .sidebar-project
+    ) {
+    display: none;
+  }
+  .desktop :is(.brand, .nav-item) {
+    justify-content: center;
+    padding-inline: 3px;
+  }
+  .home-dashboard,
+  .geo-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-status,
+  .geo-workspace .geo-inspector {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+@media (max-width: 615px) {
+  .studio-grid,
+  .studio-grid:has(.studio-library) {
+    display: flex;
+    flex-direction: column;
+  }
+  .studio-grid > .studio-library {
+    order: 0;
+  }
+  .studio-grid > .studio-review {
+    order: 1;
+  }
+  .studio-grid > .studio-controls {
+    order: 2;
+  }
+  .settings-layout,
+  .media-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .media-workspace .media-library-controls,
+  .media-workspace > :is(.media-library, .workspace-empty) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .settings-nav {
+    grid-template-columns: 1fr 1fr;
+  }
+  .settings-nav input {
+    grid-column: 1 / -1;
+  }
+}

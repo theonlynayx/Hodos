@@ -40,6 +40,30 @@ type Props = {
 };
 
 const empty: Collection = { type: 'FeatureCollection', features: [] };
+const backgrounds = {
+  light: {
+    ground: '#e5edf1',
+    water: '#a8d3e5',
+    green: '#b9d8b4',
+    buildings: '#b9bcc0',
+    stream: '#78adca',
+    contextRoad: '#a4aeb8',
+    boundary: '#437d95',
+    halo: '#ffffff',
+    school: '#24465e',
+  },
+  dark: {
+    ground: '#102932',
+    water: '#104859',
+    green: '#214636',
+    buildings: '#244450',
+    stream: '#277289',
+    contextRoad: '#54707a',
+    boundary: '#43e7d7',
+    halo: '#193641',
+    school: '#2bcbbb',
+  },
+};
 const palette = {
   missing: '#8896a5',
   incomplete: '#8b4466',
@@ -150,6 +174,20 @@ export function StudyMap(props: Props) {
   const [ready, setReady] = useState(false);
   const [fallback, setFallback] = useState(false);
   const [fallbackZoom, setFallbackZoom] = useState(1);
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia?.('(prefers-color-scheme: dark)')?.matches ?? false,
+  );
+  const explicitTheme = document.documentElement.dataset.theme;
+  const colors =
+    backgrounds[
+      explicitTheme === 'dark' || (explicitTheme !== 'light' && systemDark) ? 'dark' : 'light'
+    ];
+  useEffect(() => {
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const update = () => setSystemDark(Boolean(media?.matches));
+    media?.addEventListener('change', update);
+    return () => media?.removeEventListener('change', update);
+  }, []);
   useEffect(() => {
     state.current = props;
   }, [props]);
@@ -317,6 +355,29 @@ export function StudyMap(props: Props) {
       rendered(props.roads, props.layer, props.selected),
     );
   }, [ready, props.context, props.area, props.roads, props.layer, props.selected]);
+  useEffect(() => {
+    const map = instance.current;
+    if (!ready || !map) return;
+    map.setPaintProperty('ground', 'background-color', colors.ground);
+    map.setPaintProperty('context-areas', 'fill-color', [
+      'match',
+      ['get', 'kind'],
+      'context_water',
+      colors.water,
+      'context_green',
+      colors.green,
+      colors.buildings,
+    ]);
+    map.setPaintProperty('context-lines', 'line-color', [
+      'case',
+      kind('context_water'),
+      colors.stream,
+      colors.contextRoad,
+    ]);
+    map.setPaintProperty('study-boundary', 'line-color', colors.boundary);
+    map.setPaintProperty('road-outline', 'line-color', colors.halo);
+    map.setPaintProperty('school', 'circle-color', colors.school);
+  }, [ready, colors]);
 
   useEffect(() => {
     if (ready && instance.current && props.site) {

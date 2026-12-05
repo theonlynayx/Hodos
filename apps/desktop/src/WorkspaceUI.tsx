@@ -1,7 +1,27 @@
 import type { ReactNode } from 'react';
 
-export function WorkspaceTitle({ children }: { children: ReactNode }) {
-  return <h1 className="page-title">{children}</h1>;
+export function WorkspaceTitle({
+  children,
+  icon,
+  description,
+}: {
+  children: ReactNode;
+  icon?: ReactNode;
+  description?: ReactNode;
+}) {
+  return (
+    <div className="workspace-heading">
+      {icon && (
+        <span className="workspace-heading-icon" aria-hidden="true">
+          {icon}
+        </span>
+      )}
+      <div>
+        <h1 className="page-title">{children}</h1>
+        {description && <p>{description}</p>}
+      </div>
+    </div>
+  );
 }
 
 export function WorkspaceNotice({

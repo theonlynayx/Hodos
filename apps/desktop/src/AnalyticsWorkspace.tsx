@@ -1,4 +1,5 @@
-import { sceneLabel } from './ProjectWorkspace';
+import { projectRequest, sceneLabel, type ProjectMedia } from './ProjectWorkspace';
+import { useMediaPreview } from './MediaThumbnail';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
@@ -104,6 +105,63 @@ function PassageTimeline({ bins }: { bins: Report['bins'] }) {
   );
 }
 
+function Composition({ report }: { report: Report }) {
+  const { t, i18n } = useTranslation();
+  const colors = ['#16c6b7', '#e0af36', '#a58af5', '#518ce2', '#65b87a', '#d376a1'];
+  const entries = report.indicators.flatMap((row) =>
+    row.id.startsWith('composition.') && row.value != null && row.value >= 0 && row.value <= 1
+      ? [{ label: row.id.slice('composition.'.length), value: row.value }]
+      : [],
+  );
+  const percent = new Intl.NumberFormat(i18n.language, {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  });
+  let offset = 0;
+  return (
+    <section className="panel analytics-composition">
+      <h2>{t('analyticsComposition')}</h2>
+      {entries.length ? (
+        <div className="composition-layout">
+          <svg viewBox="0 0 108 108" aria-hidden="true">
+            <circle cx="54" cy="54" r="42" fill="none" stroke="var(--line)" strokeWidth="12" />
+            {entries.map(({ label, value }, index) => {
+              const start = offset;
+              offset += value * 100;
+              return (
+                <circle
+                  key={label}
+                  cx="54"
+                  cy="54"
+                  r="42"
+                  pathLength="100"
+                  fill="none"
+                  stroke={colors[index % colors.length]}
+                  strokeWidth="12"
+                  strokeDasharray={`${value * 100} ${100 - value * 100}`}
+                  strokeDashoffset={-start}
+                  transform="rotate(-90 54 54)"
+                />
+              );
+            })}
+          </svg>
+          <ul>
+            {entries.map(({ label, value }, index) => (
+              <li key={label}>
+                <i style={{ backgroundColor: colors[index % colors.length] }} aria-hidden="true" />
+                {t('class_' + label, { defaultValue: label })}
+                <strong>{percent.format(value)}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p>{t('analyticsUnavailable')}</p>
+      )}
+    </section>
+  );
+}
+
 export function AnalyticsWorkspace({
   initialJob,
   onSceneChange,
@@ -116,6 +174,22 @@ export function AnalyticsWorkspace({
   const [selected, setSelected] = useState('');
   const [track, setTrack] = useState('');
   const [report, setReport] = useState<Report>();
+  const [sourceMedia, setSourceMedia] = useState<ProjectMedia>();
+  const sourceHash = report?.camera_mode === 'stationary' ? report.source?.sha256 : undefined;
+  const view = useMediaPreview(sourceMedia?.sha256 === sourceHash ? sourceMedia : undefined, true);
+  useEffect(() => {
+    if (!sourceHash) return;
+    const controller = new AbortController();
+    void projectRequest<ProjectMedia[]>('current/media', controller.signal)
+      .then((media) => {
+        if (!controller.signal.aborted)
+          setSourceMedia(media.find(({ sha256 }) => sha256 === sourceHash));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSourceMedia(undefined);
+      });
+    return () => controller.abort();
+  }, [sourceHash]);
   const [status, setStatus] = useState('loading');
   const [refresh, setRefresh] = useState(0);
   const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
@@ -220,7 +294,7 @@ export function AnalyticsWorkspace({
   }
 
   return (
-    <div className="analytics-workspace" data-analytics={status}>
+    <div className="analytics-workspace analytics-dashboard" data-analytics={status}>
       <section className="panel analytics-controls">
         <label className="studio-field">
           {t('analyticsAnalysis')}
@@ -270,7 +344,7 @@ export function AnalyticsWorkspace({
       {!report && status === 'loading' && <p role="status">{t('analyticsLoading')}</p>}
       {report && (
         <>
-          <section className="panel">
+          <section className="panel analytics-overview">
             <h2>{t('analyticsSceneOverview')}</h2>
             <dl className="analytics-metrics">
               {[
@@ -285,9 +359,105 @@ export function AnalyticsWorkspace({
                 </div>
               ))}
             </dl>
-            {report.bins.length > 0 && <PassageTimeline bins={report.bins} />}
           </section>
-          <section className="panel">
+          <section className="panel analytics-spatial">
+            <h2>{t('analyticsTrajectories')}</h2>
+            <p>{t('analyticsImagePlane')}</p>
+            {report.heatmap.length > 0 && <p>{t('analyticsHeatScale', { max: num(heatMax) })}</p>}
+            <label className="studio-field">
+              {t('analyticsTrack')}
+              <select value={track} onChange={(event) => setTrack(event.target.value)}>
+                <option value="">{t('analyticsAllTracks')}</option>
+                {[...new Set(report.trajectories.map((row) => row.track_id))].map((id) => (
+                  <option key={id} value={id}>
+                    #{id}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {report.trajectories.length || report.heatmap.length ? (
+              <svg
+                data-analytics-heatmap
+                role="img"
+                aria-label={t('analyticsImagePlane')}
+                viewBox="0 0 640 360"
+              >
+                {view && (
+                  <image
+                    href={view}
+                    width="640"
+                    height="360"
+                    preserveAspectRatio="none"
+                    opacity="0.62"
+                  />
+                )}
+                {report.heatmap.flatMap((row, y) =>
+                  row.map((weight, x) => (
+                    <rect
+                      key={y * 16 + x}
+                      x={x * 40}
+                      y={y * 30}
+                      width={40}
+                      height={30}
+                      fill="orange"
+                      opacity={weight / heatMax}
+                    >
+                      <title>{num(weight)} s</title>
+                    </rect>
+                  )),
+                )}
+                {report.geometry.regions.map(({ id, points }) => (
+                  <polygon
+                    key={id}
+                    points={points.map(([x, y]) => x * 640 + ',' + y * 360).join(' ')}
+                    fill="lightseagreen"
+                    fillOpacity={0.16}
+                    stroke="lightseagreen"
+                  >
+                    <title>
+                      {id} · {num(report.regions[id]?.group_seconds)} s
+                    </title>
+                  </polygon>
+                ))}
+                {report.geometry.lines.map(({ id, start, end }) => (
+                  <line
+                    key={id}
+                    x1={start[0] * 640}
+                    x2={end[0] * 640}
+                    y1={start[1] * 360}
+                    y2={end[1] * 360}
+                    stroke="orange"
+                  />
+                ))}
+                {report.trajectories
+                  .filter((row) => !track || String(row.track_id) === track)
+                  .map((row, idx) => (
+                    <line
+                      key={idx}
+                      x1={row.start[0] * 640}
+                      x2={row.end[0] * 640}
+                      y1={row.start[1] * 360}
+                      y2={row.end[1] * 360}
+                      stroke="currentColor"
+                      strokeOpacity={track ? 1 : 0.45}
+                    >
+                      <title>#{row.track_id}</title>
+                    </line>
+                  ))}
+              </svg>
+            ) : (
+              <p>{t('analyticsUnavailable')}</p>
+            )}
+          </section>
+          <section className="panel analytics-time">
+            {report.bins.length > 0 ? (
+              <PassageTimeline bins={report.bins} />
+            ) : (
+              <p>{t('timelineUnavailable')}</p>
+            )}
+          </section>
+          <Composition report={report} />
+          <section className="panel analytics-coverage">
             <h2>{t('analyticsCoverage')}</h2>
             <p>
               {report.source?.width} × {report.source?.height} ·{' '}
@@ -308,7 +478,7 @@ export function AnalyticsWorkspace({
               CSV
             </button>
           </section>
-          <section className="panel">
+          <section className="panel analytics-evidence">
             <h2>{t('analyticsIndicators')}</h2>
             <label className="studio-field">
               {t('analyticsInspect')}
@@ -385,7 +555,7 @@ export function AnalyticsWorkspace({
               </div>
             )}
           </section>
-          <section className="panel">
+          <section className="panel analytics-table-card">
             <h2>{t('analyticsTraffic')}</h2>
             {report.indicators
               .filter(({ id }) =>
@@ -449,86 +619,6 @@ export function AnalyticsWorkspace({
                   </tbody>
                 </table>
               </div>
-            )}
-          </section>
-          <section className="panel">
-            <h2>{t('analyticsTrajectories')}</h2>
-            <p>{t('analyticsImagePlane')}</p>
-            {report.heatmap.length > 0 && <p>{t('analyticsHeatScale', { max: num(heatMax) })}</p>}
-            <label className="studio-field">
-              {t('analyticsTrack')}
-              <select value={track} onChange={(event) => setTrack(event.target.value)}>
-                <option value="">{t('analyticsAllTracks')}</option>
-                {[...new Set(report.trajectories.map((row) => row.track_id))].map((id) => (
-                  <option key={id} value={id}>
-                    #{id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {report.trajectories.length || report.heatmap.length ? (
-              <svg
-                data-analytics-heatmap
-                role="img"
-                aria-label={t('analyticsImagePlane')}
-                viewBox="0 0 640 360"
-              >
-                {report.heatmap.flatMap((row, y) =>
-                  row.map((weight, x) => (
-                    <rect
-                      key={y * 16 + x}
-                      x={x * 40}
-                      y={y * 30}
-                      width={40}
-                      height={30}
-                      fill="orange"
-                      opacity={weight / heatMax}
-                    >
-                      <title>{num(weight)} s</title>
-                    </rect>
-                  )),
-                )}
-                {report.geometry.regions.map(({ id, points }) => (
-                  <polygon
-                    key={id}
-                    points={points.map(([x, y]) => x * 640 + ',' + y * 360).join(' ')}
-                    fill="lightseagreen"
-                    fillOpacity={0.16}
-                    stroke="lightseagreen"
-                  >
-                    <title>
-                      {id} · {num(report.regions[id]?.group_seconds)} s
-                    </title>
-                  </polygon>
-                ))}
-                {report.geometry.lines.map(({ id, start, end }) => (
-                  <line
-                    key={id}
-                    x1={start[0] * 640}
-                    x2={end[0] * 640}
-                    y1={start[1] * 360}
-                    y2={end[1] * 360}
-                    stroke="orange"
-                  />
-                ))}
-                {report.trajectories
-                  .filter((row) => !track || String(row.track_id) === track)
-                  .map((row, idx) => (
-                    <line
-                      key={idx}
-                      x1={row.start[0] * 640}
-                      x2={row.end[0] * 640}
-                      y1={row.start[1] * 360}
-                      y2={row.end[1] * 360}
-                      stroke="currentColor"
-                      strokeOpacity={track ? 1 : 0.45}
-                    >
-                      <title>#{row.track_id}</title>
-                    </line>
-                  ))}
-              </svg>
-            ) : (
-              <p>{t('analyticsUnavailable')}</p>
             )}
           </section>
         </>

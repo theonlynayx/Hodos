@@ -2,6 +2,7 @@ import { isVideoMedia, MediaMetadata, MediaThumbnail, useMediaPreview } from './
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { ViewTabs, WorkspaceEmpty } from './WorkspaceUI';
+import { StudyOverviewMap, type OverviewGeography } from './StudyOverviewMap';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalysisRequestError, readEngine } from './engine';
@@ -130,6 +131,22 @@ export function ProjectWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const siteId = current?.sites[0]?.id;
+  const [siteOverview, setSiteOverview] = useState<OverviewGeography>();
+
+  useEffect(() => {
+    if (!siteId || creating) return;
+    const controller = new AbortController();
+    void readEngine()
+      .then((engine) => engine?.geography<OverviewGeography>(`sites/${siteId}`, controller.signal))
+      .then((data) => {
+        if (!controller.signal.aborted) setSiteOverview(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSiteOverview(undefined);
+      });
+    return () => controller.abort();
+  }, [creating, siteId]);
 
   async function run(action: (signal: AbortSignal) => Promise<void>) {
     setBusy(true);
@@ -231,7 +248,7 @@ export function ProjectWorkspace({
 
   return (
     <div
-      className="analytics-workspace project-workspace"
+      className="analytics-workspace project-workspace project-dashboard"
       data-project-state={current?.id ?? 'closed'}
     >
       {state?.warning && <p role="alert">{t(state.warning)}</p>}
@@ -246,9 +263,16 @@ export function ProjectWorkspace({
         </p>
       )}
       {current?.overview && (
-        <section className="panel">
-          <h2>{t('projectOverview')}</h2>
-          <dl className="coverage-grid">
+        <section className="panel project-overview">
+          <div className="panel-heading">
+            <h2>{current.metadata.name}</h2>
+            <button type="button" className="geo-action" onClick={onMap}>
+              {t('map')}
+            </button>
+          </div>
+          {current.metadata.description && <p className="muted">{current.metadata.description}</p>}
+          {siteOverview && !creating && <StudyOverviewMap data={siteOverview} />}
+          <dl className="analytics-metrics project-metrics">
             <div>
               <dt>{t('projectSites')}</dt>
               <dd>{current.sites.length}</dd>
@@ -272,7 +296,7 @@ export function ProjectWorkspace({
           </dl>
         </section>
       )}
-      <section className="panel">
+      <section className="panel project-metadata">
         <h2>{t(creating ? 'projectCreate' : 'projectMetadata')}</h2>
         <form className="analytics-controls" onSubmit={save}>
           <label className="studio-field">
@@ -332,7 +356,7 @@ export function ProjectWorkspace({
           </>
         )}
       </section>
-      <section className="panel">
+      <section className="panel project-open">
         <h2>{t('projectOpen')}</h2>
         <div className="analytics-controls">
           <button
@@ -376,7 +400,7 @@ export function ProjectWorkspace({
           </form>
         </details>
       </section>
-      <section className="panel">
+      <section className="panel project-files">
         <h2>{t('projectPortability')}</h2>
         {current && (
           <>
@@ -476,7 +500,7 @@ export function ProjectWorkspace({
         </details>
       </section>
       {current && (
-        <section className="panel">
+        <section className="panel project-research">
           <h2>{t('projectResearch')}</h2>
           <div className="analytics-controls">
             {['json', 'csv', 'md'].map((format) => (
@@ -644,7 +668,10 @@ export function MediaWorkspace({
     lifecycle.current = controller;
     projectRequest<ProjectMedia[]>('current/media', controller.signal)
       .then((rows) => {
-        if (!controller.signal.aborted) setItems(rows);
+        if (!controller.signal.aborted) {
+          setItems(rows);
+          setSelected((old) => old || rows[0]?.id || '');
+        }
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(projectError(err));
@@ -824,8 +851,8 @@ export function MediaWorkspace({
       </WorkspaceEmpty>
     );
   return (
-    <div className="analytics-workspace project-workspace">
-      <section className="panel">
+    <div className="analytics-workspace project-workspace media-workspace">
+      <section className="panel media-toolbar">
         <h2>{t('projectMediaImport')}</h2>
         <div className={`media-import-area ${dropActive ? 'media-drop-active' : ''}`}>
           <div className="analytics-controls">
@@ -872,42 +899,45 @@ export function MediaWorkspace({
           </details>
         )}
 
-        <form
-          className="analytics-controls"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void change();
-          }}
-        >
-          <label className="studio-field">
-            {t('projectMediaPath')}
-            <input
-              data-project-media-path
-              value={path}
-              onChange={(e) => setPath(e.target.value)}
-              required
-            />
-          </label>
-          <label className="studio-field">
-            {t('projectMediaSource')}
-            <input
-              data-project-media-source
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-            />
-          </label>
-          <label className="studio-check">
-            <input
-              type="checkbox"
-              checked={embedded}
-              onChange={(e) => setEmbedded(e.target.checked)}
-            />
-            {t('projectMediaEmbed')}
-          </label>
-          <button data-project-media-import type="submit" className="geo-action" disabled={busy}>
-            {t('projectMediaImport')}
-          </button>
-        </form>
+        <details>
+          <summary>{t('projectManualPath')}</summary>
+          <form
+            className="analytics-controls"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void change();
+            }}
+          >
+            <label className="studio-field">
+              {t('projectMediaPath')}
+              <input
+                data-project-media-path
+                value={path}
+                onChange={(e) => setPath(e.target.value)}
+                required
+              />
+            </label>
+            <label className="studio-field">
+              {t('projectMediaSource')}
+              <input
+                data-project-media-source
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+              />
+            </label>
+            <label className="studio-check">
+              <input
+                type="checkbox"
+                checked={embedded}
+                onChange={(e) => setEmbedded(e.target.checked)}
+              />
+              {t('projectMediaEmbed')}
+            </label>
+            <button data-project-media-import type="submit" className="geo-action" disabled={busy}>
+              {t('projectMediaImport')}
+            </button>
+          </form>
+        </details>
         {error && (
           <p role="alert" data-project-error>
             {t(error, { defaultValue: t('request_failed') })}
@@ -985,15 +1015,114 @@ export function MediaWorkspace({
             </select>
           </label>
         </div>
-        {active && preview && (
-          <section className="panel media-library-preview" aria-label={t('studioPreview')}>
+        {active && (
+          <section
+            key={active.id}
+            className="panel media-library-preview"
+            aria-label={t('studioPreview')}
+          >
             <h2>{active.name}</h2>
-            {isVideoMedia(active) ? (
-              <video src={preview} controls preload="metadata" />
-            ) : (
-              <img src={preview} alt={active.name} />
-            )}
+            {preview &&
+              (isVideoMedia(active) ? (
+                <video src={preview} controls preload="metadata" />
+              ) : (
+                <img src={preview} alt={active.name} />
+              ))}
             <MediaMetadata key={active.id} item={active} />
+            <details>
+              <summary>{t('mediaTechDetails')}</summary>
+              <p className="project-hash">
+                <code>{active.sha256}</code>
+              </p>
+              <p className="muted project-hash">{active.location}</p>
+            </details>
+            <p>
+              {active.source === 'adopted_analysis'
+                ? t('projectAdopted')
+                : active.source === 'analysis_upload'
+                  ? t('studio')
+                  : active.source || t('mediaProvenanceMissing')}
+            </p>
+            <details>
+              <summary>{t('projectMediaSource')}</summary>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const value = new FormData(event.currentTarget).get('reference');
+                  if (typeof value === 'string') void saveSource(active, value);
+                }}
+              >
+                <label className="studio-field">
+                  {t('projectMediaSource')}
+                  <textarea
+                    name="reference"
+                    maxLength={2000}
+                    defaultValue={
+                      active.source === 'analysis_upload' || active.source === 'adopted_analysis'
+                        ? ''
+                        : active.source
+                    }
+                  />
+                </label>
+                <button type="submit" className="geo-action" disabled={busy}>
+                  {t('projectSave')}
+                </button>
+              </form>
+            </details>
+            <div className="analytics-controls">
+              <button
+                type="button"
+                className="geo-action"
+                data-project-media-analyze
+                disabled={active.state !== 'verified'}
+                onClick={() => onAnalyze(active)}
+              >
+                {t('studio')}
+              </button>
+              {!!active.associations.length && (
+                <button type="button" className="geo-action" onClick={onMap}>
+                  {t('map')}
+                </button>
+              )}
+            </div>
+            {active.associations.length > 0 && (
+              <ul>
+                {active.associations.map((link) => (
+                  <li key={link.id}>
+                    {link.site_label} ·{' '}
+                    {t(`geoMethod_${link.method}`, { defaultValue: link.method })}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <details open={active.state !== 'verified'}>
+              <summary>{t('projectMediaRelink')}</summary>
+              <form
+                className="analytics-controls"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void change(active.id);
+                }}
+              >
+                <label className="studio-field">
+                  {t('projectMediaPath')}
+                  <input
+                    data-project-relink-path
+                    value={relink[active.id] ?? ''}
+                    onChange={(e) => setRelink({ ...relink, [active.id]: e.target.value })}
+                    required
+                  />
+                </label>
+                <button
+                  data-project-media-relink
+                  type="submit"
+                  className="geo-action"
+                  disabled={busy}
+                >
+                  {t('projectMediaRelink')}
+                </button>
+              </form>
+            </details>
           </section>
         )}
       </div>
@@ -1031,100 +1160,6 @@ export function MediaWorkspace({
               {t(`media_${item.state}`)} · {t(item.embedded ? 'projectEmbedded' : 'projectLinked')}{' '}
               · {mediaSize.format(item.size / 1_000_000)}
             </p>
-            <details>
-              <summary>{t('mediaTechDetails')}</summary>
-              <p className="project-hash">
-                <code>{item.sha256}</code>
-              </p>
-              <p className="muted project-hash">{item.location}</p>
-            </details>
-            <p>
-              {item.source === 'adopted_analysis'
-                ? t('projectAdopted')
-                : item.source === 'analysis_upload'
-                  ? t('studio')
-                  : item.source || t('mediaProvenanceMissing')}
-            </p>
-            <details>
-              <summary>{t('projectMediaSource')}</summary>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const value = new FormData(event.currentTarget).get('reference');
-                  if (typeof value === 'string') void saveSource(item, value);
-                }}
-              >
-                <label className="studio-field">
-                  {t('projectMediaSource')}
-                  <textarea
-                    name="reference"
-                    maxLength={2000}
-                    defaultValue={
-                      item.source === 'analysis_upload' || item.source === 'adopted_analysis'
-                        ? ''
-                        : item.source
-                    }
-                  />
-                </label>
-                <button type="submit" className="geo-action" disabled={busy}>
-                  {t('projectSave')}
-                </button>
-              </form>
-            </details>
-            <div className="analytics-controls">
-              <button
-                type="button"
-                className="geo-action"
-                data-project-media-analyze
-                disabled={item.state !== 'verified'}
-                onClick={() => onAnalyze(item)}
-              >
-                {t('studio')}
-              </button>
-              {!!item.associations.length && (
-                <button type="button" className="geo-action" onClick={onMap}>
-                  {t('map')}
-                </button>
-              )}
-            </div>
-            {item.associations.length > 0 && (
-              <ul>
-                {item.associations.map((link) => (
-                  <li key={link.id}>
-                    {link.site_label} ·{' '}
-                    {t(`geoMethod_${link.method}`, { defaultValue: link.method })}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <details open={item.state !== 'verified'}>
-              <summary>{t('projectMediaRelink')}</summary>
-              <form
-                className="analytics-controls"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void change(item.id);
-                }}
-              >
-                <label className="studio-field">
-                  {t('projectMediaPath')}
-                  <input
-                    data-project-relink-path
-                    value={relink[item.id] ?? ''}
-                    onChange={(e) => setRelink({ ...relink, [item.id]: e.target.value })}
-                    required
-                  />
-                </label>
-                <button
-                  data-project-media-relink
-                  type="submit"
-                  className="geo-action"
-                  disabled={busy}
-                >
-                  {t('projectMediaRelink')}
-                </button>
-              </form>
-            </details>
           </section>
         ))}
       </div>

@@ -1,5 +1,5 @@
 import { RecentProjects } from '../src/RecentProjects';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../src/i18n';
 import { App } from '../src/App';
@@ -72,7 +72,10 @@ describe('desktop shell', () => {
   it('changes and persists locale and appearance', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    const categories = within(screen.getByRole('navigation', { name: 'Settings' }));
+    fireEvent.click(categories.getByRole('button', { name: 'Appearance' }));
     fireEvent.change(screen.getByLabelText('Appearance'), { target: { value: 'dark' } });
+    fireEvent.click(categories.getByRole('button', { name: 'Preferences' }));
     fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
     expect(await screen.findByRole('heading', { name: 'Paramètres' })).toBeVisible();
     expect(document.documentElement).toHaveAttribute('lang', 'fr');
