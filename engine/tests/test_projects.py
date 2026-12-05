@@ -15,6 +15,7 @@ from test_analytics import scene
 from test_assessment import complete, example
 from test_geography import STAMP, network_for, options
 
+from hodos import analysis_jobs
 from hodos.analysis_jobs import AnalysisJobs
 from hodos.assessment import Assessment, AssessmentConfig, assess
 from hodos.detection_types import JobView, Progress
@@ -25,7 +26,7 @@ from hodos.project_archive import restore_archive, write_archive
 from hodos.project_reports import export_report
 from hodos.project_schema import VERSION, database, install
 from hodos.projects import Manifest, Metadata, Project, ProjectError, ProjectSessions
-from hodos.recommendations import generate
+from hodos.recommendations import assess_site, generate
 
 PROJECT_NAME = "Road study"
 KEY = "a" * 32
@@ -43,6 +44,44 @@ def result_fixture():
     payload = json.loads(result.model_dump_json().replace(result.source.sha256, CHECKSUM))
     payload["id"] = KEY
     return type(result).model_validate(payload)
+
+
+def test_batch_survives_queue_recreation_and_saves_downstream(tmp_path, monkeypatch):
+    project = new_project(tmp_path / "project")
+    original = result_fixture()
+    paths = [tmp_path / name for name in ("road-1.mp4", "road-2.mp4")]
+    paths[0].write_bytes(CONTENT)
+    paths[1].write_bytes(CONTENT + b"2")
+    media_ids = [project.import_media(path, False, "test fixture")[0].id for path in paths]
+    monkeypatch.setattr(analysis_jobs, "resolve_model", lambda *_: (original.model, None, None))
+    monkeypatch.setattr(analysis_jobs, "model_snapshot", lambda model: model)
+    monkeypatch.setattr(analysis_jobs, "scene_sources", lambda *_: {})
+    queue = AnalysisJobs(tmp_path, project)
+    queue.base.mkdir()
+    source_config = original.configuration
+    jobs = queue.submit_batch(KEY, media_ids, source_config, True)
+    restarted = AnalysisJobs(tmp_path, project)
+    assert restarted.submit_batch(KEY, media_ids, source_config, True) == jobs
+    assert [item.id for item in restarted.listing(True)] == [item.id for item in jobs]
+    assert restarted.input_path(jobs[0]).read_bytes() == CONTENT
+    first, second = jobs
+    result = original.model_copy(update={"id": first.id})
+    path = restarted.job_directory(first.id) / "result.json"
+    path.write_text(result.model_dump_json(), encoding="utf-8")
+    restarted.change(first.id, {"pending"}, status="running")
+    complete_job = restarted.change(
+        first.id,
+        {"running"},
+        status="completed",
+        result_available=True,
+        evidence=(result, sha256(path.read_bytes()).hexdigest()),
+    )
+    assert complete_job and complete_job.downstream == "ready"
+    assert restarted.cancel(second.id).downstream == "skipped"
+    with project.connect(True) as db:
+        assert db.execute("SELECT COUNT(*) FROM analytics").fetchone() == (1,)
+        assert db.execute("SELECT COUNT(*) FROM assessments").fetchone() == (1,)
+    project.verify()
 
 
 def write_job(project, result):
@@ -422,6 +461,22 @@ def test_recommendations_and_export_preserve_scientific_evidence(tmp_path):
         "traffic_exposure",
     }
     assert all(row.assessments == [report.id] and len(row.observations) == 1 for row in rows)
+    site_report = assess_site(project, geo, site.id, network.id)
+    assert site_report["coverage"] == {
+        "total": len(network.segments),
+        "observed": 1,
+        "unobserved": len(network.segments) - 1,
+        "complete": 1,
+        "partial": 0,
+        "unavailable": len(network.segments) - 1,
+    }
+    (missing,) = [
+        group for group in site_report["groups"] if group["rule"] == "collect_observations"
+    ]
+    assert second.id in missing["segment_ids"] and first.id not in missing["segment_ids"]
+    assert {row.id for row in rows} <= {row.id for row in site_report["recommendations"]}
+    rescored = assess_site(project, geo, site.id, network.id)
+    assert rescored["groups"] == site_report["groups"]
     restored = restore_archive(write_archive(project), tmp_path)
     restored.verify()
     with restored.connect(True) as db:
@@ -440,7 +495,9 @@ def test_recommendations_and_export_preserve_scientific_evidence(tmp_path):
     assert export["configuration_id"] == config
     assert export_report(restored, restored_geo, "json")[1] == config
     assert export["analyses"][0]["model"]["checkpoint_sha256"] == result.model.checkpoint_sha256
-    assert len(export["recommendations"]) == len(rows) + 1
+    assert {row["id"] for row in export["recommendations"]} == {
+        row.id for row in site_report["recommendations"]
+    }
     fields = list(
         csv.DictReader(io.StringIO(export_report(restored, restored_geo, "csv")[0].decode()))
     )

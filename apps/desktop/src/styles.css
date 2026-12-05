@@ -831,6 +831,36 @@ svg {
 .geo-action:disabled {
   opacity: 0.55;
 }
+
+.recommendation-coverage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: var(--space-3, 0.75rem);
+}
+
+.recommendation-coverage dt {
+  color: var(--muted);
+}
+
+.recommendation-coverage dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.3rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.recommendation-groups {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+}
+
+.recommendation-groups [aria-pressed='true'] {
+  font-weight: 650;
+  outline: 2px solid currentColor;
+}
 .geo-workspace form {
   margin-block: 10px;
 }

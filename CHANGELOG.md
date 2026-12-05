@@ -4,7 +4,10 @@
 
 - Added a compact desktop shell, project-scoped selections and managed recent-project history.
 - Added Windows file and folder pickers, project media thumbnails, library views, and Studio media selection.
-- Added opt-in saved analytics and assessment after a scene, passage timeline charts, and a keyed map legend.
+- Added passage timeline charts, a keyed map legend and an opt-in engine stage that saves analytics and assessment with a completed scene.
+- Added persisted project analysis batches from verified media and a batch progress view.
+- Added opt-in offline map context, Photon school and address search, observation inspection, and site-wide recommendation coverage and export.
+- Added a geocoding setting and Model Lab provenance details.
 
 ## Unreleased product experience
 

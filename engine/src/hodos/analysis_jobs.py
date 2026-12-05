@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
 import sqlite3
 from pathlib import Path
@@ -10,6 +11,8 @@ from threading import Event, Thread
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
+from hodos.analytics import calculate
+from hodos.assessment import AssessmentConfig, assess
 from hodos.detection import MediaError, analyze, model_snapshot, resolve_model, scene_sources
 from hodos.detection_types import AnalysisResult, DetectionConfig, JobStatus, JobView, Progress
 from hodos.gpu_lock import GpuBusy, gpu_lease, runtime_lease
@@ -20,6 +23,7 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 TERMINAL = frozenset({"cancelled", "completed", "failed", "interrupted"})
+BATCH = "analysis-batch-v1"
 
 
 class AnalysisJobs:
@@ -93,14 +97,82 @@ class AnalysisJobs:
         self, job: JobView, media_name: str | None = None, media_id: str | None = None
     ) -> None:
         with self.connect() as db:
-            db.execute(
-                "INSERT INTO jobs VALUES (?, ?, ?, ?)",
-                (job.id, now(), job.status, job.model_dump_json()),
-            )
-            if self.project:
-                self.project.bind_job(db, job, self.input_path(job), media_name, media_id)
-            self._event(db, job)
+            self._submit(db, job, media_name, media_id)
         self.wake.set()
+
+    def _submit(self, db: sqlite3.Connection, job: JobView, name: str | None, media_id: str | None):
+        db.execute(
+            "INSERT INTO jobs VALUES (?, ?, ?, ?)",
+            (job.id, now(), job.status, job.model_dump_json()),
+        )
+        if self.project:
+            self.project.bind_job(db, job, self.input_path(job), name, media_id)
+        self._event(db, job)
+
+    def submit_batch(
+        self, batch_id: str, media_ids: list[str], config: DetectionConfig, downstream: bool
+    ) -> list[JobView]:
+        from hodos.projects import ProjectError, file_copy
+
+        project = self.project
+        if project is None:
+            raise ProjectError("project_required")
+        parameters = [media_ids, config.model_dump(mode="json"), downstream]
+
+        def replay(db):
+            existing = db.execute(
+                "SELECT payload FROM records WHERE kind=? AND id=?", (BATCH, batch_id)
+            ).fetchone()
+            if existing is None:
+                return None
+            record = json.loads(existing[0])
+            if record["parameters"] != parameters:
+                raise ProjectError("analysis_configuration")
+            return [self.get(key) for key in record["jobs"]]
+
+        with project.connect(True) as db:
+            prior = replay(db)
+        if prior is not None:
+            return prior
+        media = {row.id: row for row in project.media()}
+        items = [media[key] for key in media_ids]
+        volume = sum(row.size for row in items)
+        limit = (64 if config.kind == "image" else 512) * 1024**2
+        if volume > 2 * 1024**3 or any(row.size > limit for row in items):
+            raise MediaError("media_limit")
+        storage_guard(project.path, volume + 128 * 1024**2)
+        staged: list[JobView] = []
+        committed = False
+        try:
+            for row in items:
+                source = project.media_path(row)
+                if source is None or not source.is_file():
+                    raise ProjectError("media_missing")
+                item_config = DetectionConfig.model_validate(
+                    config.model_dump() | {"extension": row.extension}
+                )
+                job, spool = self.new(item_config)
+                staged.append(job)
+                job.batch_id = batch_id
+                job.downstream = "pending" if downstream else None
+                file_copy(source, spool, row.sha256)
+            with self.connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                prior = replay(db)
+                if prior is not None:
+                    return prior
+                for job, row in zip(staged, items, strict=True):
+                    self._submit(db, job, row.name, row.id)
+                payload = json.dumps({"parameters": parameters, "jobs": [job.id for job in staged]})
+                db.execute("INSERT INTO records VALUES (?,?,?,?)", (BATCH, batch_id, "", payload))
+            committed = True
+            self.wake.set()
+            return staged
+        finally:
+            if not committed:
+                for job in staged:
+                    self.remove_input(job)
+                    self.job_directory(job.id).rmdir()
 
     def listing(self, active: bool = False) -> list[JobView]:
         clause = "WHERE status IN ('pending', 'running', 'cancelling')" if active else ""
@@ -156,6 +228,17 @@ class AnalysisJobs:
                 view.status = status
             if evidence and self.project:
                 self.project.committed_result(db, key, *evidence)
+            if self.project and view.downstream == "pending" and view.status in TERMINAL:
+                view.downstream = "skipped"
+                if view.status == "completed" and evidence is not None:
+                    try:
+                        analytics = calculate(evidence[0])
+                        assessment = assess(analytics, AssessmentConfig())
+                        self.project.persist_products(db, analytics, assessment)
+                        view.downstream = "ready"
+                    except ValueError:
+                        view.downstream = "error"
+                        LOGGER.warning("Automatic assessment failed for analysis %s", key)
             if progress:
                 decoded, analyzed, total, detections = progress
                 view.progress.decoded_frames = decoded

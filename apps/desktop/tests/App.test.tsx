@@ -88,6 +88,7 @@ describe('desktop shell', () => {
       detectionModels: vi.fn(),
       analysisJobs: vi.fn().mockResolvedValue([]),
       startAnalysis: vi.fn(),
+      startBatch: vi.fn(),
       analysisEvents: vi.fn(),
       cancelAnalysis: vi.fn(),
       analysisResult: vi.fn(),
@@ -131,6 +132,7 @@ describe('desktop shell', () => {
       detectionModels: vi.fn(),
       analysisJobs: vi.fn(),
       startAnalysis: vi.fn(),
+      startBatch: vi.fn(),
       analysisEvents: vi.fn(),
       cancelAnalysis: vi.fn(),
       analysisResult: vi.fn(),
@@ -161,6 +163,11 @@ describe('desktop shell', () => {
             status: 'pilot_trained',
             evaluation_status: 'evaluated',
             dataset_id: 'fixture-data',
+            experiment_id: 'fixture-run',
+            weight_sha256: 'a'.repeat(64),
+            license: 'fixture-license',
+            restrictions: 'fixture-restrictions',
+            limitations: [],
             metrics: { 'metrics/mAP50(B)': 0.42 },
           },
         ],
@@ -178,9 +185,12 @@ describe('desktop shell', () => {
     });
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Model Lab' }));
-    expect(await screen.findByText('Fixture dataset')).toBeVisible();
-    expect(screen.getByText('Pilot-trained')).toBeVisible();
+    expect(await screen.findByText('Pilot-trained')).toBeVisible();
     expect(screen.getByText('0.42')).toBeVisible();
+    const records = screen.getByRole('combobox', { name: 'Record type' });
+    fireEvent.change(records, { target: { value: 'datasets' } });
+    expect(screen.getByText('Fixture dataset')).toBeVisible();
+    fireEvent.change(records, { target: { value: 'experiments' } });
     expect(screen.getByText('fixture-run')).toBeVisible();
   });
 });

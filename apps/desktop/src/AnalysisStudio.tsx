@@ -207,8 +207,8 @@ export function AnalysisStudio({
 } = {}) {
   const { t, i18n } = useTranslation();
   const [prepareReport, setPrepareReport] = useState(false);
-  const [reportStatus, setReportStatus] = useState<'idle' | 'working' | 'ready' | 'error'>('idle');
-  const reportJob = useRef<string | undefined>(undefined);
+  const [batchSelection, setBatchSelection] = useState<string[]>([]);
+  const [batchJobs, setBatchJobs] = useState<AnalysisJob[]>([]);
   const [zoom, setZoom] = useState(100);
   const [projectLibrary, setProjectLibrary] = useState<ProjectMedia[]>([]);
   const [mediaQuery, setMediaQuery] = useState('');
@@ -265,6 +265,8 @@ export function AnalysisStudio({
     compatible[0];
   const jobId = job?.id;
   const running = job !== null && !terminal.has(job.status);
+  const reportStatus = job?.downstream;
+  const activeBatch = batchJobs.some((item) => !terminal.has(item.status));
   const extension = file?.name.split('.').at(-1)?.toLowerCase() ?? '';
   const kind = videoExtensions.has(extension) ? 'video' : 'image';
   const sceneAnalysis = task === 'scene';
@@ -320,7 +322,6 @@ export function AnalysisStudio({
     currentRestore.current?.abort();
     setRestoring(false);
     setRestoreError('');
-    setReportStatus('idle');
     setZoom(100);
     setResult(null);
     setPreviewJobId('');
@@ -468,6 +469,8 @@ export function AnalysisStudio({
         if (controller.signal.aborted) return;
         setModels(list);
         setRecent(jobs.slice(-8).reverse());
+        const batchId = jobs.findLast((entry) => entry.batch_id)?.batch_id;
+        if (batchId) setBatchJobs(jobs.filter((entry) => entry.batch_id === batchId));
         if (!initialJob && !projectMedia) {
           const active = jobs.findLast((entry) => !terminal.has(entry.status));
           if (active) setJob((previous) => previous ?? active);
@@ -481,6 +484,28 @@ export function AnalysisStudio({
   }, [refresh, initialJob, projectMedia]);
 
   useEffect(() => () => upload.current?.abort(), []);
+
+  useEffect(() => {
+    if (!activeBatch) return;
+    const controller = new AbortController();
+    const timer = setInterval(() => {
+      void connection()
+        .then((engine) => engine.analysisJobs(controller.signal))
+        .then((jobs) => {
+          if (!controller.signal.aborted) {
+            setBatchJobs((current) =>
+              jobs.filter((entry) => entry.batch_id === current[0]?.batch_id),
+            );
+            setRecent(jobs.slice(-8).reverse());
+          }
+        })
+        .catch(() => undefined);
+    }, 1000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [activeBatch]);
 
   useEffect(() => {
     if (!jobId) return;
@@ -502,24 +527,6 @@ export function AnalysisStudio({
               const outcome = await engine.analysisResult(id, controller.signal);
               if (!controller.signal.aborted) setResult(outcome);
               if (controller.signal.aborted) return;
-              if (reportJob.current === id && latest.status === 'completed' && outcome.scene) {
-                reportJob.current = undefined;
-                setReportStatus('working');
-                try {
-                  const method = await engine.assessmentMethod<{ configuration: object }>(
-                    controller.signal,
-                  );
-                  // The assessment endpoint derives and saves its source analytics using the same scene.
-                  await engine.assess(
-                    id,
-                    { configuration: method.configuration, comparison_ids: [] },
-                    controller.signal,
-                  );
-                  if (!controller.signal.aborted) setReportStatus('ready');
-                } catch {
-                  if (!controller.signal.aborted) setReportStatus('error');
-                }
-              }
             }
             setRecent((previous) =>
               [latest, ...previous.filter((entry) => entry.id !== id)].slice(0, 8),
@@ -539,7 +546,7 @@ export function AnalysisStudio({
     };
   }, [jobId, refresh]);
 
-  async function start() {
+  async function start(batch = false) {
     if (!file || !chosen || (sceneAnalysis && !sceneSemantic)) return;
     const controller = new AbortController();
     upload.current = controller;
@@ -580,14 +587,32 @@ export function AnalysisStudio({
               }
             : undefined,
       };
+      const downstream = Boolean(prepareReport && sceneAnalysis && projectId);
+      if (batch) {
+        const id = crypto.randomUUID().replaceAll('-', '');
+        const queued = await engine.startBatch(
+          id,
+          batchSelection,
+          configuration,
+          downstream,
+          controller.signal,
+        );
+        setBatchJobs(
+          queued.map((item, index) => ({
+            ...item,
+            media_name: projectLibrary.find((entry) => entry.id === batchSelection[index])?.name,
+          })),
+        );
+        setBatchSelection([]);
+        return;
+      }
       const started = await engine.startAnalysis(
         file,
         configuration,
         controller.signal,
         verifiedMediaId,
+        downstream,
       );
-      reportJob.current = prepareReport && sceneAnalysis && projectId ? started.id : undefined;
-      setReportStatus('idle');
       setJob(started);
       setPreviewJobId(started.id);
       setTrackId(null);
@@ -852,6 +877,28 @@ export function AnalysisStudio({
                     </small>
                     {item.state !== 'verified' && <small>{t(`media_${item.state}`)}</small>}
                   </button>
+                  {file && (
+                    <label className="studio-check">
+                      <input
+                        type="checkbox"
+                        checked={batchSelection.includes(item.id)}
+                        disabled={
+                          uploading ||
+                          item.state !== 'verified' ||
+                          (kind === 'video') !== isVideoMedia(item) ||
+                          (!batchSelection.includes(item.id) && batchSelection.length >= 12)
+                        }
+                        onChange={(event) =>
+                          setBatchSelection((previous) =>
+                            event.target.checked
+                              ? [...previous, item.id]
+                              : previous.filter((id) => id !== item.id),
+                          )
+                        }
+                      />
+                      {t('studioBatchInclude', { name: item.name })}
+                    </label>
+                  )}
                 </li>
               ))}
             </ul>
@@ -1115,7 +1162,7 @@ export function AnalysisStudio({
             <input
               type="checkbox"
               checked={prepareReport}
-              disabled={running || uploading || reportStatus === 'working'}
+              disabled={running || uploading}
               onChange={(event) => setPrepareReport(event.target.checked)}
             />
             {t('studioPrepareAssessment')}
@@ -1131,7 +1178,6 @@ export function AnalysisStudio({
               !chosen ||
               running ||
               uploading ||
-              reportStatus === 'working' ||
               (experimental && !acknowledged) ||
               confidence <= 0 ||
               confidence > 1 ||
@@ -1146,7 +1192,59 @@ export function AnalysisStudio({
             <Play size={16} />
             {t('studioStart')}
           </button>
+          {projectId && batchSelection.length > 0 && (
+            <button
+              type="button"
+              className="studio-action"
+              data-studio-queue-batch
+              onClick={() => void start(true)}
+              disabled={
+                !file ||
+                !chosen ||
+                uploading ||
+                activeBatch ||
+                lines.length > 0 ||
+                regions.length > 0 ||
+                (experimental && !acknowledged) ||
+                confidence <= 0 ||
+                confidence > 1 ||
+                sampleHz < 0.1 ||
+                sampleHz > 30 ||
+                draft !== null ||
+                (trackingTasks.has(task) && kind !== 'video') ||
+                (tracking && (lostSeconds <= 0 || lostSeconds > 10)) ||
+                (sceneAnalysis &&
+                  (!sceneSemantic || semanticInterval < 0 || semanticInterval > 30)) ||
+                batchSelection.some((id) => {
+                  const item = projectLibrary.find((entry) => entry.id === id);
+                  return !item || (kind === 'video') !== isVideoMedia(item);
+                })
+              }
+            >
+              {t('studioBatchQueue', { count: batchSelection.length })}
+            </button>
+          )}
         </div>
+        {batchJobs.length > 0 && (
+          <section data-studio-batch className="panel">
+            <h3>{t('studioBatchTitle')}</h3>
+            <p role="status">
+              {t('studioBatchStatus', {
+                done: batchJobs.filter((item) => terminal.has(item.status)).length,
+                total: batchJobs.length,
+              })}
+            </p>
+            <ul className="studio-actions">
+              {batchJobs.map((item) => (
+                <li key={item.id}>
+                  <button type="button" className="studio-action" onClick={() => openJob(item)}>
+                    {item.media_name || item.id.slice(0, 8)} · {t(`labState_${item.status}`)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {recent.length > 0 && (
           <label className="studio-field">
             {t('studioHistory')}
@@ -1297,7 +1395,7 @@ export function AnalysisStudio({
             >
               {t('risk')}
             </button>
-            {reportStatus !== 'idle' && <p role="status">{t(`studioReport_${reportStatus}`)}</p>}
+            {reportStatus && <p role="status">{t(`studioReport_${reportStatus}`)}</p>}
           </div>
         )}
         {url ? (

@@ -29,12 +29,14 @@ export type Layer = 'srri' | 'dqi' | 'completeness' | 'coverage' | 'unobserved' 
 type Props = {
   site?: { id: string; coordinates: Position; bbox: [number, number, number, number] };
   area: Collection;
+  context?: Collection;
   roads: Collection;
   layer: Layer;
   selected: string;
   choosing: boolean;
   onPoint: (point: Position) => void;
   onSegment: (key: string) => void;
+  onObservation: (key: string) => void;
 };
 
 const empty: Collection = { type: 'FeatureCollection', features: [] };
@@ -59,7 +61,7 @@ export function roadColor(layer: Layer, row: Record<string, unknown>) {
   return palette.missing;
 }
 
-export function MapLegend({ layer }: { layer: Layer }) {
+function MapLegend({ layer, context }: { layer: Layer; context: boolean }) {
   const { t } = useTranslation();
   const values =
     layer === 'unobserved'
@@ -115,6 +117,7 @@ export function MapLegend({ layer }: { layer: Layer }) {
             {t('geoCrossingNodes')}
           </li>
         )}
+        {context && <li>{t('geoContextLegend')}</li>}
       </ul>
     </div>
   );
@@ -165,11 +168,40 @@ export function StudyMap(props: Props) {
         style: {
           version: 8,
           sources: {
+            context: { type: 'geojson', data: empty },
             area: { type: 'geojson', data: empty },
             roads: { type: 'geojson', data: empty },
           },
           layers: [
             { id: 'ground', type: 'background', paint: { 'background-color': '#e5edf1' } },
+            {
+              id: 'context-areas',
+              type: 'fill',
+              source: 'context',
+              filter: ['==', ['geometry-type'], 'Polygon'],
+              paint: {
+                'fill-color': [
+                  'match',
+                  ['get', 'kind'],
+                  'context_water',
+                  '#a8d3e5',
+                  'context_green',
+                  '#b9d8b4',
+                  '#b9bcc0',
+                ],
+                'fill-opacity': 0.75,
+              },
+            },
+            {
+              id: 'context-lines',
+              type: 'line',
+              source: 'context',
+              filter: ['==', ['geometry-type'], 'LineString'],
+              paint: {
+                'line-color': ['case', kind('context_water'), '#78adca', '#a4aeb8'],
+                'line-width': 1.5,
+              },
+            },
             {
               id: 'study-fill',
               type: 'fill',
@@ -260,6 +292,11 @@ export function StudyMap(props: Props) {
           state.current.onPoint([point.lng, point.lat]);
           return;
         }
+        const hit = current.queryRenderedFeatures(event.point, { layers: ['observation'] })[0];
+        if (hit?.id) {
+          state.current.onObservation(String(hit.id));
+          return;
+        }
         const found = current.queryRenderedFeatures(event.point, { layers: ['road-outline'] })[0];
         if (found) state.current.onSegment(String(found.id ?? found.properties.segment_id));
       });
@@ -274,11 +311,12 @@ export function StudyMap(props: Props) {
 
   useEffect(() => {
     if (!ready || !instance.current) return;
+    (instance.current.getSource('context') as GeoJSONSource).setData(props.context ?? empty);
     (instance.current.getSource('area') as GeoJSONSource).setData(props.area);
     (instance.current.getSource('roads') as GeoJSONSource).setData(
       rendered(props.roads, props.layer, props.selected),
     );
-  }, [ready, props.area, props.roads, props.layer, props.selected]);
+  }, [ready, props.context, props.area, props.roads, props.layer, props.selected]);
 
   useEffect(() => {
     if (ready && instance.current && props.site) {
@@ -294,6 +332,7 @@ export function StudyMap(props: Props) {
   const scaleY = (356 * fallbackZoom) / (north - south);
   const xy = ([x, y]: Position) => [360 + (x - centerX) * scaleX, 210 - (y - centerY) * scaleY];
   const svgFeatures = [
+    ...(props.context?.features ?? []),
     ...props.area.features,
     ...rendered(props.roads, props.layer, props.selected).features,
   ];
@@ -328,15 +367,24 @@ export function StudyMap(props: Props) {
           >
             <rect width="720" height="420" fill="#e5edf1" />
             {svgFeatures.map(({ geometry, properties, id }, index) => {
+              const contextual = String(properties.kind).startsWith('context_');
               if (geometry.type === 'Polygon')
                 return (
                   <polygon
                     key={index}
                     points={geometry.coordinates[0].map((point) => xy(point).join(',')).join(' ')}
-                    fill="#4e9fbd"
-                    fillOpacity={0.19}
-                    stroke="#437d95"
-                    strokeDasharray="4 2"
+                    fill={
+                      properties.kind === 'context_water'
+                        ? '#a8d3e5'
+                        : properties.kind === 'context_green'
+                          ? '#b9d8b4'
+                          : contextual
+                            ? '#b9bcc0'
+                            : '#4e9fbd'
+                    }
+                    fillOpacity={contextual ? 0.75 : 0.19}
+                    stroke={contextual ? 'none' : '#437d95'}
+                    strokeDasharray={contextual ? undefined : '4 2'}
                   />
                 );
               if (geometry.type === 'LineString')
@@ -344,12 +392,18 @@ export function StudyMap(props: Props) {
                   <polyline
                     key={id}
                     points={geometry.coordinates.map((point) => xy(point).join(',')).join(' ')}
-                    stroke={String(properties.color)}
+                    stroke={
+                      contextual
+                        ? properties.kind === 'context_water'
+                          ? '#78adca'
+                          : '#a4aeb8'
+                        : String(properties.color)
+                    }
                     fill="none"
                     strokeLinecap="round"
-                    strokeWidth={id === props.selected ? 6 : 3.5}
+                    strokeWidth={contextual ? 1.5 : id === props.selected ? 6 : 3.5}
                     onClick={() => {
-                      if (!props.choosing && id) props.onSegment(id);
+                      if (!contextual && !props.choosing && id) props.onSegment(id);
                     }}
                   />
                 );
@@ -371,6 +425,10 @@ export function StudyMap(props: Props) {
                   }
                   stroke="white"
                   strokeWidth={2}
+                  onClick={() => {
+                    if (!props.choosing && properties.kind === 'observation' && id)
+                      props.onObservation(id);
+                  }}
                 />
               );
             })}
@@ -402,6 +460,7 @@ export function StudyMap(props: Props) {
       >
         © OpenStreetMap contributors · ODbL
       </a>
+      <MapLegend layer={props.layer} context={Boolean(props.context)} />
     </section>
   );
 }

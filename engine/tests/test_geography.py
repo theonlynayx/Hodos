@@ -208,6 +208,55 @@ def test_provider_ambiguity_cache_offline_and_confirmation(tmp_path, monkeypatch
     assert refusals == [store.overpass]
 
 
+def test_photon_and_portable_map_context(tmp_path, monkeypatch):
+    from hodos import geo_store
+
+    monkeypatch.delenv("HODOS_GEOCODER_URL", raising=False)
+    monkeypatch.delenv("HODOS_GEOCODER_KIND", raising=False)
+    store = GeographyStore(tmp_path)
+    site = store.new_site(options())
+    received = []
+
+    def fetch(endpoint, args, _timeout):
+        received.append((endpoint, args))
+        if endpoint == geo_store.PHOTON:
+            payload = {
+                "type": "FeatureCollection",
+                "features": [
+                    {
+                        "geometry": {"type": "Point", "coordinates": [128.08, 35.19]},
+                        "properties": {
+                            "name": "School",
+                            "street": "Street",
+                            "housenumber": "15",
+                            "city": "Jinju",
+                            "countrycode": "KR",
+                            "osm_type": "W",
+                            "osm_id": 42,
+                        },
+                    }
+                ],
+            }
+        else:
+            payload = sample(site)
+        return payload, json.dumps(payload).encode()
+
+    monkeypatch.setattr(geo_store, "request_json", fetch)
+    result = store.search("School", "KR")
+    (candidate,) = result["candidates"]
+    assert candidate["coordinates"] == [128.08, 35.19]
+    assert candidate["label"] == "School, 15 Street, Jinju" and candidate["osm_ref"] == "W/42"
+    assert received[0][1] == {"q": "School", "limit": 6, "countrycode": "KR"}
+    context, outcome = store.acquire_context(site)
+    assert context.features and outcome == "acquired"
+    assert store.network(site) is None
+    assert GeographyStore(tmp_path).acquire_context(site) == (context, "cached")
+    assert len(received) == 2 and store.state(site)["context"]["raw_sha256"] == context.raw_sha256
+    monkeypatch.setenv("HODOS_GEOCODER_KIND", "offline")
+    with pytest.raises(GeographicError, match="geocoder_unconfigured"):
+        GeographyStore(tmp_path).search("School", "KR")
+
+
 def test_associations_and_exif_are_explicit():
     site = build_site(options(), STAMP)
     net = network_for(site)

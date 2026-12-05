@@ -46,15 +46,27 @@ type Recommendation = {
   geography: { source: string; attribution: string; osm_way_id: number };
   limitations: string[];
 };
+type SiteReport = {
+  site_id: string;
+  snapshot_id: string;
+  coverage: Record<
+    'total' | 'observed' | 'unobserved' | 'complete' | 'partial' | 'unavailable',
+    number
+  >;
+  groups: Array<{ category: string; rule: string; state: string; segment_ids: string[] }>;
+  recommendations: Recommendation[];
+};
 
 export default function RecommendationsWorkspace({
   state,
   selection,
   onProject,
+  onMap,
 }: {
   state: ProjectState | null;
   selection?: SegmentContext;
   onProject: () => void;
+  onMap: (context: SegmentContext) => void;
 }) {
   const { t, i18n } = useTranslation();
   const sites = state?.current?.sites ?? [];
@@ -64,6 +76,8 @@ export default function RecommendationsWorkspace({
   const [segment, setSegment] = useState(selection?.segment ?? '');
   const [category, setCategory] = useState('');
   const [results, setResults] = useState<Recommendation[]>([]);
+  const [siteReport, setSiteReport] = useState<SiteReport | null>(null);
+  const [group, setGroup] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -93,7 +107,7 @@ export default function RecommendationsWorkspace({
   }, [activeSite, snapshot]);
 
   useEffect(() => {
-    if (!segment || !activeSnapshot) return;
+    if (siteReport || !segment || !activeSnapshot) return;
     const controller = new AbortController();
     projectRequest<Recommendation[]>('current/recommendations', controller.signal)
       .then((rows) => {
@@ -108,7 +122,7 @@ export default function RecommendationsWorkspace({
         if (!controller.signal.aborted) setError(projectError(err));
       });
     return () => controller.abort();
-  }, [segment, activeSnapshot]);
+  }, [segment, activeSnapshot, siteReport]);
 
   async function generate() {
     setError('');
@@ -129,10 +143,31 @@ export default function RecommendationsWorkspace({
     }
   }
 
+  async function evaluateSite() {
+    setError('');
+    setBusy(true);
+    try {
+      const report = await projectRequest<SiteReport>(
+        'current/recommendations/site',
+        new AbortController().signal,
+        body({ site: activeSite, snapshot: activeSnapshot }),
+      );
+      setSiteReport(report);
+      setGroup('');
+      setReady(false);
+    } catch (error) {
+      setError(projectError(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function reset() {
     setStudy(null);
     setSegment('');
     setResults([]);
+    setSiteReport(null);
+    setGroup('');
     setReady(false);
     setError('');
   }
@@ -149,7 +184,16 @@ export default function RecommendationsWorkspace({
         {t('project_required')}
       </WorkspaceEmpty>
     );
-  const shown = results.filter((item) => !category || item.category === category);
+  const groups = (siteReport?.groups ?? []).filter(
+    (item) => !category || item.category === category,
+  );
+  const groupKey = (item: SiteReport['groups'][number]) =>
+    [item.category, item.rule, item.state].join('/');
+  const selectedGroup = groups.find((item) => groupKey(item) === group);
+  const filteredSegments = selectedGroup ? new Set(selectedGroup.segment_ids) : null;
+  const shown = (
+    siteReport ? siteReport.recommendations.filter((item) => item.segment_id === segment) : results
+  ).filter((item) => !category || item.category === category);
   return (
     <div className="analytics-workspace project-workspace" data-recommendations>
       <section className="panel">
@@ -160,6 +204,7 @@ export default function RecommendationsWorkspace({
             {t('projectSites')}
             <select
               data-rec-site
+              disabled={busy}
               value={activeSite}
               onChange={(e) => {
                 reset();
@@ -178,6 +223,7 @@ export default function RecommendationsWorkspace({
             {t('recommendationSnapshot')}
             <select
               data-rec-snapshot
+              disabled={busy}
               value={activeSnapshot}
               onChange={(e) => {
                 reset();
@@ -195,6 +241,7 @@ export default function RecommendationsWorkspace({
             {t('recommendationSegment')}
             <select
               data-rec-segment
+              disabled={busy}
               value={segment}
               onChange={(e) => {
                 setSegment(e.target.value);
@@ -203,16 +250,24 @@ export default function RecommendationsWorkspace({
               }}
             >
               <option value="">{t('recommendationSelectSegment')}</option>
-              {study?.roads.features.map(({ id, properties }) => (
-                <option key={id} value={id}>
-                  OSM {properties.osm_way_id} · {number(properties.length_m)} m · {id.slice(0, 8)}
-                </option>
-              ))}
+              {study?.roads.features
+                .filter(({ id }) => !filteredSegments || filteredSegments.has(id))
+                .map(({ id, properties }) => (
+                  <option key={id} value={id}>
+                    OSM {properties.osm_way_id} · {number(properties.length_m)} m · {id.slice(0, 8)}
+                  </option>
+                ))}
             </select>
           </label>
           <label className="studio-field">
             {t('recommendationCategory')}
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <select
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setGroup('');
+              }}
+            >
               <option value="">{t('recommendationAll')}</option>
               {['inspection', 'further_study', 'candidate_intervention'].map((key) => (
                 <option key={key} value={key}>
@@ -222,41 +277,106 @@ export default function RecommendationsWorkspace({
             </select>
           </label>
           <button
-            data-rec-generate
+            data-rec-site-evaluate
+            type="button"
+            className="studio-action primary"
+            disabled={!activeSnapshot || busy}
+            onClick={() => void evaluateSite()}
+          >
+            {t('recommendationEvaluateSite')}
+          </button>
+          {!siteReport && (
+            <button
+              data-rec-generate
+              type="button"
+              className="geo-action"
+              disabled={!segment || busy}
+              onClick={() => void generate()}
+            >
+              {t('recommendationGenerate')}
+            </button>
+          )}
+          <button
             type="button"
             className="geo-action"
-            disabled={!segment || busy}
-            onClick={() => void generate()}
+            disabled={!activeSite || !activeSnapshot || !segment}
+            onClick={() => onMap({ site: activeSite, snapshot: activeSnapshot, segment })}
           >
-            {t('recommendationGenerate')}
+            {t('recommendationInspectMap')}
           </button>
           <button
             data-rec-export
             type="button"
             className="geo-action"
-            disabled={!shown.length}
+            disabled={!siteReport && !shown.length}
             onClick={() =>
               download(
                 new Blob(
                   [
                     JSON.stringify(
-                      { exported_at: new Date().toISOString(), recommendations: shown },
+                      siteReport ?? {
+                        exported_at: new Date().toISOString(),
+                        recommendations: shown,
+                      },
                       null,
                       2,
                     ),
                   ],
                   { type: 'application/json' },
                 ),
-                'hodos-recommendations.json',
+                siteReport ? 'hodos-site-assessment.json' : 'hodos-recommendations.json',
               )
             }
           >
-            {t('projectExport', { format: 'JSON' })}
+            {siteReport ? t('recommendationExportSite') : t('projectExport', { format: 'JSON' })}
           </button>
         </div>
+        {busy && <p role="status">{t('recommendationEvaluating')}</p>}
         {error && <p role="alert">{t(error, { defaultValue: t('request_failed') })}</p>}
         {ready && !shown.length && <p role="status">{t('recommendationNoMatch')}</p>}
       </section>
+      {siteReport && (
+        <section className="panel" data-rec-site-report>
+          <h2>{t('recommendationSiteCoverage')}</h2>
+          <dl className="recommendation-coverage">
+            {Object.entries(siteReport.coverage).map(([key, count]) => (
+              <div key={key}>
+                <dt>{t(`recommendationCoverage_${key}`)}</dt>
+                <dd>{number(count)}</dd>
+              </div>
+            ))}
+          </dl>
+          <h3>{t('recommendationSiteGroups')}</h3>
+          {groups.length ? (
+            <ul className="recommendation-groups" aria-label={t('recommendationFilterSegments')}>
+              {groups.map((item) => (
+                <li key={groupKey(item)}>
+                  <button
+                    type="button"
+                    className="geo-action"
+                    aria-pressed={group === groupKey(item)}
+                    onClick={() => {
+                      if (group === groupKey(item)) {
+                        setGroup('');
+                        return;
+                      }
+                      setGroup(groupKey(item));
+                      setSegment((current) =>
+                        item.segment_ids.includes(current) ? current : (item.segment_ids[0] ?? ''),
+                      );
+                    }}
+                  >
+                    {t(`rec_${item.rule}`)} · {t(`rec_${item.state}`)} ·{' '}
+                    {number(item.segment_ids.length)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>{t('recommendationNoMatch')}</p>
+          )}
+        </section>
+      )}
       {shown.map((row) => (
         <section key={row.id} className="panel" data-rec-rule={row.rule}>
           <h2>

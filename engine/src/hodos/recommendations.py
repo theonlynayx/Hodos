@@ -1,5 +1,7 @@
 """Versioned rules for inspecting geographically supported road observations."""
 
+from collections import defaultdict
+from sqlite3 import Connection
 from typing import Literal
 
 from pydantic import BaseModel
@@ -7,7 +9,7 @@ from pydantic import BaseModel
 from hodos.analytics import Analytics
 from hodos.geo_assessment import Observation, SegmentAssessment, aggregate
 from hodos.geo_store import GeographyStore
-from hodos.geography import fingerprint
+from hodos.geography import Network, Segment, Site, fingerprint
 from hodos.projects import Project, ProjectError
 from hodos.research import now
 
@@ -72,19 +74,31 @@ def generate(
     segment = next((s for s in network.segments if s.id == segment_id), None) if network else None
     if not network or not segment:
         raise KeyError(segment_id)
-    observations = store.observations(site)
-    coverage: SegmentAssessment = aggregate(segment, observations)
+    with project.connect() as db:
+        _, records = evaluate_segment(db, project, site, network, segment, store.observations(site))
+        persist(db, records, now())
+    return records
+
+
+def evaluate_segment(
+    db: Connection,
+    project: Project,
+    site: Site,
+    network: Network,
+    segment: Segment,
+    observations: list[Observation],
+) -> tuple[SegmentAssessment, list[Recommendation]]:
+    coverage = aggregate(segment, observations)
     by_id = {row.id: row for row in observations}
     supported = [by_id[key] for key in sorted(coverage.observations)]
     evidence = []
-    with project.connect(True) as db:
-        for observation in supported:
-            report = observation.assessment
-            row = db.execute(
-                "SELECT payload FROM analytics WHERE id=?", (report.source_analytics_sha256,)
-            ).fetchone()
-            if row:
-                evidence.append((observation, Analytics.model_validate_json(row[0])))
+    for observation in supported:
+        report = observation.assessment
+        row = db.execute(
+            "SELECT payload FROM analytics WHERE id=?", (report.source_analytics_sha256,)
+        ).fetchone()
+        if row:
+            evidence.append((observation, Analytics.model_validate_json(row[0])))
 
     records = []
 
@@ -95,9 +109,9 @@ def generate(
             version=VERSION,
             rule=rule,
             project_id=project.manifest.id,
-            site_id=site_id,
-            segment_id=segment_id,
-            snapshot_id=snapshot_id,
+            site_id=site.id,
+            segment_id=segment.id,
+            snapshot_id=network.id,
             category=category,
             state=state,
             trigger=f"{rule}_trigger",
@@ -203,12 +217,71 @@ def generate(
             for row in supported
         ):
             emit("data_quality", "further_study", "further_inspection_required")
+    return coverage, records
+
+
+def persist(db: Connection, records: list[Recommendation], timestamp: str):
+    db.executemany(
+        "INSERT OR IGNORE INTO recommendations VALUES (?,?,?,?,?)",
+        (
+            (row.id, row.site_id, row.segment_id, timestamp, row.model_dump_json())
+            for row in records
+        ),
+    )
+
+
+def assess_site(project: Project, store: GeographyStore, site_id: str, snapshot_id: str) -> dict:
+    site = store.site(site_id)
+    network = store.network(site, snapshot_id)
+    if network is None:
+        raise KeyError(snapshot_id)
+    by_segment: dict[str, list[Observation]] = defaultdict(list)
+    for observation in store.observations(site):
+        if observation.snapshot_id == network.id:
+            for segment_id in observation.segment_ids:
+                by_segment[segment_id].append(observation)
+    assessments: list[SegmentAssessment] = []
+    records: list[Recommendation] = []
+    groups: dict[tuple[str, str, str], list[str]] = defaultdict(list)
+    timestamp = now()
     with project.connect() as db:
-        db.executemany(
-            "INSERT OR IGNORE INTO recommendations VALUES (?,?,?,?,?)",
-            ((row.id, site_id, segment_id, now(), row.model_dump_json()) for row in records),
-        )
-    return records
+        for segment in network.segments:
+            coverage, rows = evaluate_segment(
+                db, project, site, network, segment, by_segment[segment.id]
+            )
+            assessments.append(coverage)
+            records.extend(rows)
+            for row in rows:
+                groups[row.category, row.rule, row.state].append(row.segment_id)
+        persist(db, records, timestamp)
+    return {
+        "schema_version": 1,
+        "version": VERSION,
+        "project_id": project.manifest.id,
+        "site_id": site.id,
+        "snapshot_id": network.id,
+        "evaluated_at": timestamp,
+        "network": {
+            "source": network.source,
+            "source_sha256": network.raw_sha256,
+            "attribution": network.attribution,
+            "license": network.license,
+        },
+        "coverage": {
+            "total": len(assessments),
+            "observed": sum(bool(row.observations) for row in assessments),
+            "unobserved": sum(not row.observations for row in assessments),
+            "complete": sum(row.state == "complete" for row in assessments),
+            "partial": sum(row.state == "partial" for row in assessments),
+            "unavailable": sum(row.srri_bounds is None for row in assessments),
+        },
+        "groups": [
+            {"category": category, "rule": rule, "state": state, "segment_ids": segment_ids}
+            for (category, rule, state), segment_ids in sorted(groups.items())
+        ],
+        "segments": assessments,
+        "recommendations": records,
+    }
 
 
 def verify_recommendations(db, project_id: str, networks: dict):

@@ -5,6 +5,7 @@ import { AnalysisStudio } from './AnalysisStudio';
 import { AnalyticsWorkspace } from './AnalyticsWorkspace';
 import { RiskWorkspace } from './RiskWorkspace';
 import { ModelLab } from './ModelLab';
+import { GeographySettings } from './GeographySettings';
 import { AnnotationWorkspace } from './AnnotationWorkspace';
 import {
   body,
@@ -470,6 +471,7 @@ export function App() {
                       ))}
                     </select>
                   </div>
+                  <GeographySettings />
                 </section>
                 <Diagnostics state={state} refresh={refresh} />
               </div>
@@ -585,6 +587,10 @@ export function App() {
                   state={projectState}
                   selection={roadContext}
                   onProject={() => setPage('project')}
+                  onMap={(selection) => {
+                    setRoadContext(selection);
+                    setPage('map');
+                  }}
                 />
               </Suspense>
             </>

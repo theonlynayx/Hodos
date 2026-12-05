@@ -35,6 +35,7 @@ export function ModelLab() {
   const { t } = useTranslation();
   const [state, setState] = useState<LabState>({ status: 'loading' });
   const [generation, refresh] = useReducer((previous: number) => previous + 1, 0);
+  const [collection, setCollection] = useState<'models' | 'datasets' | 'experiments'>('models');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,7 +61,10 @@ export function ModelLab() {
           className="icon-button"
           type="button"
           aria-label={t('labRefresh')}
-          onClick={refresh}
+          onClick={() => {
+            setState({ status: 'loading' });
+            refresh();
+          }}
         >
           <RefreshCw size={16} />
         </button>
@@ -77,58 +81,98 @@ export function ModelLab() {
       )}
       {state.status === 'ready' && (
         <>
-          <div className="lab-group">
-            <h3>{t('labDatasets')}</h3>
-            {state.catalog.datasets.length === 0 && <p className="muted">{t('labEmpty')}</p>}
-            {state.catalog.datasets.map((record) => (
-              <div className="lab-record" key={record.id}>
-                <strong>{record.name}</strong>
-                <span>{t(`labState_${record.status}`)}</span>
-                <small>
-                  {record.id} ·{' '}
-                  {[
-                    (record.splits.train !== undefined || record.splits.val !== undefined) &&
-                      t('labSplitCounts', {
-                        train: record.splits.train ?? 0,
-                        val: record.splits.val ?? 0,
-                      }),
-                    record.splits.test !== undefined &&
-                      t('labTestCount', { test: record.splits.test }),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
-              </div>
-            ))}
-          </div>
-          <div className="lab-group">
-            <h3>{t('labModels')}</h3>
-            {state.catalog.models.length === 0 && <p className="muted">{t('labEmpty')}</p>}
-            {state.catalog.models.map((record) => (
-              <div className="lab-record" key={record.id}>
-                <strong>{record.id}</strong>
-                <span>{t(`labState_${record.status}`)}</span>
-                <small>
-                  {record.architecture} · {t(`labState_${record.evaluation_status}`)}
-                </small>
-                <Scores values={record.metrics} />
-              </div>
-            ))}
-          </div>
-          <div className="lab-group">
-            <h3>{t('labExperiments')}</h3>
-            {state.catalog.experiments.length === 0 && <p className="muted">{t('labEmpty')}</p>}
-            {state.catalog.experiments.map((record) => (
-              <div className="lab-record" key={record.id}>
-                <strong>{record.id}</strong>
-                <span>{t(`labState_${record.status}`)}</span>
-                <small>
-                  {t(`labKind_${record.kind}`)} · {record.dataset_id}
-                </small>
-                <Scores values={record.metrics} />
-              </div>
-            ))}
-          </div>
+          <label className="studio-field">
+            {t('labCollection')}
+            <select
+              value={collection}
+              onChange={(event) => setCollection(event.target.value as typeof collection)}
+            >
+              <option value="models">{t('labModels')}</option>
+              <option value="datasets">{t('labDatasets')}</option>
+              <option value="experiments">{t('labExperiments')}</option>
+            </select>
+          </label>
+          {collection === 'datasets' && (
+            <div className="lab-group">
+              <h3>{t('labDatasets')}</h3>
+              {state.catalog.datasets.length === 0 && <p className="muted">{t('labEmpty')}</p>}
+              {state.catalog.datasets.map((record) => (
+                <div className="lab-record" key={record.id}>
+                  <strong>{record.name}</strong>
+                  <span>{t(`labState_${record.status}`)}</span>
+                  <small>
+                    {record.id} ·{' '}
+                    {[
+                      (record.splits.train !== undefined || record.splits.val !== undefined) &&
+                        t('labSplitCounts', {
+                          train: record.splits.train ?? 0,
+                          val: record.splits.val ?? 0,
+                        }),
+                      record.splits.test !== undefined &&
+                        t('labTestCount', { test: record.splits.test }),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </small>
+                </div>
+              ))}
+            </div>
+          )}
+          {collection === 'models' && (
+            <div className="lab-group">
+              <h3>{t('labModels')}</h3>
+              {state.catalog.models.length === 0 && <p className="muted">{t('labEmpty')}</p>}
+              {state.catalog.models.map((record) => (
+                <div className="lab-record" key={record.id}>
+                  <strong>{record.id}</strong>
+                  <span>{t(`labState_${record.status}`)}</span>
+                  <small>
+                    {record.architecture} · {t(`labState_${record.evaluation_status}`)}
+                  </small>
+                  <Scores values={record.metrics} />
+                  <details>
+                    <summary>{t('labProvenance')}</summary>
+                    <dl>
+                      <dt>{t('labDatasets')}</dt>
+                      <dd>{record.dataset_id ?? t('unknown')}</dd>
+                      <dt>{t('labExperiments')}</dt>
+                      <dd>{record.experiment_id ?? t('unknown')}</dd>
+                      <dt>{t('labCheckpoint')}</dt>
+                      <dd>
+                        <code>{record.weight_sha256}</code>
+                      </dd>
+                      <dt>{t('labLicense')}</dt>
+                      <dd>{record.license}</dd>
+                    </dl>
+                    <p>{record.restrictions}</p>
+                    {record.limitations.length > 0 && (
+                      <ul>
+                        {record.limitations.map((item, index) => (
+                          <li key={index}>{item}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </details>
+                </div>
+              ))}
+            </div>
+          )}
+          {collection === 'experiments' && (
+            <div className="lab-group">
+              <h3>{t('labExperiments')}</h3>
+              {state.catalog.experiments.length === 0 && <p className="muted">{t('labEmpty')}</p>}
+              {state.catalog.experiments.map((record) => (
+                <div className="lab-record" key={record.id}>
+                  <strong>{record.id}</strong>
+                  <span>{t(`labState_${record.status}`)}</span>
+                  <small>
+                    {t(`labKind_${record.kind}`)} · {record.dataset_id} · {record.created_at}
+                  </small>
+                  <Scores values={record.metrics} />
+                </div>
+              ))}
+            </div>
+          )}
         </>
       )}
     </section>

@@ -100,6 +100,7 @@ def create_app(settings: EngineSettings) -> ASGIApp:
             "X-Hodos-Analysis",
             "X-Hodos-Media-Name",
             "X-Hodos-Media-Id",
+            "X-Hodos-Downstream",
         ],
         max_age=0,
     )

@@ -26,7 +26,7 @@ from hodos.projects import (
     ProjectSessions,
     external,
 )
-from hodos.recommendations import generate
+from hodos.recommendations import assess_site, generate
 from hodos.research import storage_guard
 
 
@@ -68,10 +68,13 @@ class ArchiveOptions(BaseModel):
     backup: bool = False
 
 
-class SegmentInput(BaseModel):
+class SiteInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     site: Key
     snapshot: Key
+
+
+class SegmentInput(SiteInput):
     segment: Key
 
 
@@ -331,6 +334,12 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
             data.site,
             data.snapshot,
             data.segment,
+        )
+
+    @router.post("/current/recommendations/site")
+    def site_recommendations(data: SiteInput):
+        return mapped(
+            assess_site, mapped(sessions.require), sessions.geography, data.site, data.snapshot
         )
 
     @router.get("/current/recommendations")

@@ -18,9 +18,9 @@ pub fn pick(owner: isize, kind: ProjectPicker, label: &str) -> Result<Vec<String
                 CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
             },
             UI::Shell::{
-                Common::COMDLG_FILTERSPEC, FileOpenDialog, IFileOpenDialog, FOS_ALLOWMULTISELECT,
-                FOS_DONTADDTORECENT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR,
-                FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
+                Common::COMDLG_FILTERSPEC, FileOpenDialog, IFileOpenDialog, IShellItem,
+                FOS_ALLOWMULTISELECT, FOS_DONTADDTORECENT, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM,
+                FOS_NOCHANGEDIR, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
             },
         },
     };
@@ -32,6 +32,14 @@ pub fn pick(owner: isize, kind: ProjectPicker, label: &str) -> Result<Vec<String
         }
     }
     let canceled = windows::core::HRESULT::from_win32(ERROR_CANCELLED.0);
+    let filesystem_path = |item: IShellItem| -> windows::core::Result<String> {
+        unsafe {
+            let raw = item.GetDisplayName(SIGDN_FILESYSPATH)?;
+            let path = raw.to_string();
+            CoTaskMemFree(Some(raw.as_ptr().cast()));
+            Ok(path?)
+        }
+    };
     let selection = || -> windows::core::Result<Vec<String>> {
         // The blocking worker keeps this apartment and the dialog on one thread.
         unsafe {
@@ -71,6 +79,9 @@ pub fn pick(owner: isize, kind: ProjectPicker, label: &str) -> Result<Vec<String
                 Err(error) if error.code() == canceled => return Ok(Vec::new()),
                 result => result?,
             }
+            if !matches!(kind, ProjectPicker::Media) {
+                return Ok(vec![filesystem_path(dialog.GetResult()?)?]);
+            }
             let items = dialog.GetResults()?;
             let count = items.GetCount()?;
             if count > 250 {
@@ -80,10 +91,7 @@ pub fn pick(owner: isize, kind: ProjectPicker, label: &str) -> Result<Vec<String
             }
             let mut paths = Vec::with_capacity(count as usize);
             for index in 0..count {
-                let raw = items.GetItemAt(index)?.GetDisplayName(SIGDN_FILESYSPATH)?;
-                let path = raw.to_string();
-                CoTaskMemFree(Some(raw.as_ptr().cast()));
-                paths.push(path?);
+                paths.push(filesystem_path(items.GetItemAt(index)?)?);
             }
             Ok(paths)
         }

@@ -38,12 +38,16 @@ from hodos.geography import (
     road_query,
     segment_network,
 )
-from hodos.research import now, storage_guard
+from hodos.map_context import CONTEXT_RECORD, MapContext, build_context, context_query
+from hodos.research import now, storage_guard, write_json
 
 OVERPASS = "https://maps.vk.com/osm/tools/overpass/api/interpreter"
 USER_AGENT = f"Hodos/{__version__} (+https://github.com/theonlynayx/Hodos)"
 MAX_RESPONSE = 8 * 1024**2
-GEOCODE_POLICY = "https://operations.osmfoundation.org/policies/nominatim/"
+PHOTON = "https://photon.komoot.io/api/"
+PHOTON_POLICY = "https://github.com/komoot/photon#using-the-api"
+GEOCODER_LOCK = Lock()
+GEOCODER_NEXT: dict[str, float] = {}
 
 
 def request_json(endpoint: str, values: dict, timeout: int) -> tuple[object, bytes]:
@@ -64,6 +68,39 @@ def request_json(endpoint: str, values: dict, timeout: int) -> tuple[object, byt
 
 
 def parse_candidates(raw, endpoint: str, acquired: str) -> list[Candidate]:
+    if isinstance(raw, dict) and raw.get("type") == "FeatureCollection":
+        features = raw.get("features")
+        if not isinstance(features, list):
+            raise GeographicError("geocoder_response")
+        raw = []
+        for item in features[:8]:
+            try:
+                geometry = item["geometry"]
+                if geometry["type"] != "Point":
+                    continue
+                lon, lat = geometry["coordinates"]
+                props = item["properties"]
+                street = " ".join(
+                    str(props[key]) for key in ("housenumber", "street") if props.get(key)
+                )
+                parts = [props.get("name"), street]
+                parts += [props.get(key) for key in ("district", "city", "state", "country")]
+                label = ", ".join(
+                    dict.fromkeys(part for part in parts if isinstance(part, str) and part)
+                )
+                if not label:
+                    continue
+                candidate = {
+                    "lon": lon,
+                    "lat": lat,
+                    "display_name": label,
+                    "address": {"country_code": props.get("countrycode") or ""},
+                }
+                if props.get("osm_type") and props.get("osm_id"):
+                    candidate.update(osm_type=props["osm_type"], osm_id=props["osm_id"])
+                raw.append(candidate)
+            except (ValueError, KeyError, AttributeError, TypeError):
+                continue
     if not isinstance(raw, list):
         raise GeographicError("geocoder_response")
     result = {}
@@ -134,11 +171,16 @@ class GeographyStore:
         self.path = database_path or self.base / "geography.sqlite"
         self.base.mkdir(parents=True, exist_ok=True)
         self.provider_lock = Lock()
-        self.last_geocode = 0.0
         self.provider_not_before: dict[str, float] = {}
         self.overpass = os.environ.get("HODOS_OVERPASS_URL", OVERPASS)
-        # A local research operator chooses its Nominatim-compatible provider.
-        self.geocoder = os.environ.get("HODOS_GEOCODER_URL", "")
+        self.geocoder = os.environ.get("HODOS_GEOCODER_URL", PHOTON)
+        self.geocoder_kind = os.environ.get(
+            "HODOS_GEOCODER_KIND", "photon" if self.geocoder == PHOTON else "nominatim"
+        )
+        if self.geocoder_kind == "offline":
+            self.geocoder = ""
+        self.geocoder_policy = PHOTON_POLICY if self.geocoder == PHOTON else None
+        self.provider_preferences = self.base / "provider-preferences.json"
         with closing(self.connect()) as db, db:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS records("
@@ -199,30 +241,46 @@ class GeographyStore:
         return self.site(site.id)
 
     def search(self, query: str, country: str | None) -> dict:
-        if not self.geocoder:
-            raise GeographicError("geocoder_unconfigured")
         normalized = " ".join(query.split())
-        key = fingerprint([self.geocoder, normalized.casefold(), country or ""])
-        with self.provider_lock:
+        identity = [self.geocoder, normalized.casefold(), country or ""]
+        if self.geocoder_kind == "photon":
+            identity.append("photon")
+        key = fingerprint(identity)
+        with GEOCODER_LOCK:
+            if not self.provider_state()["geocoder_enabled"]:
+                raise GeographicError("geocoder_unconfigured")
+            if self.geocoder_kind not in {"photon", "nominatim"}:
+                raise GeographicError("provider_configuration")
             try:
-                return json.loads(self.get("search", key)) | {"cache": True}
+                return json.loads(self.get("search", key)) | {
+                    "cache": True,
+                    "policy": self.geocoder_policy,
+                }
             except KeyError:
                 pass
-            if monotonic() < self.provider_not_before.get(self.geocoder, 0):
+            remaining = GEOCODER_NEXT.get(self.geocoder, 0) - monotonic()
+            if remaining > 1.1:
                 raise GeographicError("geocoder_unavailable")
-            remaining = 1.1 - (monotonic() - self.last_geocode)
             if remaining > 0:
                 sleep(remaining)
-            self.last_geocode = monotonic()
-            args = {"q": normalized, "format": "jsonv2", "addressdetails": 1, "limit": 6}
+            GEOCODER_NEXT[self.geocoder] = monotonic() + 1.1
+            args = {"q": normalized, "limit": 6}
+            if self.geocoder_kind == "nominatim":
+                args.update(format="jsonv2", addressdetails=1)
             if country:
-                args["countrycodes"] = country.lower()
+                if self.geocoder_kind == "photon":
+                    args["countrycode"] = country.upper()
+                else:
+                    args["countrycodes"] = country.lower()
             try:
                 raw, _ = request_json(self.geocoder, args, 12)
                 acquired_at = now()
                 candidates = parse_candidates(raw, self.geocoder, acquired_at)
             except HTTPError as exc:
                 self.defer_provider(self.geocoder, exc)
+                GEOCODER_NEXT[self.geocoder] = max(
+                    GEOCODER_NEXT[self.geocoder], self.provider_not_before.get(self.geocoder, 0)
+                )
                 raise GeographicError("geocoder_unavailable") from exc
             except (URLError, OSError, ValueError) as exc:
                 raise GeographicError("geocoder_unavailable") from exc
@@ -232,11 +290,31 @@ class GeographyStore:
             result = {
                 "state": state,
                 "candidates": [item.model_dump(mode="json") for item in candidates],
-                "policy": GEOCODE_POLICY,
+                "policy": self.geocoder_policy,
                 "provider": self.geocoder,
             }
             self.put("search", key, "", result)
             return result | {"cache": False}
+
+    def provider_state(self) -> dict:
+        try:
+            value = json.loads(self.provider_preferences.read_text(encoding="utf-8"))
+            preference = value.get("online_search") is True
+        except FileNotFoundError:
+            preference = True
+        except (OSError, ValueError, AttributeError):
+            preference = False
+        return {
+            "geocoder_enabled": bool(self.geocoder and preference),
+            "geocoder_configured": bool(self.geocoder),
+            "geocoder_kind": self.geocoder_kind,
+            "geocoder_policy": self.geocoder_policy,
+        }
+
+    def set_online_search(self, enabled: bool) -> dict:
+        with GEOCODER_LOCK:
+            write_json(self.provider_preferences, {"online_search": enabled})
+            return self.provider_state()
 
     def networks(self, site: Site) -> list[Network]:
         return [Network.model_validate_json(payload) for payload in self.rows("network", site.id)]
@@ -320,6 +398,47 @@ class GeographyStore:
             for payload in self.rows("observation", site.id)
         ]
 
+    def map_context(self, site: Site) -> MapContext | None:
+        try:
+            return MapContext.model_validate_json(self.get(CONTEXT_RECORD, site.id))
+        except KeyError:
+            return None
+
+    def acquire_context(self, site: Site) -> tuple[MapContext, str]:
+        with self.provider_lock:
+            cached = self.map_context(site)
+            if cached is not None:
+                return cached, "cached"
+            if monotonic() < self.provider_not_before.get(self.overpass, 0):
+                raise GeographicError("network_unavailable")
+            storage_guard(self.root, 32 * 1024**2)
+            try:
+                raw, data = request_json(self.overpass, {"data": context_query(site)}, 27)
+                context = build_context(
+                    site, raw, self.overpass, now(), hashlib.sha256(data).hexdigest()
+                )
+            except HTTPError as exc:
+                self.defer_provider(self.overpass, exc)
+                raise GeographicError("network_unavailable") from exc
+            except GeographicError:
+                raise
+            except (URLError, OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+                raise GeographicError("network_unavailable") from exc
+            with closing(self.connect()) as db, db:
+                db.executemany(
+                    "INSERT OR IGNORE INTO records VALUES (?,?,?,?)",
+                    [
+                        (CONTEXT_RECORD, site.id, site.id, context.model_dump_json()),
+                        (
+                            "context-raw",
+                            context.raw_sha256,
+                            site.id,
+                            json.dumps(data.decode("utf-8")),
+                        ),
+                    ],
+                )
+            return self.map_context(site) or context, "acquired"
+
     def register_photo(self, image: bytes):
         digest = hashlib.sha256(image).hexdigest()
         point = photo_location(image)
@@ -335,6 +454,7 @@ class GeographyStore:
 
     def state(self, site: Site, selection: str | None = None) -> dict:
         network = self.network(site, selection)
+        context = self.map_context(site)
         observations = self.observations(site)
         segments = network.segments if network else []
         by_segment = {}
@@ -451,6 +571,7 @@ class GeographyStore:
                 for item in self.networks(site)
             ],
             "observations": observations,
+            "context": context.geojson() if context else None,
             "area": collection(base, **metadata),
             "roads": collection(roads + crossings, **metadata),
             "assessments": collection(assessments + crossings + points, **metadata),

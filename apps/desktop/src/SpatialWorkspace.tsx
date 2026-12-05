@@ -1,8 +1,9 @@
-import type { SegmentContext } from './ProjectWorkspace';
+import { projectRequest, type ProjectMedia, type SegmentContext } from './ProjectWorkspace';
+import { MediaThumbnail } from './MediaThumbnail';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalysisRequestError, readEngine } from './engine';
-import { MapLegend, StudyMap, type Collection, type Layer, type Position } from './StudyMap';
+import { StudyMap, type Collection, type Layer, type Position } from './StudyMap';
 import type { AnalysisJob } from './analysis-types';
 
 type Site = {
@@ -48,6 +49,7 @@ type Segment = {
 };
 type Observation = {
   id: string;
+  source_sha256: string;
   method: string;
   point: Position | null;
   reference: string;
@@ -75,6 +77,7 @@ type Project = {
   observations: Observation[];
   crossings: Array<{ osm_node_id: number; osm_tags: Record<string, string> }>;
   area: Collection;
+  context: (Collection & { source: string; acquired_at: string; raw_sha256: string }) | null;
   roads: Collection;
   assessments: Collection;
   segments: Segment[];
@@ -161,14 +164,18 @@ export default function SpatialWorkspace({
   const [observation, setObservation] = useState<ObservationFields>(observationDefaults);
   const [jobs, setJobs] = useState<AnalysisJob[]>([]);
   const [search, setSearch] = useState('');
+  const [searchCountry, setSearchCountry] = useState('');
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [geocoder, setGeocoder] = useState(false);
+  const [geocoderPolicy, setGeocoderPolicy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [layer, setLayer] = useState<Layer>('srri');
   const [selected, setSelected] = useState(initial?.segment ?? '');
+  const [observationId, setObservationId] = useState('');
+  const [observationMedia, setObservationMedia] = useState<ProjectMedia>();
   const [joined, setJoined] = useState<string[]>([]);
   const [pick, setPick] = useState<'site' | 'observation' | null>(null);
   const [targetSite, setTargetSite] = useState('');
@@ -205,15 +212,17 @@ export default function SpatialWorkspace({
         const engine = await readEngine();
         if (!engine) throw new Error();
         const [values, available] = await Promise.all([
-          engine.geography<{ sites: Site[]; geocoder_enabled: boolean }>(
-            'sites',
-            controller.signal,
-          ),
+          engine.geography<{
+            sites: Site[];
+            geocoder_enabled: boolean;
+            geocoder_policy: string | null;
+          }>('sites', controller.signal),
           engine.analysisJobs(controller.signal),
         ]);
         if (controller.signal.aborted) return;
         setSites(values.sites);
         setGeocoder(values.geocoder_enabled);
+        setGeocoderPolicy(values.geocoder_policy);
         setSite((current) =>
           values.sites.some(({ id }) => id === current) ? current : (values.sites[0]?.id ?? ''),
         );
@@ -272,6 +281,7 @@ export default function SpatialWorkspace({
     setSite(key);
     setSnapshot('');
     setSelected('');
+    setObservationId('');
     setJoined([]);
     setProject(undefined);
     setComparison('');
@@ -307,7 +317,7 @@ export default function SpatialWorkspace({
     action(async () => {
       const saved = await query<Site>('sites', cutoff(), {
         label: fields.label,
-        country: fields.country || null,
+        country: searchCountry.trim().toUpperCase() || null,
         coordinates: [Number(fields.lon), Number(fields.lat)],
         radius_m: Number(fields.radius),
         source: fields.source,
@@ -342,6 +352,13 @@ export default function SpatialWorkspace({
       setSnapshot('');
       setProject(await query<Project>('sites/' + site, cutoff()));
       setNotice(result.outcome);
+    });
+  const acquireContext = () =>
+    action(async () => {
+      await query('sites/' + site + '/context', cutoff(), {});
+      const selection = snapshot ? '?snapshot=' + snapshot : '';
+      setProject(await query<Project>('sites/' + site + selection, cutoff()));
+      setNotice('context_saved');
     });
   const associate = () =>
     action(async () => {
@@ -406,6 +423,21 @@ export default function SpatialWorkspace({
       segment?.illustrative_observations.includes(row.id) ||
       segment?.excluded_observations.includes(row.id),
   );
+  const inspected = project?.observations.find((row) => row.id === observationId);
+  const sourceSha = inspected?.source_sha256;
+  useEffect(() => {
+    if (!sourceSha) return;
+    const controller = new AbortController();
+    void projectRequest<ProjectMedia[]>('current/media', controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted)
+          setObservationMedia(items.find(({ sha256 }) => sha256 === sourceSha));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setObservationMedia(undefined);
+      });
+    return () => controller.abort();
+  }, [sourceSha]);
   const located = !['unknown', 'metadata'].includes(observation.method);
 
   return (
@@ -450,6 +482,16 @@ export default function SpatialWorkspace({
             {t('geoAcquire')}
           </button>
         )}
+        {project && !project.context && (
+          <button
+            type="button"
+            className="geo-action"
+            disabled={busy}
+            onClick={() => void acquireContext()}
+          >
+            {t('geoAcquireContext')}
+          </button>
+        )}
         {project?.network && (
           <>
             <label className="studio-field">
@@ -460,6 +502,7 @@ export default function SpatialWorkspace({
                   onContextChange?.({ site, snapshot: event.target.value, segment: '' });
                   setSnapshot(event.target.value);
                   setSelected('');
+                  setObservationId('');
                   setJoined([]);
                 }}
               >
@@ -510,17 +553,31 @@ export default function SpatialWorkspace({
               required
             />
           </label>
+          <label className="studio-field">
+            {t('geoSearchCountry')}
+            <input
+              value={searchCountry}
+              onChange={(event) => setSearchCountry(event.target.value)}
+              pattern="[A-Za-z]{2}"
+              maxLength={2}
+              placeholder="KR"
+            />
+          </label>
           <button className="geo-action" type="submit" disabled={!geocoder || busy}>
             {t('geoFind')}
           </button>
           {!geocoder && <p className="muted">{t('geoGeocoderDisabled')}</p>}
-          <a
-            href="https://operations.osmfoundation.org/policies/nominatim/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t('geoProviderTerms')}
-          </a>
+          {geocoder && <p className="muted">{t('geoSearchPrivacy')}</p>}
+          {geocoderPolicy && (
+            <>
+              <a href={geocoderPolicy} target="_blank" rel="noreferrer">
+                {t('geoProviderTerms')}
+              </a>
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+                © OpenStreetMap contributors
+              </a>
+            </>
+          )}
         </form>
         {candidates.map((candidate) => (
           <button
@@ -645,6 +702,7 @@ export default function SpatialWorkspace({
       <StudyMap
         site={project?.site}
         area={project?.area ?? empty}
+        context={project?.context ?? undefined}
         roads={project?.assessments ?? empty}
         layer={layer}
         selected={selected}
@@ -653,9 +711,34 @@ export default function SpatialWorkspace({
           if (pick) clientPoint(pick, point);
         }}
         onSegment={selectSegment}
+        onObservation={setObservationId}
       />
-      <MapLegend layer={layer} />
       <p className="muted">{t('geoResearchBuffer')}</p>
+      {inspected && (
+        <section className="panel" data-geo-observation-inspector>
+          <h2>{t('geoObservationInspector')}</h2>
+          {observationMedia && observationMedia.sha256 === sourceSha && (
+            <div className="media-title">
+              <MediaThumbnail item={observationMedia} />
+              <span>{observationMedia.name}</span>
+            </div>
+          )}
+          <p>
+            {t('geoMethod_' + inspected.method)} · {inspected.reference}
+          </p>
+          <p>
+            {inspected.context || t('unknown')} · {inspected.captured_at || t('unknown')}
+          </p>
+          <p>
+            {t('geoLocation_' + inspected.location_quality, {
+              defaultValue: inspected.location_quality,
+            })}
+          </p>
+          <button type="button" className="geo-action" onClick={() => setObservationId('')}>
+            {t('geoCloseObservation')}
+          </button>
+        </section>
+      )}
       {project && (
         <>
           <section className="panel" data-geo-summary>
@@ -669,6 +752,12 @@ export default function SpatialWorkspace({
               {t('geoSource')} · {project.site.source} · {project.site.confirmed_at}
             </p>
             {project.site.geographic_demo && <p>{t('geoDemoSite')}</p>}
+            {project.context && (
+              <p data-geo-context>
+                {t('geoOfflineContext')} · {project.context.source} · {project.context.acquired_at}{' '}
+                · {project.context.raw_sha256}
+              </p>
+            )}
             {project.network && (
               <p>
                 {t('geoNetwork')} · {project.network.source} · {project.network.acquired_at} ·{' '}
@@ -1060,8 +1149,13 @@ export default function SpatialWorkspace({
             )}
             {project.observations.map((row) => (
               <p key={row.id} data-geo-observation-method={row.method}>
-                {t('geoMethod_' + row.method)} · {row.assessment.source_analysis_id} ·{' '}
-                {row.reference}
+                <button
+                  type="button"
+                  className="geo-action"
+                  onClick={() => setObservationId(row.id)}
+                >
+                  {t('geoMethod_' + row.method)} · {row.reference}
+                </button>
               </p>
             ))}
           </details>

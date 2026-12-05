@@ -3,7 +3,7 @@
 from urllib.parse import unquote
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse, Response
 
@@ -12,7 +12,7 @@ from hodos.assessment import REGISTRY, AssessmentConfig, assess
 from hodos.assessment import as_csv as assessment_csv
 from hodos.detection import MediaError, available_models
 from hodos.detection_types import AnalysisResult, DetectionConfig, JobView
-from hodos.projects import KEY, ProjectError, ProjectSessions
+from hodos.projects import KEY, Key, ProjectError, ProjectSessions
 from hodos.research import storage_guard
 
 IMAGE_LIMIT = 64 * 1024**2
@@ -22,6 +22,28 @@ VIDEO_LIMIT = 512 * 1024**2
 class AssessmentRequest(BaseModel):
     configuration: AssessmentConfig = Field(default_factory=AssessmentConfig)
     comparison_ids: list[str] = Field(default_factory=list, max_length=4)
+
+
+class BatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: Key
+    media: list[Key] = Field(min_length=1, max_length=12)
+    configuration: DetectionConfig
+    downstream: bool = False
+
+    @model_validator(mode="after")
+    def validate_scope(self):
+        if (
+            len(set(self.media)) != len(self.media)
+            or self.configuration.tracking.lines
+            or self.configuration.tracking.regions
+            or self.downstream
+            and self.configuration.task != "scene"
+        ):
+            raise ValueError(
+                "Batch requires unique media and no capture-specific counting geometry"
+            )
+        return self
 
 
 def analysis_router(sessions: ProjectSessions) -> APIRouter:
@@ -35,6 +57,22 @@ def analysis_router(sessions: ProjectSessions) -> APIRouter:
     def listing():
         return sessions.list_analyses()
 
+    @router.post("/analysis/batch", status_code=202)
+    def batch(payload: BatchRequest) -> list[JobView]:
+        try:
+            return sessions.jobs.submit_batch(
+                payload.id, payload.media, payload.configuration, payload.downstream
+            )
+        except KeyError:
+            raise HTTPException(404, "project_record_unknown") from None
+        except ProjectError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except (MediaError, ValueError) as exc:
+            code = str(exc) if isinstance(exc, MediaError) else "analysis_configuration"
+            raise HTTPException(422, code) from exc
+        except OSError:
+            raise HTTPException(507, "storage_floor") from None
+
     @router.post("/analysis", status_code=202)
     async def submit(request: Request) -> JobView:
         try:
@@ -42,6 +80,9 @@ def analysis_router(sessions: ProjectSessions) -> APIRouter:
             if len(header) > 12000:
                 raise ValueError
             config = DetectionConfig.model_validate_json(header)
+            downstream = request.headers.get("x-hodos-downstream") == "assessment"
+            if downstream and (sessions.project is None or config.task != "scene"):
+                raise ValueError
             limit = IMAGE_LIMIT if config.kind == "image" else VIDEO_LIMIT
             length = int(request.headers.get("content-length", "0"))
         except (ValueError, ValidationError):
@@ -57,6 +98,7 @@ def analysis_router(sessions: ProjectSessions) -> APIRouter:
             raise HTTPException(507, "storage_floor") from None
         try:
             job, path = await run_in_threadpool(sessions.jobs.new, config)
+            job.downstream = "pending" if downstream else None
         except MediaError as exc:
             raise HTTPException(422, str(exc)) from exc
         try:

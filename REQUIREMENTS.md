@@ -7,15 +7,18 @@
 | SEC-01 | Loopback, ephemeral session authentication, strict origins, and controlled filesystem access | Config, HTTP and process tests, native runtime check |
 | UI-01 | Tauri shell with ten sections, three locales and three theme options | Frontend tests, visual runtime check |
 | UX-012 | Preserve project-scoped research selections and consistent keyboard-accessible shell controls | v0.12 shell tests and isolated native comparison |
+| UX-013 | Queue verified project media durably and persist requested scene analytics and risk assessment | Queue recreation regression and real CUDA demonstration inference |
 | UI-02 | Real supervised engine lifecycle and connection states | Native desktop request and process cleanup |
 | ENV-01 | Verified toolchain and real CUDA tensor execution when supported | Environment report and native CUDA probe |
 | DEV-01 | Repeatable setup, launch, quality gates and lockfiles | Frozen installs and public CPU CI |
 | PRJ-01 | Create, open, save, relocate and archive portable projects with linked media | [Phase J](docs/validation/phase-j.md) lifecycle and native evidence |
 | PRJ-02 | Verify database migrations, referential integrity, interrupted jobs and backups | [Phase J](docs/validation/phase-j.md) migration, archive and recovery tests |
 | REC-01 | Generate versioned intervention screening with project, segment and evidence references | [Phase J](docs/validation/phase-j.md) deterministic recommendation fixtures |
+| REC-02 | Evaluate all segments in a selected snapshot and export site-wide coverage, missingness and candidate actions | Mixed-coverage fixture and the offline Jinju project |
 | EXP-01 | Export project-level evidence, missing states, bounds and provenance in JSON, CSV and Markdown | [Phase J](docs/validation/phase-j.md) export verification |
 | GIS-01 | Confirm school locations, acquire and cache roads, and compute configurable metric buffers with a 500 m default | Phase I projection, real Jinju acquisition, cache fallback and native vector map |
 | GIS-02 | Associate observations with explicit segment provenance and preserve bounds in comparison and exports | Phase I association and overlap tests, illustrative native association, and verified geographic exports |
+| GIS-03 | Search public places using a configured provider and retain attributed offline geographic context | Live school and address searches, portable project and offline restore |
 | MED-01 | Import permitted images and videos for detection, with stationary and simplified mobile survey workflows as later milestones | Phase D real-media image and video checks |
 | AI-01 | Reproducible Hodos training or fine-tuning for every production model, with YOLO11 first | Phase C CUDA pilot and Phase D controlled resume, main training, checkpoint verification and comparable evaluations |
 | DATA-01 | Acquire, select and verify licensed detection data under storage constraints | COCO SHA-256 manifests, split isolation and storage tests |

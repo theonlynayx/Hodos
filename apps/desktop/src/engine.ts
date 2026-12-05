@@ -60,6 +60,11 @@ export interface ModelLabSummary {
     status: string;
     evaluation_status: string;
     dataset_id: string | null;
+    experiment_id: string | null;
+    weight_sha256: string;
+    license: string;
+    restrictions: string;
+    limitations: string[];
     metrics: ResearchMetrics;
   }>;
   experiments: Array<{
@@ -138,6 +143,7 @@ export async function readEngine() {
       configuration: AnalysisConfig,
       signal: AbortSignal,
       mediaId?: string,
+      downstream = false,
     ) =>
       request<AnalysisJob>('analysis', signal, {
         method: 'POST',
@@ -147,7 +153,20 @@ export async function readEngine() {
           'X-Hodos-Analysis': JSON.stringify(configuration),
           'X-Hodos-Media-Name': encodeURIComponent(file.name),
           ...(mediaId ? { 'X-Hodos-Media-Id': mediaId } : {}),
+          ...(downstream ? { 'X-Hodos-Downstream': 'assessment' } : {}),
         },
+      }),
+    startBatch: (
+      id: string,
+      media: string[],
+      configuration: AnalysisConfig,
+      downstream: boolean,
+      signal: AbortSignal,
+    ) =>
+      request<AnalysisJob[]>('analysis/batch', signal, {
+        method: 'POST',
+        body: JSON.stringify({ id, media, configuration, downstream }),
+        headers: { 'Content-Type': 'application/json' },
       }),
     analysisEvents: (id: string, after: number, signal: AbortSignal) =>
       request<AnalysisJob[]>(`analysis/${id}/events?after=${after}`, signal),

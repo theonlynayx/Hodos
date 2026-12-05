@@ -21,6 +21,7 @@ from hodos.detection_types import AnalysisResult, JobView
 from hodos.geo_assessment import Observation
 from hodos.geo_store import GeographyStore
 from hodos.geography import Network, Site
+from hodos.map_context import CONTEXT_RECORD, MapContext
 from hodos.project_schema import VERSION, ProjectError, database, install, migrate
 from hodos.research import now, sha256, storage_guard
 
@@ -454,6 +455,7 @@ class Project:
         # Import map provenance, never observation or private geocoder history.
         network = source.network(site)
         networks = source.networks(site)
+        context = source.map_context(site)
         with self.connect() as db:
             db.execute(
                 "INSERT OR IGNORE INTO records VALUES (?,?,?,?)",
@@ -479,6 +481,21 @@ class Project:
                     "INSERT OR IGNORE INTO records VALUES (?,?,?,?)",
                     ("network-current", site.id, "", json.dumps(network.id)),
                 )
+            if context:
+                db.execute(
+                    "INSERT OR IGNORE INTO records VALUES (?,?,?,?)",
+                    (CONTEXT_RECORD, site.id, site.id, context.model_dump_json()),
+                )
+                with contextlib.suppress(KeyError):
+                    db.execute(
+                        "INSERT OR IGNORE INTO records VALUES (?,?,?,?)",
+                        (
+                            "context-raw",
+                            context.raw_sha256,
+                            site.id,
+                            source.get("context-raw", context.raw_sha256),
+                        ),
+                    )
         return site
 
     def validate_references(self, *, archive: bool = False):
@@ -577,6 +594,12 @@ class Project:
             if site.id != key:
                 raise ProjectError("project_integrity")
             sites[key] = site
+        for key, parent, payload in db.execute(
+            "SELECT id,parent,payload FROM records WHERE kind=?", (CONTEXT_RECORD,)
+        ):
+            context = MapContext.model_validate_json(payload)
+            if context.site_id != key or key != parent or parent not in sites:
+                raise ProjectError("project_integrity")
         for key, parent, payload in db.execute(
             "SELECT id,parent,payload FROM records WHERE kind='network'"
         ):

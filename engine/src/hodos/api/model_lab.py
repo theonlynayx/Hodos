@@ -18,6 +18,11 @@ class ModelView(BaseModel):
     status: str
     evaluation_status: str
     dataset_id: str | None
+    experiment_id: str | None
+    weight_sha256: str
+    license: str
+    restrictions: str
+    limitations: list[str]
     metrics: dict[str, float]
 
 

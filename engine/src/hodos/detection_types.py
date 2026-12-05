@@ -233,3 +233,7 @@ class JobView(BaseModel):
     error: str | None = None
     waiting_for_gpu: bool = False
     scene_models: dict[ModelRole, ModelSnapshot] = Field(default_factory=dict)
+    batch_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    downstream: Literal["pending", "ready", "error", "skipped"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )

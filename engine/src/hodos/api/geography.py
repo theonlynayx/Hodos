@@ -22,7 +22,6 @@ from hodos.geo_assessment import (
     check_association,
     compare,
 )
-from hodos.geo_store import GEOCODE_POLICY
 from hodos.geography import GeographicError, SiteInput, fingerprint
 from hodos.projects import ProjectSessions
 from hodos.research import now
@@ -34,6 +33,11 @@ class Search(BaseModel):
     model_config = ConfigDict(extra="forbid")
     query: str = Field(min_length=3, max_length=160, pattern=r"\S")
     country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
+
+
+class ProviderPreference(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    online_search: bool
 
 
 class SegmentSelection(BaseModel):
@@ -105,9 +109,15 @@ def geographic_router(sessions: ProjectSessions) -> APIRouter:
     def sites():
         return {
             "sites": sessions.geography.sites(),
-            "geocoder_enabled": bool(sessions.geography.geocoder),
-            "geocoder_policy": GEOCODE_POLICY,
-        }
+        } | sessions.geography.provider_state()
+
+    @router.get("/provider")
+    def provider():
+        return sessions.geography.provider_state()
+
+    @router.post("/provider")
+    def set_provider(options: ProviderPreference):
+        return mapped(sessions.geography.set_online_search, options.online_search)
 
     @router.post("/sites", status_code=201)
     def create_site(options: SiteInput):
@@ -120,6 +130,12 @@ def geographic_router(sessions: ProjectSessions) -> APIRouter:
     @router.get("/sites/{key}")
     def state(key: Key, snapshot: Key | None = None):
         return mapped(sessions.geography.state, mapped(sessions.geography.site, key), snapshot)
+
+    @router.post("/sites/{key}/context")
+    def acquire_context(key: Key):
+        store = sessions.geography
+        context, outcome = mapped(store.acquire_context, mapped(store.site, key))
+        return {"outcome": outcome, "features": len(context.features)}
 
     @router.post("/sites/{key}/network")
     def acquire(key: Key, refresh: bool = False):
