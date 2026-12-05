@@ -613,6 +613,15 @@
 .analytics-dashboard .analytics-metrics {
   gap: 6px;
 }
+.analytics-time .passage-chart {
+  margin: 0;
+}
+.analytics-time .passage-chart svg {
+  height: auto;
+}
+.analytics-time .passage-chart text {
+  font-size: 14px;
+}
 .analytics-overview .analytics-metrics > div {
   background: var(--panel-inset);
   border-radius: 6px;
@@ -644,9 +653,15 @@
   gap: 5px;
   overflow-wrap: anywhere;
 }
-.composition-layout li > svg {
-  width: 10px;
+.composition-layout li > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
   flex: none;
+}
+.composition-layout li > strong {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
 }
 .analytics-table th,
 .analytics-table td {

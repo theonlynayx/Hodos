@@ -50,8 +50,9 @@ function PassageTimeline({ bins }: { bins: Report['bins'] }) {
   const valid = firstBins.filter((row) => row.eligible_seconds > 0);
   if (!valid.length) return <p className="muted">{t('timelineUnavailable')}</p>;
   const peak = Math.max(1, ...valid.map((row) => row.passages));
-  const width = 640;
-  const slot = width / firstBins.length;
+  const plot = { left: 39, right: 368, top: 20, bottom: 172 };
+  const slot = (plot.right - plot.left) / firstBins.length;
+  const plotHeight = plot.bottom - plot.top;
   const axisTime = firstBins.at(-1)?.start_seconds ?? 0;
   return (
     <figure className="passage-chart">
@@ -59,31 +60,31 @@ function PassageTimeline({ bins }: { bins: Report['bins'] }) {
       <p className="muted">
         {t('timelineChartGuide', { count: firstBins.length, total: bins.length })}
       </p>
-      <svg role="img" aria-label={t('timelineChartTitle')} viewBox="0 0 698 152">
+      <svg role="img" aria-label={t('timelineChartTitle')} viewBox="0 0 382 204">
         {[0, 0.5, 1].map((tick) => (
           <g key={tick}>
             <line
-              x1={40}
-              x2={680}
-              y1={121 - tick * 106}
-              y2={121 - tick * 106}
+              x1={plot.left}
+              x2={plot.right}
+              y1={plot.bottom - tick * plotHeight}
+              y2={plot.bottom - tick * plotHeight}
               className="chart-grid"
             />
-            <text x={30} y={125 - tick * 106} textAnchor="end">
+            <text x={plot.left - 7} y={plot.bottom + 4 - tick * plotHeight} textAnchor="end">
               {number.format(peak * tick)}
             </text>
           </g>
         ))}
         {firstBins.map((row, index) => {
-          const x = 40 + index * slot;
+          const x = plot.left + index * slot;
           const label =
             row.eligible_seconds > 0 ? number.format(row.passages) : t('analyticsUnavailable');
-          const h = row.eligible_seconds > 0 ? Math.max(2, (row.passages / peak) * 106) : 4;
+          const h = row.eligible_seconds > 0 ? Math.max(2, (row.passages / peak) * plotHeight) : 4;
           return (
             <rect
               key={row.start_seconds}
               x={x + slot * 0.13}
-              y={121 - h}
+              y={plot.bottom - h}
               width={slot * 0.74}
               height={h}
               className={row.eligible_seconds ? 'chart-bar' : 'chart-gap'}
@@ -94,10 +95,10 @@ function PassageTimeline({ bins }: { bins: Report['bins'] }) {
             </rect>
           );
         })}
-        <text x={40} y={145}>
+        <text x={plot.left} y={192}>
           {number.format(firstBins[0].start_seconds)} s
         </text>
-        <text x={680} y={145} textAnchor="end">
+        <text x={plot.right} y={192} textAnchor="end">
           {number.format(axisTime)} s
         </text>
       </svg>
@@ -105,9 +106,17 @@ function PassageTimeline({ bins }: { bins: Report['bins'] }) {
   );
 }
 
+const compositionColors: Record<string, string> = {
+  person: '#16c6b7',
+  car: '#e0af36',
+  bicycle: '#a58af5',
+  bus: '#518ce2',
+  truck: '#65b87a',
+  motorcycle: '#d376a1',
+};
+
 function Composition({ report }: { report: Report }) {
   const { t, i18n } = useTranslation();
-  const colors = ['#16c6b7', '#e0af36', '#a58af5', '#518ce2', '#65b87a', '#d376a1'];
   const entries = report.indicators.flatMap((row) =>
     row.id.startsWith('composition.') && row.value != null && row.value >= 0 && row.value <= 1
       ? [{ label: row.id.slice('composition.'.length), value: row.value }]
@@ -125,7 +134,7 @@ function Composition({ report }: { report: Report }) {
         <div className="composition-layout">
           <svg viewBox="0 0 108 108" aria-hidden="true">
             <circle cx="54" cy="54" r="42" fill="none" stroke="var(--line)" strokeWidth="12" />
-            {entries.map(({ label, value }, index) => {
+            {entries.map(({ label, value }) => {
               const start = offset;
               offset += value * 100;
               return (
@@ -136,7 +145,7 @@ function Composition({ report }: { report: Report }) {
                   r="42"
                   pathLength="100"
                   fill="none"
-                  stroke={colors[index % colors.length]}
+                  stroke={compositionColors[label] ?? 'var(--muted)'}
                   strokeWidth="12"
                   strokeDasharray={`${value * 100} ${100 - value * 100}`}
                   strokeDashoffset={-start}
@@ -146,9 +155,12 @@ function Composition({ report }: { report: Report }) {
             })}
           </svg>
           <ul>
-            {entries.map(({ label, value }, index) => (
+            {entries.map(({ label, value }) => (
               <li key={label}>
-                <i style={{ backgroundColor: colors[index % colors.length] }} aria-hidden="true" />
+                <i
+                  style={{ backgroundColor: compositionColors[label] ?? 'var(--muted)' }}
+                  aria-hidden="true"
+                />
                 {t('class_' + label, { defaultValue: label })}
                 <strong>{percent.format(value)}</strong>
               </li>

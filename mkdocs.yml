@@ -4,6 +4,8 @@ theme:
   name: material
   font: false
 strict: true
+exclude_docs: |
+  /design/v012-reference/
 validation:
   nav:
     omitted_files: warn
@@ -30,6 +32,7 @@ nav:
       - Workflow: development/index.md
       - Engineering journal: development/journal.md
       - v0.12 execution ledger: development/v012-ledger.md
+      - v0.12 visual traceability: development/v012-visual-traceability.md
   - Artificial intelligence:
       - Strategy: artificial-intelligence/index.md
       - Model card: artificial-intelligence/model-card.md

@@ -2,6 +2,7 @@
 
 ## v0.12 in development
 
+- Revised the Windows shell and ten workspace layouts against the owner-approved references. Added native before and after evidence and a visual review register. Owner approval remains open.
 - Added per-item batch cancellation, default downstream results for scenes, and direct placement and GPS review from a saved project analysis.
 - Added street labels and a site-wide GeoJSON recommendation export with assessment availability and source provenance.
 - Added a short Jinju field intake guide and verified a separate portable public-road benchmark.
