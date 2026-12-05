@@ -1,5 +1,7 @@
 # v0.12 visual implementation and review
 
+The owner declined visual acceptance after reviewing the comparison sheets and testing the two earlier demonstration projects. The [populated demonstration checkpoint](v012-urban-demonstration.md) has its own native verification and remaining differences below the earlier baseline.
+
 The owner-approved PNGs in `docs/design/v012-reference/references/` are the visual baseline. The original Jinju and public-road benchmark projects supplied the application data. Verification opened copies of both projects in the Windows Tauri application and reused stored analysis. No new model training or inference was required for these captures.
 
 ## Screenshot inventory and comparison
@@ -32,3 +34,20 @@ The table uses filenames relative to `artifacts/v012-redesign/screenshots/v012-c
 1. Check whether the large viewers, inspection panes and compact controls match the reference hierarchy at your normal window size.
 2. Use the separate benchmark captures to check the populated Studio, Analytics and Risk layouts. Check the Jinju map and recommendations for clear treatment of unobserved segments.
 3. Try bringing media directly from Explorer into the app and review keyboard focus at your normal display scaling. Record any visual differences that would block approval.
+
+## Populated demonstration comparison
+
+The renewed comparison uses 1536 × 960 Windows captures. `urban-demo-*.png` uses the independently restored benchmark. `urban-jinju-map.png` and `urban-jinju-recommendations.png` use the offline school project, where the 370 unobserved segments still carry unavailable SRRI. The full-resolution originals and both `urban-demo-comparison-*.jpg` sheets are in `artifacts/v012-redesign/screenshots/v012-continuation/`.
+
+| Workspace | Verified change | Difference requiring owner review |
+|---|---|---|
+| Home | Project actions, verified project preview when available, controls and recent saved analyses | Dedicated reference-project catalogue and activity beyond saved analyses remain open. |
+| Project | Actual job progress, scrollable recent-first history and export controls | The mockup's workflow tabs and geographic dashboard panels remain open. The independent benchmark has no validated study-site context. |
+| Media | Dense grid and inspector at populated scale, with three items selected natively | The mockup's tag-specific and date controls have no stored equivalents in this checkpoint. Explorer drop remains unverified. |
+| Analysis Studio | Scrollable project media grid, verified filmstrip, timestamp selection and searchable saved history | Configuration remains in one scrollable inspector. The mockup's separate results summary and large bottom chart panels remain open. |
+| Analytics | Actual coverage, composition, timeline and heatmap from a saved video | Multi-metric zone and trend dashboards remain open. |
+| Risk | Separate experimental SRRI and DQI, per-factor limits and details | Geographic score dashboard and additional scenario chart remain open. |
+| Spatial Map | Offline campus, road context, coverage and inspector | The illustrated source thumbnails and scored roads require actual confirmed local observations. |
+| Recommendations | Interactive map, selected segment evidence and grouped site-wide actions | The benchmark footage has no site associations. Forecasts in the reference require research support. |
+| Model Lab | Real registry records and recorded same-dataset metrics with explicit protocol caveats | Training curves and a validated cross-model ranking remain open. |
+| Settings | Actual locale, appearance, online geocoding and engine diagnostics | Several controls depicted in the image require supporting product features. |

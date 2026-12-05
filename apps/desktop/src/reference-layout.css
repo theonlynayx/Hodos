@@ -248,12 +248,8 @@
   align-items: start;
   gap: var(--gutter);
 }
-.home-dashboard > :first-child,
-.home-dashboard > :nth-child(2) {
-  grid-column: 1;
-}
-.home-status {
-  grid-area: 1 / 2 / span 2;
+.home-status,
+.home-research {
   display: grid;
   gap: var(--gutter);
 }

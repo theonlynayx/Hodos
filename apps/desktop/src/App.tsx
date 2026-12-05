@@ -465,53 +465,58 @@ export function App() {
               {projectError && <WorkspaceNotice error>{t(projectError)}</WorkspaceNotice>}
               {projectState?.warning && <p role="alert">{t(projectState.warning)}</p>}
               <div className="home-dashboard">
-                <RecentProjects
-                  rows={projectState?.recent ?? []}
-                  active={projectState?.current?.path}
-                  onOpen={openRecent}
-                  onUpdate={updateProject}
-                />
-                <section className="panel" aria-labelledby="workflow-heading">
-                  <div className="panel-heading">
-                    <h2 id="workflow-heading">{t('workflow')}</h2>
-                  </div>
-                  <ul className="workflow-list">
-                    {quickAccess.map(({ id: target, icon: Icon }) => (
-                      <li key={target}>
-                        <button
-                          type="button"
-                          aria-label={t('quickOpen', { workspace: t(target) })}
-                          onClick={() => setPage(target)}
-                        >
-                          <span className="workflow-icon">
-                            <Icon size={19} />
-                          </span>
-                          <span className="workflow-text">{t(target)}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
+                <div className="home-research">
+                  <RecentProjects
+                    rows={projectState?.recent ?? []}
+                    active={projectState?.current?.path}
+                    onOpen={openRecent}
+                    onUpdate={updateProject}
+                  />
+                  <section className="panel" aria-labelledby="workflow-heading">
+                    <div className="panel-heading">
+                      <h2 id="workflow-heading">{t('workflow')}</h2>
+                    </div>
+                    <ul className="workflow-list">
+                      {quickAccess.map(({ id: target, icon: Icon }) => (
+                        <li key={target}>
+                          <button
+                            type="button"
+                            aria-label={t('quickOpen', { workspace: t(target) })}
+                            onClick={() => setPage(target)}
+                          >
+                            <span className="workflow-icon">
+                              <Icon size={19} />
+                            </span>
+                            <span className="workflow-text">{t(target)}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                </div>
                 <aside className="home-status">
                   <Diagnostics state={state} refresh={refresh} />
                   {!!projectState?.current?.analyses.length && (
                     <section className="panel">
                       <h2>{t('projectHistory')}</h2>
                       <ul className="project-list home-activity">
-                        {projectState.current.analyses.slice(0, 4).map((job) => (
-                          <li key={job.id}>
-                            <button
-                              type="button"
-                              className="geo-action"
-                              onClick={() => {
-                                setHistoryId(job.id);
-                                setPage('studio');
-                              }}
-                            >
-                              {sceneLabel(job, i18n.language)}
-                            </button>
-                          </li>
-                        ))}
+                        {projectState.current.analyses
+                          .slice(-4)
+                          .reverse()
+                          .map((job) => (
+                            <li key={job.id}>
+                              <button
+                                type="button"
+                                className="geo-action"
+                                onClick={() => {
+                                  setHistoryId(job.id);
+                                  setPage('studio');
+                                }}
+                              >
+                                {sceneLabel(job, i18n.language)}
+                              </button>
+                            </li>
+                          ))}
                       </ul>
                     </section>
                   )}
@@ -602,13 +607,15 @@ export function App() {
                       </div>
                     </section>
                   )}
-                  {settingsView === 'map' && (
+                  {(settingsView === 'preferences' || settingsView === 'map') && (
                     <section className="panel">
                       <h2>{t('map')}</h2>
                       <GeographySettings />
                     </section>
                   )}
-                  {settingsView === 'engine' && <Diagnostics state={state} refresh={refresh} />}
+                  {(settingsView === 'preferences' || settingsView === 'engine') && (
+                    <Diagnostics state={state} refresh={refresh} />
+                  )}
                 </div>
               </div>
             </>

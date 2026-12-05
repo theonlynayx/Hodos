@@ -556,7 +556,7 @@ export function ProjectWorkspace({
           </ul>
           <h3>{t('projectHistory')}</h3>
           <ul className="project-list project-activity-list" data-project-history>
-            {current.analyses.map((job) => (
+            {[...current.analyses].reverse().map((job) => (
               <li key={job.id}>
                 <button type="button" className="geo-action" onClick={() => onHistory(job.id)}>
                   {sceneLabel(job, i18n.language)}
