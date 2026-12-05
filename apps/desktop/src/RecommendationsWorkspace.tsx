@@ -14,7 +14,12 @@ import {
 type GeographicStudy = {
   network: { id: string } | null;
   snapshots: Array<{ id: string; acquired_at: string }>;
-  roads: { features: Array<{ id: string; properties: { osm_way_id: number; length_m: number } }> };
+  roads: {
+    features: Array<{
+      id: string;
+      properties: { osm_way_id: number; length_m: number; osm_tags?: { name?: string } };
+    }>;
+  };
 };
 type Recommendation = {
   id: string;
@@ -55,6 +60,7 @@ type SiteReport = {
   >;
   groups: Array<{ category: string; rule: string; state: string; segment_ids: string[] }>;
   recommendations: Recommendation[];
+  geography: object;
 };
 
 export default function RecommendationsWorkspace({
@@ -254,7 +260,8 @@ export default function RecommendationsWorkspace({
                 .filter(({ id }) => !filteredSegments || filteredSegments.has(id))
                 .map(({ id, properties }) => (
                   <option key={id} value={id}>
-                    OSM {properties.osm_way_id} · {number(properties.length_m)} m · {id.slice(0, 8)}
+                    {properties.osm_tags?.name || `OSM ${properties.osm_way_id}`} ·{' '}
+                    {number(properties.length_m)} m · {id.slice(0, 8)}
                   </option>
                 ))}
             </select>
@@ -330,6 +337,23 @@ export default function RecommendationsWorkspace({
           >
             {siteReport ? t('recommendationExportSite') : t('projectExport', { format: 'JSON' })}
           </button>
+          {siteReport && (
+            <button
+              type="button"
+              className="geo-action"
+              data-rec-geojson
+              onClick={() =>
+                download(
+                  new Blob([JSON.stringify(siteReport.geography, null, 2)], {
+                    type: 'application/geo+json',
+                  }),
+                  'hodos-site-recommendations.geojson',
+                )
+              }
+            >
+              {t('projectExport', { format: 'GeoJSON' })}
+            </button>
+          )}
         </div>
         {busy && <p role="status">{t('recommendationEvaluating')}</p>}
         {error && <p role="alert">{t(error, { defaultValue: t('request_failed') })}</p>}

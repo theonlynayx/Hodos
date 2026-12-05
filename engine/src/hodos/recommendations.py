@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from hodos.analytics import Analytics
 from hodos.geo_assessment import Observation, SegmentAssessment, aggregate
 from hodos.geo_store import GeographyStore
-from hodos.geography import Network, Segment, Site, fingerprint
+from hodos.geography import Network, Segment, Site, collection, feature, fingerprint
 from hodos.projects import Project, ProjectError
 from hodos.research import now
 
@@ -242,6 +242,7 @@ def assess_site(project: Project, store: GeographyStore, site_id: str, snapshot_
                 by_segment[segment_id].append(observation)
     assessments: list[SegmentAssessment] = []
     records: list[Recommendation] = []
+    features: list[dict] = []
     groups: dict[tuple[str, str, str], list[str]] = defaultdict(list)
     timestamp = now()
     with project.connect() as db:
@@ -251,6 +252,24 @@ def assess_site(project: Project, store: GeographyStore, site_id: str, snapshot_
             )
             assessments.append(coverage)
             records.extend(rows)
+            features.append(
+                feature(
+                    "LineString",
+                    segment.coordinates,
+                    {
+                        "name": segment.osm_tags.get("name"),
+                        "osm_way_id": segment.osm_way_id,
+                        "assessment_state": coverage.state,
+                        "srri": coverage.srri,
+                        "srri_bounds": coverage.srri_bounds,
+                        "missing_indicators": coverage.missing_indicators,
+                        "reasons": coverage.reasons,
+                        "recommendation_ids": [row.id for row in rows],
+                        "recommendation_rules": [row.rule for row in rows],
+                    },
+                    segment.id,
+                )
+            )
             for row in rows:
                 groups[row.category, row.rule, row.state].append(row.segment_id)
         persist(db, records, timestamp)
@@ -281,6 +300,17 @@ def assess_site(project: Project, store: GeographyStore, site_id: str, snapshot_
         ],
         "segments": assessments,
         "recommendations": records,
+        "geography": collection(
+            features,
+            schema_version=1,
+            site_id=site.id,
+            snapshot_id=network.id,
+            evaluated_at=timestamp,
+            source=network.source,
+            source_sha256=network.raw_sha256,
+            attribution=network.attribution,
+            license=network.license,
+        ),
     }
 
 

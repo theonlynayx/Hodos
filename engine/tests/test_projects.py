@@ -1,6 +1,7 @@
 import csv
 import io
 import json
+import secrets
 import sqlite3
 import subprocess
 import sys
@@ -10,14 +11,17 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
-from PIL import Image
+from fastapi.testclient import TestClient
+from PIL import Image, TiffImagePlugin
 from test_analytics import scene
 from test_assessment import complete, example
 from test_geography import STAMP, network_for, options
 
 from hodos import analysis_jobs
 from hodos.analysis_jobs import AnalysisJobs
+from hodos.api.app import create_app
 from hodos.assessment import Assessment, AssessmentConfig, assess
+from hodos.core.config import EngineSettings
 from hodos.detection_types import JobView, Progress
 from hodos.geo_assessment import Observation
 from hodos.geo_store import GeographyStore
@@ -100,6 +104,62 @@ def write_job(project, result):
     queue.change(KEY, {"pending"}, status="running")
     artifact.write_text(result.model_dump_json(), encoding="utf-8")
     return queue, artifact
+
+
+def test_project_photo_gps_requires_verified_analysis_media(tmp_path, monkeypatch):
+    monkeypatch.setenv("HODOS_WORKSPACE", str(tmp_path))
+    project = new_project(tmp_path / "field-study")
+    photo = tmp_path / "approach.jpg"
+    exif = Image.Exif()
+    rational = TiffImagePlugin.IFDRational
+    exif[34853] = {
+        1: "N",
+        2: (rational(35), rational(12), rational(0)),
+        3: "E",
+        4: (rational(128), rational(6), rational(0)),
+    }
+    Image.new("RGB", (8, 8)).save(photo, format="JPEG", exif=exif)
+    media, _ = project.import_media(photo, False, "test fixture")
+    queue = AnalysisJobs(tmp_path, project)
+    spool = queue.job_directory(KEY)
+    spool.mkdir(parents=True)
+    sample = result_fixture()
+    job = JobView(
+        id=KEY,
+        configuration=sample.configuration.model_copy(
+            update={
+                "kind": "image",
+                "extension": "jpg",
+                "tracking": type(sample.configuration.tracking)(),
+            }
+        ),
+        model=sample.model,
+        status="pending",
+        progress=Progress(updated_at=STAMP),
+    )
+    queue.input_path(job).write_bytes(photo.read_bytes())
+    queue.submit(job, media.name, media.id)
+    queue.cancel(KEY)
+
+    token = secrets.token_urlsafe(32)
+    settings = EngineSettings.model_validate({"origin": "http://127.0.0.1:1420", "token": token})
+    auth = {"Authorization": f"Bearer {token}"}
+    url = f"/v1/geography/analyses/{KEY}/photo-gps"
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
+        response = client.post(
+            "/v1/projects/lifecycle/open", json={"path": str(project.path)}, headers=auth
+        )
+        assert response.status_code == 200
+        assert client.post(url).status_code == 401
+        response = client.post(url, headers=auth)
+        assert response.json() == {
+            "sha256": media.sha256,
+            "point": [128.1, 35.2],
+            "state": "metadata",
+        }
+        assert GeographyStore(tmp_path, project.db).gps(media.sha256) == (128.1, 35.2)
+        photo.write_bytes(b"replacement")
+        assert client.post(url, headers=auth).status_code == 409
 
 
 def test_project_manifest_relocation_and_media_identity(tmp_path):
@@ -475,6 +535,12 @@ def test_recommendations_and_export_preserve_scientific_evidence(tmp_path):
     ]
     assert second.id in missing["segment_ids"] and first.id not in missing["segment_ids"]
     assert {row.id for row in rows} <= {row.id for row in site_report["recommendations"]}
+    layer = site_report["geography"]
+    assert layer["snapshot_id"] == network.id and layer["attribution"] == network.attribution
+    assert {feature["id"] for feature in layer["features"]} == {row.id for row in network.segments}
+    unknown = next(feature for feature in layer["features"] if feature["id"] == second.id)
+    assert unknown["properties"]["srri"] is None
+    assert unknown["properties"]["recommendation_rules"] == ["collect_observations"]
     rescored = assess_site(project, geo, site.id, network.id)
     assert rescored["groups"] == site_report["groups"]
     restored = restore_archive(write_archive(project), tmp_path)

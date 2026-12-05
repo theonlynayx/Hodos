@@ -1,0 +1,16 @@
+# Short Jinju field session
+
+Use the confirmed Jinju Middle School study at 15 Uigok-gil. A short session can demonstrate the workflow and document visible features at a few locations. It cannot establish representative school traffic volumes. [School address](https://jinju-m.gne.go.kr/jinju-m/main.do)
+
+1. From a safe public sidewalk, take one wide photo of the school approach, one of a nearby junction or marked crossing, and one along a sidewalk showing its continuity, curb ramps and any obstruction. Include a street sign or stable landmark if possible.
+2. Record a 45–60 second stationary clip from a permitted position with the crossing or traffic stream visible on both sides of an imaginary line. Use a support, keep the camera fixed, and avoid panning, zooming or changing position. If you can safely stay longer, record another independent window and log its time.
+3. If permitted, record a separate 20–30 second mobile clip from the sidewalk with a safe route, or use a camera operated by a passenger. A moving view supports qualitative review of visible conditions. Keep it separate from fixed-camera passage counts.
+4. For each file, note date and local time, street or junction, a map pin or nearby address, camera direction, stationary or mobile mode, weather, and who captured it. Include the observed segment and known field-of-view limits. Keep originals and record any edits. GPS is a candidate to verify against a landmark and the map.
+5. Keep identifiable students and bystanders, license plates, and intelligible audio out of frame where practical. Use a high or distant view from a safe position. Check university and school requirements before recording identifiable people or filming on school property. Store originals privately. Review or redact any copies intended for presentation or sharing. [Korean Privacy Commission guidance](https://www.privacy.go.kr/front/contents/cntntsView.do?contsNo=286)
+
+## Bring the files into Hodos
+
+1. Open the existing Jinju project and use **Media → Import a folder**. Enter a source and rights note. Check the thumbnails and metadata. Keep raw field media in local storage and include only cleared files in a portable archive.
+2. Open **Analysis Studio** and select a verified project asset. Analyze a still or one camera-mode group at a time. Queue compatible items for sequential processing. Define counting geometry individually on a fixed-camera clip when a passage rate is needed. Scene analysis prepares Analytics and Risk Assessment by default.
+3. Open **Associate an observation** from the saved scene. For supported photos, inspect the original file's GPS through the project analysis. Compare any returned coordinates with the field notes. If GPS is absent or doubtful, choose manual placement and mark the documented location on the map. Select the road segment in the saved snapshot, enter the capture time and reference, and confirm only what you checked. Leave unknown locations and unsupported measures unavailable.
+4. In **Recommendations**, choose the Jinju site and the same snapshot, then run **Assess the whole site**. Check coverage, the grouped collection actions and candidate interventions. Export the whole-site JSON after reviewing the result.

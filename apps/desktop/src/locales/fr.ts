@@ -143,6 +143,7 @@ export default {
   labProvenance: 'Provenance du modèle',
   labCheckpoint: 'SHA-256 du point de contrôle',
   labLicense: 'Licence',
+  studioCancelMedia: 'Annuler l’analyse de {{name}}',
   geoGeocoderDisabled:
     'La recherche en ligne nécessite un géocodeur configuré. Les coordonnées manuelles et la carte restent disponibles.',
   geoProviderTerms: 'Conditions de géocodage',

@@ -20,7 +20,7 @@ Choose local media and an analysis task. The model menu shows checkpoints compat
 
 The result shows unique track IDs separately from directional passages. Select a track to inspect duration, average confidence and observed time in regions. Change the mask opacity or hide mask, box or trajectory layers as needed. Semantic results list classes predicted in the selected frame and classes outside the model taxonomy. Treat unobserved classes as unknown when interpreting infrastructure. See the [tracking and segmentation contract](../architecture/tracking-and-segmentation.md).
 
-Project storage, fused infrastructure analysis, GIS and recommendations are planned. See [development](../development/index.md) for startup and [storage and privacy](../project/storage-privacy.md) before collecting observations.
+See [development](../development/index.md) for startup and [storage and privacy](../project/storage-privacy.md) before collecting observations.
 
 ## Inspect a scene
 
@@ -49,6 +49,8 @@ Open Spatial Map, create a study site with verified coordinates, and confirm the
 8. Export a portable archive or create a recovery backup. Include embedded media only when redistribution is permitted. Open archives through **Import or restore to a new folder**. Project IDs and scene evidence are preserved on restore. Use **Duplicate project** to create a new project identity.
 
 See [project storage and portability](../architecture/projects.md) and [recommendation screening](../scientific-methodology/recommendations.md).
+
+For a short visit to Jinju Middle School, use the [field session guide](jinju-field-session.md).
 
 ## Annotation workspace
 

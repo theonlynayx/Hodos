@@ -148,12 +148,16 @@ async function query<T>(path: string, signal: AbortSignal, body?: unknown, plain
 
 export default function SpatialWorkspace({
   initial,
+  initialAnalysis,
   onContextChange,
   onRecommend,
+  onInspect,
 }: {
   initial?: SegmentContext;
+  initialAnalysis?: string;
   onContextChange?: (selection: SegmentContext) => void;
   onRecommend?: (selection: SegmentContext) => void;
+  onInspect?: (id: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [sites, setSites] = useState<Site[]>([]);
@@ -161,7 +165,11 @@ export default function SpatialWorkspace({
   const [site, setSite] = useState(initial?.site ?? '');
   const [snapshot, setSnapshot] = useState(initial?.snapshot ?? '');
   const [fields, setFields] = useState<Fields>(defaults);
-  const [observation, setObservation] = useState<ObservationFields>(observationDefaults);
+  const [observation, setObservation] = useState<ObservationFields>({
+    ...observationDefaults,
+    analysis: initialAnalysis ?? '',
+  });
+  const [gpsCandidate, setGpsCandidate] = useState<{ analysis: string; point: Position }>();
   const [jobs, setJobs] = useState<AnalysisJob[]>([]);
   const [search, setSearch] = useState('');
   const [searchCountry, setSearchCountry] = useState('');
@@ -285,7 +293,7 @@ export default function SpatialWorkspace({
     setJoined([]);
     setProject(undefined);
     setComparison('');
-    setObservation(observationDefaults);
+    setObservation((current) => ({ ...observationDefaults, analysis: current.analysis }));
     setConfig(undefined);
   }
   async function action(operation: () => Promise<void>) {
@@ -387,6 +395,22 @@ export default function SpatialWorkspace({
         await query<Project>('sites/' + site + (snapshot ? '?snapshot=' + snapshot : ''), cutoff()),
       );
       setNotice('observation_saved');
+    });
+  const inspectPhoto = (file?: File) =>
+    action(async () => {
+      const analysis = observation.analysis;
+      const result = await query<{ point: Position | null }>(
+        file ? 'photo-gps' : `analyses/${analysis}/photo-gps`,
+        cutoff(),
+        file ?? {},
+      );
+      setObservation((current) =>
+        current.analysis === analysis
+          ? { ...current, method: result.point ? 'metadata' : current.method, confirmed: false }
+          : current,
+      );
+      setGpsCandidate(result.point ? { analysis, point: result.point } : undefined);
+      setNotice(result.point ? 'gps_found' : 'gps_missing');
     });
   const download = (kind: string) =>
     action(async () => {
@@ -737,6 +761,15 @@ export default function SpatialWorkspace({
           <button type="button" className="geo-action" onClick={() => setObservationId('')}>
             {t('geoCloseObservation')}
           </button>
+          {onInspect && (
+            <button
+              type="button"
+              className="geo-action"
+              onClick={() => onInspect(inspected.assessment.source_analysis_id)}
+            >
+              {t('studio')}
+            </button>
+          )}
         </section>
       )}
       {project && (
@@ -954,7 +987,7 @@ export default function SpatialWorkspace({
               )}
             </section>
           )}
-          <details className="panel" data-geo-observation>
+          <details className="panel" data-geo-observation open={initialAnalysis ? true : undefined}>
             <summary>{t('geoObservation')}</summary>
             <form
               className="analytics-controls"
@@ -980,7 +1013,7 @@ export default function SpatialWorkspace({
                   <option value="">{t('geoChoose')}</option>
                   {jobs.map((row) => (
                     <option key={row.id} value={row.id}>
-                      {row.id}
+                      {row.media_name || row.id}
                     </option>
                   ))}
                 </select>
@@ -1033,7 +1066,23 @@ export default function SpatialWorkspace({
                   </button>
                 </>
               )}
-              {observation.method === 'metadata' && (
+              {onRecommend && observation.analysis && (
+                <button
+                  type="button"
+                  className="geo-action"
+                  disabled={busy}
+                  onClick={() => void inspectPhoto()}
+                >
+                  {t('geoInspectPhoto')}
+                </button>
+              )}
+              {observation.method === 'metadata' &&
+                gpsCandidate?.analysis === observation.analysis && (
+                  <output>
+                    {gpsCandidate.point.map((value) => coordinate.format(value)).join(', ')}
+                  </output>
+                )}
+              {!onRecommend && observation.method === 'metadata' && (
                 <label className="studio-field">
                   {t('geoInspectPhoto')}
                   <input
@@ -1041,15 +1090,7 @@ export default function SpatialWorkspace({
                     accept="image/jpeg,image/png,image/webp"
                     onChange={(event) => {
                       const file = event.target.files?.[0];
-                      if (file)
-                        void action(async () => {
-                          const result = await query<{ state: string }>(
-                            'photo-gps',
-                            cutoff(),
-                            file,
-                          );
-                          setNotice(result.state === 'metadata' ? 'gps_found' : 'gps_missing');
-                        });
+                      if (file) void inspectPhoto(file);
                     }}
                   />
                 </label>

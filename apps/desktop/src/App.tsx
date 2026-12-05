@@ -185,6 +185,7 @@ export function App() {
   const [roadContext, setRoadContext] = useState<SegmentContext>();
   const [historyId, setHistoryId] = useState<string>();
   const [sceneId, setSceneId] = useState<string>();
+  const [locationAnalysis, setLocationAnalysis] = useState<string>();
   const projectRevision = useRef(0);
   const activePath = useRef<string | undefined>(undefined);
   const [projectError, setProjectError] = useState('');
@@ -210,6 +211,7 @@ export function App() {
       setSelectedMedia(undefined);
       setHistoryId(undefined);
       setSceneId(undefined);
+      setLocationAnalysis(undefined);
       setRoadContext(undefined);
     }
     setProjectState(data);
@@ -503,6 +505,14 @@ export function App() {
                 initialJob={historyId}
                 projectId={projectState?.current?.id}
                 onRelink={() => setPage('media')}
+                onLocate={
+                  projectState?.current
+                    ? (id) => {
+                        setLocationAnalysis(id);
+                        setPage('map');
+                      }
+                    : undefined
+                }
                 onReview={(id, target) => {
                   setSceneId(id);
                   setHistoryId(id);
@@ -530,6 +540,14 @@ export function App() {
                 <SpatialWorkspace
                   key={scope}
                   initial={roadContext}
+                  initialAnalysis={locationAnalysis}
+                  onInspect={(id) => {
+                    setSelectedMedia(undefined);
+                    setLocationAnalysis(undefined);
+                    setSceneId(id);
+                    setHistoryId(id);
+                    setPage('studio');
+                  }}
                   onContextChange={setRoadContext}
                   onRecommend={
                     projectState?.current

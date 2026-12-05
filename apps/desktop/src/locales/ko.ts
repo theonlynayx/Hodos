@@ -141,6 +141,7 @@ export default {
   labProvenance: '모델 출처',
   labCheckpoint: '체크포인트 SHA-256',
   labLicense: '라이선스',
+  studioCancelMedia: '{{name}} 분석 취소',
   geoGeocoderDisabled:
     '온라인 검색에는 지오코더 설정이 필요합니다. 좌표 직접 입력 및 지도 선택은 가능합니다.',
   geoProviderTerms: '지오코딩 정책',

@@ -132,9 +132,9 @@ def parse_candidates(raw, endpoint: str, acquired: str) -> list[Candidate]:
     return list(result.values())
 
 
-def photo_location(image_bytes: bytes) -> Coordinate | None:
+def photo_location(source: bytes | Path) -> Coordinate | None:
     try:
-        with Image.open(io.BytesIO(image_bytes)) as image:
+        with Image.open(io.BytesIO(source) if isinstance(source, bytes) else source) as image:
             gps = image.getexif().get_ifd(34853)
         lat_ref, lon_ref = gps[1], gps[3]
         if lat_ref not in {"N", "S"} or lon_ref not in {"E", "W"}:
@@ -441,7 +441,9 @@ class GeographyStore:
 
     def register_photo(self, image: bytes):
         digest = hashlib.sha256(image).hexdigest()
-        point = photo_location(image)
+        return self.record_photo_location(digest, photo_location(image))
+
+    def record_photo_location(self, digest: str, point: Coordinate | None):
         if point is not None:
             self.put("image-gps", digest, "", {"point": point, "inspected_at": now()})
         return {"sha256": digest, "point": point, "state": "metadata" if point else "unknown"}

@@ -139,6 +139,7 @@ export default {
   labProvenance: 'Model provenance',
   labCheckpoint: 'Checkpoint SHA-256',
   labLicense: 'License',
+  studioCancelMedia: 'Cancel analysis of {{name}}',
   geoGeocoderDisabled:
     'Online search needs a configured geocoder. Manual coordinates and map selection are available.',
   geoProviderTerms: 'Geocoding policy',

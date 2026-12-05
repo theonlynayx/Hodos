@@ -197,6 +197,7 @@ export function AnalysisStudio({
   onRelink,
   onMediaSelect,
   onReview,
+  onLocate,
 }: {
   projectMedia?: ProjectMedia;
   initialJob?: string;
@@ -204,11 +205,13 @@ export function AnalysisStudio({
   onRelink?: () => void;
   onMediaSelect?: (media: ProjectMedia) => void;
   onReview?: (id: string, page: 'analytics' | 'risk') => void;
+  onLocate?: (id: string) => void;
 } = {}) {
   const { t, i18n } = useTranslation();
-  const [prepareReport, setPrepareReport] = useState(false);
+  const [prepareReport, setPrepareReport] = useState(true);
   const [batchSelection, setBatchSelection] = useState<string[]>([]);
   const [batchJobs, setBatchJobs] = useState<AnalysisJob[]>([]);
+  const batchRequest = useRef<{ key: string; id: string } | undefined>(undefined);
   const [zoom, setZoom] = useState(100);
   const [projectLibrary, setProjectLibrary] = useState<ProjectMedia[]>([]);
   const [mediaQuery, setMediaQuery] = useState('');
@@ -589,9 +592,11 @@ export function AnalysisStudio({
       };
       const downstream = Boolean(prepareReport && sceneAnalysis && projectId);
       if (batch) {
-        const id = crypto.randomUUID().replaceAll('-', '');
+        const key = JSON.stringify([batchSelection, configuration, downstream]);
+        if (batchRequest.current?.key !== key)
+          batchRequest.current = { key, id: crypto.randomUUID().replaceAll('-', '') };
         const queued = await engine.startBatch(
-          id,
+          batchRequest.current.id,
           batchSelection,
           configuration,
           downstream,
@@ -604,6 +609,7 @@ export function AnalysisStudio({
           })),
         );
         setBatchSelection([]);
+        batchRequest.current = undefined;
         return;
       }
       const started = await engine.startAnalysis(
@@ -627,16 +633,19 @@ export function AnalysisStudio({
     }
   }
 
-  async function cancel() {
-    if (uploading) {
+  async function cancel(id = jobId) {
+    if (uploading && id === jobId) {
       upload.current?.abort();
       return;
     }
-    if (!jobId) return;
+    if (!id) return;
     try {
       const engine = await connection();
-      const view = await engine.cancelAnalysis(jobId, AbortSignal.timeout(5000));
-      setJob(view);
+      const view = await engine.cancelAnalysis(id, AbortSignal.timeout(5000));
+      setJob((current) => (current?.id === id ? view : current));
+      setBatchJobs((rows) =>
+        rows.map((row) => (row.id === id ? { ...view, media_name: row.media_name } : row)),
+      );
     } catch {
       setError('request_failed');
     }
@@ -881,6 +890,7 @@ export function AnalysisStudio({
                     <label className="studio-check">
                       <input
                         type="checkbox"
+                        data-studio-batch-media={item.id}
                         checked={batchSelection.includes(item.id)}
                         disabled={
                           uploading ||
@@ -1236,10 +1246,21 @@ export function AnalysisStudio({
             </p>
             <ul className="studio-actions">
               {batchJobs.map((item) => (
-                <li key={item.id}>
+                <li key={item.id} data-studio-batch-job={item.id} data-job-status={item.status}>
                   <button type="button" className="studio-action" onClick={() => openJob(item)}>
                     {item.media_name || item.id.slice(0, 8)} · {t(`labState_${item.status}`)}
                   </button>
+                  {(item.status === 'pending' || item.status === 'running') && (
+                    <button
+                      type="button"
+                      className="geo-action"
+                      data-studio-batch-cancel
+                      aria-label={t('studioCancelMedia', { name: item.media_name || item.id })}
+                      onClick={() => void cancel(item.id)}
+                    >
+                      {t('studioCancel')}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -1395,6 +1416,11 @@ export function AnalysisStudio({
             >
               {t('risk')}
             </button>
+            {onLocate && (
+              <button type="button" className="geo-action" onClick={() => onLocate(result.id)}>
+                {t('geoObservation')}
+              </button>
+            )}
             {reportStatus && <p role="status">{t(`studioReport_${reportStatus}`)}</p>}
           </div>
         )}

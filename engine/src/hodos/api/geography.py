@@ -22,7 +22,9 @@ from hodos.geo_assessment import (
     check_association,
     compare,
 )
+from hodos.geo_store import photo_location
 from hodos.geography import GeographicError, SiteInput, fingerprint
+from hodos.media_previews import IMAGE_EXTENSIONS
 from hodos.projects import ProjectSessions
 from hodos.research import now
 
@@ -151,6 +153,24 @@ def geographic_router(sessions: ProjectSessions) -> APIRouter:
                 raise HTTPException(413, "geo_photo_limit")
             data.extend(part)
         return await run_in_threadpool(sessions.geography.register_photo, bytes(data))
+
+    @router.post("/analyses/{key}/photo-gps")
+    def project_photo_gps(key: Key):
+        project = sessions.project
+        if project is None:
+            raise HTTPException(409, "project_required")
+        media = project.analysis_media(key)
+        if media is None:
+            raise HTTPException(404, "geography_unknown")
+        if media.extension not in IMAGE_EXTENSIONS:
+            return {"sha256": media.sha256, "point": None, "state": "unknown"}
+        path = project.media_path(media)
+        if path is None or project.media_state(media) != "verified":
+            raise HTTPException(409, "media_missing")
+        point = photo_location(path)
+        if project.media_state(media) != "verified":
+            raise HTTPException(409, "media_changed")
+        return sessions.geography.record_photo_location(media.sha256, point)
 
     def association(key: str, options: AssociationInput):
         site = sessions.geography.site(key)

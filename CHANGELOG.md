@@ -2,6 +2,9 @@
 
 ## v0.12 in development
 
+- Added per-item batch cancellation, default downstream results for scenes, and direct placement and GPS review from a saved project analysis.
+- Added street labels and a site-wide GeoJSON recommendation export with assessment availability and source provenance.
+- Added a short Jinju field intake guide and verified a separate portable public-road benchmark.
 - Added a compact desktop shell, project-scoped selections and managed recent-project history.
 - Added Windows file and folder pickers, project media thumbnails, library views, and Studio media selection.
 - Added passage timeline charts, a keyed map legend and an opt-in engine stage that saves analytics and assessment with a completed scene.
