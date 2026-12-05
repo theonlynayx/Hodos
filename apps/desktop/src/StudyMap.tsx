@@ -34,9 +34,9 @@ type Props = {
   layer: Layer;
   selected: string;
   choosing: boolean;
-  onPoint: (point: Position) => void;
+  onPoint?: (point: Position) => void;
   onSegment: (key: string) => void;
-  onObservation: (key: string) => void;
+  onObservation?: (key: string) => void;
 };
 
 const empty: Collection = { type: 'FeatureCollection', features: [] };
@@ -327,11 +327,11 @@ export function StudyMap(props: Props) {
       current.on('click', (event) => {
         if (state.current.choosing) {
           const point = event.lngLat.wrap();
-          state.current.onPoint([point.lng, point.lat]);
+          state.current.onPoint?.([point.lng, point.lat]);
           return;
         }
         const hit = current.queryRenderedFeatures(event.point, { layers: ['observation'] })[0];
-        if (hit?.id) {
+        if (hit?.id && state.current.onObservation) {
           state.current.onObservation(String(hit.id));
           return;
         }
@@ -420,7 +420,7 @@ export function StudyMap(props: Props) {
               const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(
                 matrix.inverse(),
               );
-              props.onPoint([
+              props.onPoint?.([
                 centerX + (point.x - 360) / scaleX,
                 centerY - (point.y - 210) / scaleY,
               ]);
@@ -488,7 +488,7 @@ export function StudyMap(props: Props) {
                   strokeWidth={2}
                   onClick={() => {
                     if (!props.choosing && properties.kind === 'observation' && id)
-                      props.onObservation(id);
+                      props.onObservation?.(id);
                   }}
                 />
               );

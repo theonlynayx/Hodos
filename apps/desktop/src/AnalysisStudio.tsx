@@ -1,11 +1,12 @@
 import { isVideoMedia, MediaThumbnail } from './MediaThumbnail';
-import { projectRequest, type ProjectMedia } from './ProjectWorkspace';
+import { projectRequest, sceneLabel, type ProjectMedia } from './ProjectWorkspace';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, FolderOpen, Play, RefreshCw, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AnalysisRequestError, readEngine } from './engine';
 import { GeometryControls, type GeometryDraft } from './CountingGeometry';
 import { SceneEvidence } from './SceneEvidence';
+import { SceneFilmstrip } from './SceneFilmstrip';
 import type {
   AnalysisConfig,
   AnalysisJob,
@@ -221,6 +222,7 @@ export function AnalysisStudio({
   const [models, setModels] = useState<ModelChoice[]>([]);
   const [modelId, setModelId] = useState('');
   const [recent, setRecent] = useState<AnalysisJob[]>([]);
+  const [historyQuery, setHistoryQuery] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [verifiedMediaId, setVerifiedMediaId] = useState<string>();
   const [confidence, setConfidence] = useState(0.25);
@@ -471,7 +473,7 @@ export function AnalysisStudio({
         ]);
         if (controller.signal.aborted) return;
         setModels(list);
-        setRecent(jobs.slice(-8).reverse());
+        setRecent(jobs.slice(projectId ? 0 : -8).reverse());
         const batchId = jobs.findLast((entry) => entry.batch_id)?.batch_id;
         if (batchId) setBatchJobs(jobs.filter((entry) => entry.batch_id === batchId));
         if (!initialJob && !projectMedia) {
@@ -484,7 +486,7 @@ export function AnalysisStudio({
     }
     void load();
     return () => controller.abort();
-  }, [refresh, initialJob, projectMedia]);
+  }, [refresh, initialJob, projectMedia, projectId]);
 
   useEffect(() => () => upload.current?.abort(), []);
 
@@ -499,7 +501,7 @@ export function AnalysisStudio({
             setBatchJobs((current) =>
               jobs.filter((entry) => entry.batch_id === current[0]?.batch_id),
             );
-            setRecent(jobs.slice(-8).reverse());
+            setRecent(jobs.slice(projectId ? 0 : -8).reverse());
           }
         })
         .catch(() => undefined);
@@ -508,7 +510,7 @@ export function AnalysisStudio({
       controller.abort();
       clearInterval(timer);
     };
-  }, [activeBatch]);
+  }, [activeBatch, projectId]);
 
   useEffect(() => {
     if (!jobId) return;
@@ -531,9 +533,10 @@ export function AnalysisStudio({
               if (!controller.signal.aborted) setResult(outcome);
               if (controller.signal.aborted) return;
             }
-            setRecent((previous) =>
-              [latest, ...previous.filter((entry) => entry.id !== id)].slice(0, 8),
-            );
+            setRecent((previous) => {
+              const next = [latest, ...previous.filter((entry) => entry.id !== id)];
+              return projectId ? next : next.slice(0, 8);
+            });
             return;
           }
         }
@@ -547,7 +550,7 @@ export function AnalysisStudio({
       controller.abort();
       clearTimeout(timer);
     };
-  }, [jobId, refresh]);
+  }, [jobId, refresh, projectId]);
 
   async function start(batch = false) {
     if (!file || !chosen || (sceneAnalysis && !sceneSemantic)) return;
@@ -673,6 +676,14 @@ export function AnalysisStudio({
     (file.size !== source.bytes ||
       (fingerprint?.file === file && fingerprint.sha256 !== source.sha256));
   const frames = result?.frames ?? [];
+  const historySearch = historyQuery.trim().toLocaleLowerCase(i18n.language);
+  const visibleHistory = recent.filter(
+    (entry) =>
+      entry.id === jobId ||
+      `${entry.media_name ?? ''} ${entry.id} ${entry.model.id}`
+        .toLocaleLowerCase(i18n.language)
+        .includes(historySearch),
+  );
   const frame = frames.reduce<DetectionFrame | undefined>((best, candidate) => {
     const delta = Math.abs((candidate.timestamp_seconds ?? 0) - videoTime);
     return !best || delta < Math.abs((best.timestamp_seconds ?? 0) - videoTime) ? candidate : best;
@@ -1267,28 +1278,39 @@ export function AnalysisStudio({
           </section>
         )}
         {recent.length > 0 && (
-          <label className="studio-field">
-            {t('studioHistory')}
-            <select
-              value={recent.some((entry) => entry.id === jobId) ? jobId : ''}
-              disabled={running || uploading}
-              onChange={(event) => {
-                setRestoreError('');
-                const item = recent.find((entry) => entry.id === event.target.value);
-                if (item) {
-                  setError('');
-                  openJob(item);
-                }
-              }}
-            >
-              <option value="">—</option>
-              {recent.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.id.slice(0, 8)} · {entry.model.id} · {t(`labState_${entry.status}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="studio-history">
+            {projectId && (
+              <input
+                type="search"
+                value={historyQuery}
+                onChange={(event) => setHistoryQuery(event.target.value)}
+                aria-label={t('studioSearchHistory')}
+                placeholder={t('studioSearchHistory')}
+              />
+            )}
+            <label className="studio-field">
+              {t('studioHistory')}
+              <select
+                value={recent.some((entry) => entry.id === jobId) ? jobId : ''}
+                disabled={running || uploading}
+                onChange={(event) => {
+                  setRestoreError('');
+                  const item = recent.find((entry) => entry.id === event.target.value);
+                  if (item) {
+                    setError('');
+                    openJob(item);
+                  }
+                }}
+              >
+                <option value="">—</option>
+                {visibleHistory.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {sceneLabel(entry, i18n.language)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         )}
       </section>
       <section className="panel studio-review" aria-labelledby="studio-preview">
@@ -1400,30 +1422,6 @@ export function AnalysisStudio({
             )}
           </div>
         )}
-        {result?.scene && onReview && (
-          <div className="analytics-controls">
-            <button
-              type="button"
-              className="geo-action"
-              onClick={() => onReview(result.id, 'analytics')}
-            >
-              {t('analytics')}
-            </button>
-            <button
-              type="button"
-              className="geo-action"
-              onClick={() => onReview(result.id, 'risk')}
-            >
-              {t('risk')}
-            </button>
-            {onLocate && (
-              <button type="button" className="geo-action" onClick={() => onLocate(result.id)}>
-                {t('geoObservation')}
-              </button>
-            )}
-            {reportStatus && <p role="status">{t(`studioReport_${reportStatus}`)}</p>}
-          </div>
-        )}
         {url ? (
           <>
             <div className="studio-zoom-controls">
@@ -1461,6 +1459,7 @@ export function AnalysisStudio({
                     preload="metadata"
                     onError={() => setRestoreError('video_decode')}
                     onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
+                    onSeeked={(event) => setVideoTime(event.currentTarget.currentTime)}
                   />
                 )}
                 {overlayFrame?.semantic && (result?.scene ? semanticLayer : maskLayer) && (
@@ -1520,9 +1519,41 @@ export function AnalysisStudio({
                 )}
               </div>
             </div>
+            {result && kind === 'video' && previewMatches && (
+              <SceneFilmstrip
+                url={url}
+                frames={result.frames}
+                current={overlayFrame?.frame_index}
+                onSeek={seek}
+              />
+            )}
           </>
         ) : (
           <p className="muted">{t('studioNoPreview')}</p>
+        )}
+        {result?.scene && onReview && (
+          <div className="analytics-controls">
+            <button
+              type="button"
+              className="geo-action"
+              onClick={() => onReview(result.id, 'analytics')}
+            >
+              {t('analytics')}
+            </button>
+            <button
+              type="button"
+              className="geo-action"
+              onClick={() => onReview(result.id, 'risk')}
+            >
+              {t('risk')}
+            </button>
+            {onLocate && (
+              <button type="button" className="geo-action" onClick={() => onLocate(result.id)}>
+                {t('geoObservation')}
+              </button>
+            )}
+            {reportStatus && <p role="status">{t(`studioReport_${reportStatus}`)}</p>}
+          </div>
         )}
         {result?.source && (
           <p className="muted studio-provenance">

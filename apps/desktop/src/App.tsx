@@ -14,6 +14,7 @@ import {
   MediaWorkspace,
   projectRequest,
   ProjectWorkspace,
+  sceneLabel,
   type ProjectMedia,
   type ProjectState,
   type SegmentContext,
@@ -493,6 +494,27 @@ export function App() {
                 </section>
                 <aside className="home-status">
                   <Diagnostics state={state} refresh={refresh} />
+                  {!!projectState?.current?.analyses.length && (
+                    <section className="panel">
+                      <h2>{t('projectHistory')}</h2>
+                      <ul className="project-list home-activity">
+                        {projectState.current.analyses.slice(0, 4).map((job) => (
+                          <li key={job.id}>
+                            <button
+                              type="button"
+                              className="geo-action"
+                              onClick={() => {
+                                setHistoryId(job.id);
+                                setPage('studio');
+                              }}
+                            >
+                              {sceneLabel(job, i18n.language)}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  )}
                   <section className="panel">
                     <h2>
                       <BookOpen size={17} aria-hidden="true" /> {t('documentation')}

@@ -31,6 +31,61 @@ function Scores({ values }: { values: Record<string, number> }) {
   );
 }
 
+function RegistryMetrics({ models }: { models: ModelLabSummary['models'] }) {
+  const { t, i18n } = useTranslation();
+  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 4 });
+  const grouped = new Map<string, ModelLabSummary['models']>();
+  for (const model of models) {
+    if (!model.dataset_id) continue;
+    const group = grouped.get(model.dataset_id) ?? [];
+    grouped.set(model.dataset_id, [...group, model]);
+  }
+  const comparable = [...grouped].flatMap(([dataset, rows]) => {
+    const shared = metrics.filter(
+      ([key]) => rows.filter(({ metrics }) => Number.isFinite(metrics[key])).length >= 2,
+    );
+    return shared.length ? [{ dataset, rows, shared }] : [];
+  });
+  if (!comparable.length) return null;
+  return (
+    <details className="lab-comparison">
+      <summary>{t('labRecordedComparison')}</summary>
+      <p className="muted">{t('labComparisonLimits')}</p>
+      {comparable.map(({ dataset, rows, shared }) => (
+        <div key={dataset} className="timeline-scroll">
+          <table className="analytics-table">
+            <caption>{dataset}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('labModels')}</th>
+                {shared.map(([key, label]) => (
+                  <th scope="col" key={key}>
+                    {t(label)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ id, metrics }) => (
+                <tr key={id}>
+                  <th scope="row">{id}</th>
+                  {shared.map(([key]) => (
+                    <td key={key}>
+                      {Number.isFinite(metrics[key])
+                        ? number.format(metrics[key])
+                        : t('analyticsUnavailable')}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </details>
+  );
+}
+
 export function ModelLab() {
   const { t } = useTranslation();
   const [state, setState] = useState<LabState>({ status: 'loading' });
@@ -106,6 +161,7 @@ export function ModelLab() {
               <option value="experiments">{t('labExperiments')}</option>
             </select>
           </label>
+          {collection === 'models' && <RegistryMetrics models={state.catalog.models} />}
           {collection === 'datasets' && (
             <div className="lab-group">
               <h3>{t('labDatasets')}</h3>

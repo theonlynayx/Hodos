@@ -144,6 +144,13 @@ export default {
   userGuide: 'User guide',
   searchSettings: 'Search settings',
   quickOpen: 'Open {{workspace}}',
+  studioFilmstrip: 'Sampled video frames',
+  studioSearchHistory: 'Search saved analyses',
+  projectAnalysisProgress: 'Completed analysis jobs',
+  labRecordedComparison: 'Recorded metrics by dataset',
+  labComparisonLimits:
+    'Check the evaluation split, input size, and protocol before interpreting differences.',
+  studioSeekFrame: 'Show analyzed frame at {{time}} seconds',
   labAnnotations: 'Annotations',
   workspaceDescription_project: 'Manage study sites and project evidence.',
   workspaceDescription_media: 'Review and organize project media.',

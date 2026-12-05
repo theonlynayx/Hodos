@@ -294,6 +294,20 @@ export function ProjectWorkspace({
               <dd>{current.overview.recommendations}</dd>
             </div>
           </dl>
+          {current.analyses.length > 0 && (
+            <div className="project-progress">
+              <label htmlFor="project-analysis-progress">{t('projectAnalysisProgress')}</label>
+              <strong>
+                {current.analyses.filter((job) => job.status === 'completed').length} /{' '}
+                {current.analyses.length}
+              </strong>
+              <progress
+                id="project-analysis-progress"
+                value={current.analyses.filter(({ status }) => status === 'completed').length}
+                max={current.analyses.length}
+              />
+            </div>
+          )}
         </section>
       )}
       <section className="panel project-metadata">
@@ -541,7 +555,7 @@ export function ProjectWorkspace({
             ))}
           </ul>
           <h3>{t('projectHistory')}</h3>
-          <ul className="project-list" data-project-history>
+          <ul className="project-list project-activity-list" data-project-history>
             {current.analyses.map((job) => (
               <li key={job.id}>
                 <button type="button" className="geo-action" onClick={() => onHistory(job.id)}>

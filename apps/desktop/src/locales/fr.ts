@@ -148,6 +148,13 @@ export default {
   userGuide: 'Guide utilisateur',
   searchSettings: 'Rechercher un paramètre',
   quickOpen: 'Ouvrir {{workspace}}',
+  studioFilmstrip: 'Images vidéo échantillonnées',
+  studioSearchHistory: 'Rechercher des analyses enregistrées',
+  projectAnalysisProgress: 'Analyses terminées',
+  labRecordedComparison: 'Mesures enregistrées par jeu de données',
+  labComparisonLimits:
+    'Vérifiez le sous-ensemble d’évaluation, la résolution et le protocole avant d’interpréter les écarts.',
+  studioSeekFrame: 'Afficher l’image analysée à {{time}} secondes',
   labAnnotations: 'Annotations',
   workspaceDescription_project: 'Gérez les sites d’étude et les données du projet.',
   workspaceDescription_media: 'Consultez et organisez les médias du projet.',

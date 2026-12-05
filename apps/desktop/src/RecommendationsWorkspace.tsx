@@ -2,7 +2,8 @@ import { WorkspaceEmpty } from './WorkspaceUI';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
-import { StudyOverviewMap, type OverviewGeography } from './StudyOverviewMap';
+import type { OverviewGeography } from './StudyOverviewMap';
+import { StudyMap } from './StudyMap';
 import {
   body,
   download,
@@ -369,7 +370,16 @@ export default function RecommendationsWorkspace({
       {study && (
         <section className="panel recommendation-map">
           <h2>{t('map')}</h2>
-          <StudyOverviewMap data={study} selected={segment} />
+          <StudyMap
+            site={{ id: activeSite, ...study.site }}
+            area={study.area}
+            context={study.context ?? undefined}
+            roads={study.roads}
+            layer="coverage"
+            selected={segment}
+            choosing={false}
+            onSegment={setSegment}
+          />
         </section>
       )}
       {siteReport && (
