@@ -33,3 +33,5 @@ Phase O passed the [acceptance checks](docs/validation/phase-o.md). Eight contro
 Phase P passed the [acceptance checks](docs/validation/phase-p.md). Nine pilot, development and confirmation panels are available and no new scientific annotations have been collected. The final setup pins the existing SegFormer and ByteTrack contrasts, separates independent submissions from adjudicated records, and preserves unsupported and ambiguous observations. See the [annotation protocol](docs/scientific-methodology/annotation-validation.md) and [human handoff](docs/user-guide/annotations.md).
 
 The separate product-experience branch passed the [scoped native audit remediation gates](docs/validation/product-experience.md) in preparation for v0.11.4-dev. The latest accepted release remains v0.11.0-dev.
+
+The v0.12 redesign is in development on its own feature branch. The [execution ledger](docs/development/v012-ledger.md) tracks the verified shell, project picker, media previews and CUDA-to-assessment workflow and the remaining acceptance work.

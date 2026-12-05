@@ -26,6 +26,8 @@ Dates are in December 2026, Korea time. Track actual outcomes in [STATUS.md](STA
 
 Freeze features on Dec 13. Submit by Dec 17. Verify data and train in parallel with software work. If time or compute is insufficient, propose deferring extra architectures, secondary segmentation, or expanded mobile workflows while retaining trained-model and validation gates.
 
+The v0.12 redesign follows the [execution ledger](docs/development/v012-ledger.md). The immediate deliverable is the native university demonstration. Independent confirmation and the scientific release remain separate evidence gates.
+
 v0.9.0-dev integrated saved scenes, geographic evidence and assessment in portable projects. See the [Phase J acceptance](docs/validation/phase-j.md). The [controlled refinement plan](docs/experiments/refinement-plan.md) defines the next detection, segmentation and tracking experiments. Acquisition and confirmation stages depend on rights, annotation coverage and measured resource budgets.
 
 The Jinju school-road case study follows the generic development milestones. Validate explicitly against study-area observations before reporting performance in Jinju.

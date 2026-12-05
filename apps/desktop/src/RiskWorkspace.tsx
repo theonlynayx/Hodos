@@ -1,5 +1,5 @@
 import { sceneLabel } from './ProjectWorkspace';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
 import type { AnalysisJob } from './analysis-types';
@@ -74,9 +74,13 @@ type Report = {
   models: Record<string, { id: string; checkpoint_sha256: string }>;
 };
 
-export function RiskWorkspace() {
+export function RiskWorkspace({
+  initialJob,
+  onSceneChange,
+}: { initialJob?: string; onSceneChange?: (id: string) => void } = {}) {
   const { t, i18n } = useTranslation();
   const [jobs, setJobs] = useState<AnalysisJob[]>([]);
+  const initialScene = useRef(initialJob);
   const [job, setJob] = useState('');
   const [compare, setCompare] = useState('');
   const [compareVisibility, setCompareVisibility] = useState('');
@@ -122,7 +126,13 @@ export function RiskWorkspace() {
         setJobs(eligible);
         setMethod(definitions);
         setConfig(definitions.configuration);
-        setJob((eligible.find((entry) => entry.status === 'completed') ?? eligible[0])?.id ?? '');
+        const preferred = initialScene.current;
+        setJob((current) => {
+          const available = current || preferred || '';
+          return eligible.some(({ id }) => id === available)
+            ? available
+            : ((eligible.find((entry) => entry.status === 'completed') ?? eligible[0])?.id ?? '');
+        });
         setStatus(eligible.length ? 'ready' : 'empty');
       } catch {
         if (!controller.signal.aborted) setStatus('error');
@@ -203,6 +213,22 @@ export function RiskWorkspace() {
     );
   }
 
+  function boundsBar(score: Score) {
+    return (
+      <svg className="risk-range" aria-hidden="true" viewBox="0 0 100 6" preserveAspectRatio="none">
+        <line x1="0" x2="100" y1="3" y2="3" className="chart-grid" />
+        <line
+          x1={score.lower}
+          x2={score.upper}
+          y1="3"
+          y2="3"
+          className={score.state === 'unavailable' ? 'risk-range-unknown' : 'risk-range-available'}
+        />
+        {score.value !== null && <circle cx={score.value} cy="3" r="1.4" className="chart-bar" />}
+      </svg>
+    );
+  }
+
   return (
     <div className="analytics-workspace risk-workspace" data-risk-status={status}>
       <p className="muted">{t('riskScope')}</p>
@@ -225,6 +251,7 @@ export function RiskWorkspace() {
                 value={job}
                 onChange={(event) => {
                   setJob(event.target.value);
+                  onSceneChange?.(event.target.value);
                   setVisibility('');
                   setReview('');
                   setValidation('');
@@ -452,6 +479,7 @@ export function RiskWorkspace() {
           <section className="panel" data-risk-summary>
             <h2>SRRI · {t('riskPriority')}</h2>
             {summary(report.srri)}
+            {boundsBar(report.srri)}
             {report.missing_indicators.length > 0 && (
               <p>
                 {t('riskMissing')} · {report.missing_indicators.map(indicator).join(', ')}
@@ -507,6 +535,7 @@ export function RiskWorkspace() {
           <section className="panel" data-risk-quality>
             <h2>DQI · {t('riskQuality')}</h2>
             {summary(report.dqi)}
+            {boundsBar(report.dqi)}
             {Object.entries(report.quality).map(([key, item]) => (
               <details key={key}>
                 <summary>

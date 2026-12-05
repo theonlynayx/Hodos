@@ -59,6 +59,67 @@ export function roadColor(layer: Layer, row: Record<string, unknown>) {
   return palette.missing;
 }
 
+export function MapLegend({ layer }: { layer: Layer }) {
+  const { t } = useTranslation();
+  const values =
+    layer === 'unobserved'
+      ? [
+          ['geoState_unobserved', roadColor(layer, { state: 'unobserved' })],
+          ['geoLegendOtherSegments', roadColor(layer, { state: 'complete' })],
+        ]
+      : layer === 'metadata'
+        ? [
+            ['geoLegendReportedSidewalk', palette.observed],
+            ['geoLegendUnknown', palette.missing],
+          ]
+        : [
+            ['geoLegendLowerBand', palette.lower],
+            ['geoLegendUpperBand', palette.upper],
+            ['geoLegendPartial', palette.incomplete],
+            ['geoLegendUnknown', palette.missing],
+          ];
+  const threshold = layer === 'srri' || layer === 'dqi' ? '50' : '0.5';
+  return (
+    <div className="map-legend" aria-label={t('geoLegendTitle')}>
+      <strong>{t(`geoLayer_${layer}`)}</strong>
+      <ul>
+        {[...values, ['geoLegendSelected', palette.selected]].map(([label, color]) => (
+          <li key={label}>
+            <span className="legend-line" style={{ backgroundColor: color }} aria-hidden="true" />
+            {t(label, { threshold })}
+          </li>
+        ))}
+        <li>
+          <span
+            className="legend-point"
+            style={{ backgroundColor: '#4556a0' }}
+            aria-hidden="true"
+          />
+          {t('geoLegendConfirmedPoint')}
+        </li>
+        <li>
+          <span
+            className="legend-point"
+            style={{ backgroundColor: '#b77638' }}
+            aria-hidden="true"
+          />
+          {t('geoLegendIllustrativePoint')}
+        </li>
+        {layer === 'metadata' && (
+          <li>
+            <span
+              className="legend-point"
+              style={{ backgroundColor: '#674e93' }}
+              aria-hidden="true"
+            />
+            {t('geoCrossingNodes')}
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
 function rendered(collection: Collection, layer: Layer, selected: string): Collection {
   return {
     ...collection,

@@ -2,7 +2,7 @@ import type { SegmentContext } from './ProjectWorkspace';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalysisRequestError, readEngine } from './engine';
-import { StudyMap, type Collection, type Layer, type Position } from './StudyMap';
+import { MapLegend, StudyMap, type Collection, type Layer, type Position } from './StudyMap';
 import type { AnalysisJob } from './analysis-types';
 
 type Site = {
@@ -145,9 +145,11 @@ async function query<T>(path: string, signal: AbortSignal, body?: unknown, plain
 
 export default function SpatialWorkspace({
   initial,
+  onContextChange,
   onRecommend,
 }: {
   initial?: SegmentContext;
+  onContextChange?: (selection: SegmentContext) => void;
   onRecommend?: (selection: SegmentContext) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -258,8 +260,15 @@ export default function SpatialWorkspace({
     return () => controller.abort();
   }, [targetSite]);
 
+  function selectSegment(id: string) {
+    setSelected(id);
+    setComparison('');
+    onContextChange?.({ site, snapshot: project?.network?.id ?? snapshot, segment: id });
+  }
+
   function chooseSite(key: string) {
     if (key === site) return;
+    onContextChange?.({ site: key, snapshot: '', segment: '' });
     setSite(key);
     setSnapshot('');
     setSelected('');
@@ -448,6 +457,7 @@ export default function SpatialWorkspace({
               <select
                 value={snapshot || project.network.id}
                 onChange={(event) => {
+                  onContextChange?.({ site, snapshot: event.target.value, segment: '' });
                   setSnapshot(event.target.value);
                   setSelected('');
                   setJoined([]);
@@ -642,14 +652,10 @@ export default function SpatialWorkspace({
         onPoint={(point) => {
           if (pick) clientPoint(pick, point);
         }}
-        onSegment={(id) => {
-          setSelected(id);
-          setComparison('');
-        }}
+        onSegment={selectSegment}
       />
-      <p className="muted">
-        {t('geoLegend')} · {t('geoResearchBuffer')}
-      </p>
+      <MapLegend layer={layer} />
+      <p className="muted">{t('geoResearchBuffer')}</p>
       {project && (
         <>
           <section className="panel" data-geo-summary>
@@ -708,10 +714,7 @@ export default function SpatialWorkspace({
                 <select
                   data-geo-segment
                   value={selected}
-                  onChange={(event) => {
-                    setSelected(event.target.value);
-                    setComparison('');
-                  }}
+                  onChange={(event) => selectSegment(event.target.value)}
                 >
                   <option value="">{t('geoChoose')}</option>
                   {project.segments.map((row) => (

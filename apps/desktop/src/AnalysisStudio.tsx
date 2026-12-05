@@ -1,3 +1,4 @@
+import { isVideoMedia, MediaThumbnail } from './MediaThumbnail';
 import { projectRequest, type ProjectMedia } from './ProjectWorkspace';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, FolderOpen, Play, RefreshCw, Square } from 'lucide-react';
@@ -194,13 +195,26 @@ export function AnalysisStudio({
   initialJob,
   projectId,
   onRelink,
+  onMediaSelect,
+  onReview,
 }: {
   projectMedia?: ProjectMedia;
   initialJob?: string;
   projectId?: string;
   onRelink?: () => void;
+  onMediaSelect?: (media: ProjectMedia) => void;
+  onReview?: (id: string, page: 'analytics' | 'risk') => void;
 } = {}) {
   const { t, i18n } = useTranslation();
+  const [prepareReport, setPrepareReport] = useState(false);
+  const [reportStatus, setReportStatus] = useState<'idle' | 'working' | 'ready' | 'error'>('idle');
+  const reportJob = useRef<string | undefined>(undefined);
+  const [zoom, setZoom] = useState(100);
+  const [projectLibrary, setProjectLibrary] = useState<ProjectMedia[]>([]);
+  const [mediaQuery, setMediaQuery] = useState('');
+  const [mediaKind, setMediaKind] = useState('all');
+  const [libraryFailed, setLibraryFailed] = useState(false);
+  const [libraryLoaded, setLibraryLoaded] = useState(false);
   const [models, setModels] = useState<ModelChoice[]>([]);
   const [modelId, setModelId] = useState('');
   const [recent, setRecent] = useState<AnalysisJob[]>([]);
@@ -275,11 +289,39 @@ export function AnalysisStudio({
   const fromCurrentRun = result !== null && result.id === previewJobId;
   const currentRestore = useRef<AbortController | null>(null);
 
+  const visibleMedia = projectLibrary.filter((item) => {
+    const video = isVideoMedia(item);
+    return (
+      (mediaKind === 'all' || (mediaKind === 'video') === video) &&
+      item.name
+        .toLocaleLowerCase(i18n.language)
+        .includes(mediaQuery.trim().toLocaleLowerCase(i18n.language))
+    );
+  });
+
+  useEffect(() => {
+    if (!projectId) return;
+    const controller = new AbortController();
+    void projectRequest<ProjectMedia[]>('current/media', controller.signal)
+      .then((list) => {
+        if (!controller.signal.aborted) {
+          setProjectLibrary(list);
+          setLibraryLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLibraryFailed(true);
+      });
+    return () => controller.abort();
+  }, [projectId]);
+
   const openJob = useCallback((entry: AnalysisJob) => {
     const config = entry.configuration;
     currentRestore.current?.abort();
     setRestoring(false);
     setRestoreError('');
+    setReportStatus('idle');
+    setZoom(100);
     setResult(null);
     setPreviewJobId('');
     setJob(entry);
@@ -459,6 +501,25 @@ export function AnalysisStudio({
             if (latest.result_available) {
               const outcome = await engine.analysisResult(id, controller.signal);
               if (!controller.signal.aborted) setResult(outcome);
+              if (controller.signal.aborted) return;
+              if (reportJob.current === id && latest.status === 'completed' && outcome.scene) {
+                reportJob.current = undefined;
+                setReportStatus('working');
+                try {
+                  const method = await engine.assessmentMethod<{ configuration: object }>(
+                    controller.signal,
+                  );
+                  // The assessment endpoint derives and saves its source analytics using the same scene.
+                  await engine.assess(
+                    id,
+                    { configuration: method.configuration, comparison_ids: [] },
+                    controller.signal,
+                  );
+                  if (!controller.signal.aborted) setReportStatus('ready');
+                } catch {
+                  if (!controller.signal.aborted) setReportStatus('error');
+                }
+              }
             }
             setRecent((previous) =>
               [latest, ...previous.filter((entry) => entry.id !== id)].slice(0, 8),
@@ -525,6 +586,8 @@ export function AnalysisStudio({
         controller.signal,
         verifiedMediaId,
       );
+      reportJob.current = prepareReport && sceneAnalysis && projectId ? started.id : undefined;
+      setReportStatus('idle');
       setJob(started);
       setPreviewJobId(started.id);
       setTrackId(null);
@@ -634,6 +697,45 @@ export function AnalysisStudio({
     setDraft(null);
   }
 
+  const localMedia = (
+    <label className="studio-file">
+      <FolderOpen size={17} />
+      <span>{file?.name ?? t('studioChoose')}</span>
+      <input
+        type="file"
+        aria-label={t('studioChoose')}
+        accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.avi,.webm,.ogv"
+        disabled={running || uploading}
+        onChange={(event) => {
+          const next = event.target.files?.[0] ?? null;
+          const suffix = next?.name.split('.').at(-1)?.toLowerCase() ?? '';
+          if (next && !imageExtensions.has(suffix) && !videoExtensions.has(suffix)) {
+            setError('image_unsupported');
+            return;
+          }
+          currentRestore.current?.abort();
+          manualPreview.current = true;
+          setRestoring(false);
+          setRestoreError('');
+          setError('');
+          setFile(next);
+          setVerifiedMediaId(undefined);
+          setFingerprint(null);
+          setPreviewJobId('');
+          setVideoTime(0);
+          setDraft(null);
+          setLines([]);
+          setRegions([]);
+          if (!videoExtensions.has(suffix) && trackingTasks.has(task)) {
+            setTask('detect');
+            setAcknowledged(false);
+            setClasses([]);
+          }
+        }}
+      />
+    </label>
+  );
+
   return (
     <div className="studio-grid">
       <section className="studio-jobbar" aria-label={t('studioJob')} data-studio-jobbar>
@@ -691,6 +793,71 @@ export function AnalysisStudio({
           </p>
         )}
       </section>
+      {projectId && onMediaSelect && (
+        <section className="panel studio-library" aria-label={t('studioProjectMedia')}>
+          <div className="panel-heading">
+            <h2>{t('studioProjectMedia')}</h2>
+          </div>
+          <div className="analytics-controls">
+            <label className="studio-field">
+              {t('mediaSearch')}
+              <input
+                type="search"
+                value={mediaQuery}
+                onChange={(event) => setMediaQuery(event.target.value)}
+              />
+            </label>
+            <label className="studio-field">
+              {t('mediaKind')}
+              <select value={mediaKind} onChange={(event) => setMediaKind(event.target.value)}>
+                <option value="all">{t('mediaAll')}</option>
+                <option value="image">{t('studio_image')}</option>
+                <option value="video">{t('studio_video')}</option>
+              </select>
+            </label>
+            {onRelink && (
+              <button
+                type="button"
+                className="geo-action"
+                disabled={running || uploading}
+                onClick={onRelink}
+              >
+                {t('media')}
+              </button>
+            )}
+          </div>
+          {libraryFailed && <p role="alert">{t('studioError_request_failed')}</p>}
+          {!libraryFailed && !libraryLoaded && <p role="status">{t('studioRestoreLoading')}</p>}
+          {libraryLoaded && !visibleMedia.length && <p>{t('mediaNoMatches')}</p>}
+          {visibleMedia.length > 0 && (
+            <ul className="studio-library-items">
+              {visibleMedia.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="media-select"
+                    data-studio-project-media={item.id}
+                    aria-pressed={item.id === (verifiedMediaId ?? projectMedia?.id)}
+                    disabled={running || uploading || item.state !== 'verified'}
+                    onClick={() => onMediaSelect(item)}
+                  >
+                    <MediaThumbnail item={item} />
+                    <strong>{item.name}</strong>
+                    <small>
+                      {t(
+                        item.analysis_states?.includes('completed')
+                          ? 'labState_completed'
+                          : 'mediaWithoutComplete',
+                      )}
+                    </small>
+                    {item.state !== 'verified' && <small>{t(`media_${item.state}`)}</small>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       <section className="panel studio-controls" aria-labelledby="studio-input">
         <div className="panel-heading">
           <h2 id="studio-input">{t('studioConfigure')}</h2>
@@ -706,42 +873,15 @@ export function AnalysisStudio({
             <RefreshCw size={16} />
           </button>
         </div>
-        <label className="studio-file">
-          <FolderOpen size={17} />
-          <span>{file?.name ?? t('studioChoose')}</span>
-          <input
-            type="file"
-            aria-label={t('studioChoose')}
-            accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.avi,.webm,.ogv"
-            disabled={running || uploading}
-            onChange={(event) => {
-              const next = event.target.files?.[0] ?? null;
-              const suffix = next?.name.split('.').at(-1)?.toLowerCase() ?? '';
-              if (next && !imageExtensions.has(suffix) && !videoExtensions.has(suffix)) {
-                setError('image_unsupported');
-                return;
-              }
-              currentRestore.current?.abort();
-              manualPreview.current = true;
-              setRestoring(false);
-              setRestoreError('');
-              setError('');
-              setFile(next);
-              setVerifiedMediaId(undefined);
-              setFingerprint(null);
-              setPreviewJobId('');
-              setVideoTime(0);
-              setDraft(null);
-              setLines([]);
-              setRegions([]);
-              if (!videoExtensions.has(suffix) && trackingTasks.has(task)) {
-                setTask('detect');
-                setAcknowledged(false);
-                setClasses([]);
-              }
-            }}
-          />
-        </label>
+        {projectId ? (
+          <details>
+            <summary>{t('studioChoose')}</summary>
+            {localMedia}
+          </details>
+        ) : (
+          localMedia
+        )}
+
         <label className="studio-field">
           {t('studioTask')}
           <select
@@ -970,6 +1110,17 @@ export function AnalysisStudio({
             ))}
           </fieldset>
         )}
+        {sceneAnalysis && projectId && (
+          <label className="studio-check">
+            <input
+              type="checkbox"
+              checked={prepareReport}
+              disabled={running || uploading || reportStatus === 'working'}
+              onChange={(event) => setPrepareReport(event.target.checked)}
+            />
+            {t('studioPrepareAssessment')}
+          </label>
+        )}
         <div className="studio-actions">
           <button
             type="button"
@@ -980,6 +1131,7 @@ export function AnalysisStudio({
               !chosen ||
               running ||
               uploading ||
+              reportStatus === 'working' ||
               (experimental && !acknowledged) ||
               confidence <= 0 ||
               confidence > 1 ||
@@ -1129,74 +1281,122 @@ export function AnalysisStudio({
             )}
           </div>
         )}
-        {url ? (
-          <div className="studio-media">
-            {kind === 'image' ? (
-              <img
-                src={url}
-                alt={t('studioPreview')}
-                onError={() => setRestoreError('image_decode')}
-              />
-            ) : (
-              <video
-                ref={video}
-                src={url}
-                controls
-                preload="metadata"
-                onError={() => setRestoreError('video_decode')}
-                onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
-              />
-            )}
-            {overlayFrame?.semantic && (result?.scene ? semanticLayer : maskLayer) && (
-              <img
-                className="studio-semantic-overlay"
-                alt=""
-                aria-hidden="true"
-                style={{ opacity }}
-                src={`data:image/png;base64,${overlayFrame.semantic.data}`}
-              />
-            )}
-            <Overlay
-              frame={overlayFrame}
-              tracks={activeTracks}
-              lines={shownLines}
-              regions={shownRegions}
-              draft={draft}
-              boxes={boxLayer}
-              masks={maskLayer}
-              trajectories={pathLayer}
-              opacity={opacity}
-              evidence={selectedEvidence}
-            />
-            {draft && editable && (
-              <button
-                type="button"
-                className="studio-geometry-capture"
-                aria-label={t('studioGeometry')}
-                onClick={(event) => {
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  const point: ScenePoint = [
-                    Number(
-                      Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)).toFixed(5),
-                    ),
-                    Number(
-                      Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)).toFixed(5),
-                    ),
-                  ];
-                  setDraft(
-                    (entry) =>
-                      entry && {
-                        ...entry,
-                        points:
-                          entry.points.length >= (entry.kind === 'line' ? 2 : 24)
-                            ? [point]
-                            : [...entry.points, point],
-                      },
-                  );
-                }}
-              />
-            )}
+        {result?.scene && onReview && (
+          <div className="analytics-controls">
+            <button
+              type="button"
+              className="geo-action"
+              onClick={() => onReview(result.id, 'analytics')}
+            >
+              {t('analytics')}
+            </button>
+            <button
+              type="button"
+              className="geo-action"
+              onClick={() => onReview(result.id, 'risk')}
+            >
+              {t('risk')}
+            </button>
+            {reportStatus !== 'idle' && <p role="status">{t(`studioReport_${reportStatus}`)}</p>}
           </div>
+        )}
+        {url ? (
+          <>
+            <div className="studio-zoom-controls">
+              <button type="button" className="geo-action" onClick={() => setZoom(100)}>
+                {t('studioFitPreview')}
+              </button>
+              <label className="studio-field">
+                {t('studioPreviewZoom', { zoom })}
+                <input
+                  type="range"
+                  min="100"
+                  max="250"
+                  step="10"
+                  value={zoom}
+                  onChange={(event) => setZoom(Number(event.target.value))}
+                />
+              </label>
+            </div>
+            <div className="studio-preview-scroll">
+              <div
+                className={`studio-media ${zoom > 100 ? 'studio-media-zoomed' : ''}`}
+                style={zoom > 100 ? { width: `${zoom}%` } : undefined}
+              >
+                {kind === 'image' ? (
+                  <img
+                    src={url}
+                    alt={t('studioPreview')}
+                    onError={() => setRestoreError('image_decode')}
+                  />
+                ) : (
+                  <video
+                    ref={video}
+                    src={url}
+                    controls
+                    preload="metadata"
+                    onError={() => setRestoreError('video_decode')}
+                    onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime)}
+                  />
+                )}
+                {overlayFrame?.semantic && (result?.scene ? semanticLayer : maskLayer) && (
+                  <img
+                    className="studio-semantic-overlay"
+                    alt=""
+                    aria-hidden="true"
+                    style={{ opacity }}
+                    src={`data:image/png;base64,${overlayFrame.semantic.data}`}
+                  />
+                )}
+                <Overlay
+                  frame={overlayFrame}
+                  tracks={activeTracks}
+                  lines={shownLines}
+                  regions={shownRegions}
+                  draft={draft}
+                  boxes={boxLayer}
+                  masks={maskLayer}
+                  trajectories={pathLayer}
+                  opacity={opacity}
+                  evidence={selectedEvidence}
+                />
+                {draft && editable && (
+                  <button
+                    type="button"
+                    className="studio-geometry-capture"
+                    aria-label={t('studioGeometry')}
+                    onClick={(event) => {
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      const point: ScenePoint = [
+                        Number(
+                          Math.max(
+                            0,
+                            Math.min(1, (event.clientX - rect.left) / rect.width),
+                          ).toFixed(5),
+                        ),
+                        Number(
+                          Math.max(
+                            0,
+                            Math.min(1, (event.clientY - rect.top) / rect.height),
+                          ).toFixed(5),
+                        ),
+                      ];
+                      setDraft(
+                        (entry) =>
+                          entry && {
+                            ...entry,
+                            points:
+                              entry.points.length >= (entry.kind === 'line' ? 2 : 24)
+                                ? [point]
+                                : [...entry.points, point],
+                          },
+                      );
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+          </>
         ) : (
           <p className="muted">{t('studioNoPreview')}</p>
         )}

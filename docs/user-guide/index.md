@@ -6,6 +6,8 @@ Use the navigation to explore the planned workspaces. Fold the sidebar using the
 
 Model Lab shows registered local datasets, model lifecycle states, experiments, recorded metrics and GPU diagnostics. Use its refresh button after a CLI run to read the latest records.
 
+The shell shows the current workspace and active project. When navigating with the keyboard, use Skip to workspace to reach the current content. An explicit scene selection in Analytics or Risk carries between those views when the same project remains active. Switching projects clears the previous selection.
+
 ## Analyze an image or video
 
 Open Analysis Studio and select a registered detector. For an experimental checkpoint, read and confirm the acknowledgment. Choose a local image or video and configure the confidence threshold and optional class filters. For videos, choose the sample rate. Use explicit CPU analysis when another Hodos task owns the GPU or CUDA is unavailable.
@@ -39,7 +41,7 @@ Open Spatial Map, create a study site with verified coordinates, and confirm the
 
 1. Open **Project** to create a named research project. Confirm the active name in the shared application header.
 2. In **Spatial Map**, confirm an academic study site and load the road network. In the Project workspace, reuse a previously cached study site when its provenance fits your study.
-3. In **Media**, enter a local media path and its source and rights. A linked file stays in its current directory. Enable embedding when the project needs a local copy. Select a verified file and open it in **Analysis Studio**.
+3. In **Media**, use the Windows file picker, choose a folder or drop supported files from Windows Explorer. A linked file stays in its current directory. Enable embedding when the project needs a local copy. Enter source and rights before or after import. Select a verified asset from the library or directly in **Analysis Studio**.
 4. Save a scene result in **Analysis Studio**, or explicitly adopt a saved local scene from **Project**. Review the indicators in **Analytics** and the experimental SRRI, independent DQI, contribution data and scenarios in **Risk Assessment**.
 5. Associate the saved analysis to the site and segment in **Spatial Map**. Use an illustrative association for unmatched demonstration media and a confirmed method for documented local observations.
 6. Open **Recommendations** from the selected road segment in **Spatial Map** to carry over the site, snapshot and segment. You can also select those fields in Recommendations. Evaluate the rules and open the supporting evidence for each result. Project-level JSON includes the retained recommendations.

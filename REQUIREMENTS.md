@@ -6,6 +6,7 @@
 | ENG-01 | Installable typed engine with structured logging, health, version, and capabilities | Engine quality script and API tests |
 | SEC-01 | Loopback, ephemeral session authentication, strict origins, and controlled filesystem access | Config, HTTP and process tests, native runtime check |
 | UI-01 | Tauri shell with ten sections, three locales and three theme options | Frontend tests, visual runtime check |
+| UX-012 | Preserve project-scoped research selections and consistent keyboard-accessible shell controls | v0.12 shell tests and isolated native comparison |
 | UI-02 | Real supervised engine lifecycle and connection states | Native desktop request and process cleanup |
 | ENV-01 | Verified toolchain and real CUDA tensor execution when supported | Environment report and native CUDA probe |
 | DEV-01 | Repeatable setup, launch, quality gates and lockfiles | Frozen installs and public CPU CI |

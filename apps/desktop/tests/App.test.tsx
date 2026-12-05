@@ -1,3 +1,4 @@
+import { RecentProjects } from '../src/RecentProjects';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../src/i18n';
@@ -49,8 +50,10 @@ describe('desktop shell', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Project' }));
     expect(screen.getByRole('button', { name: 'Create project' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Open project' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Import or restore to a new folder' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Choose project manifest' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Choose project folder' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Choose archive file' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Open project' })).not.toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Media' }));
     expect(screen.getByText('Open or create a project first.')).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Import media' })).not.toBeInTheDocument();
@@ -179,5 +182,38 @@ describe('desktop shell', () => {
     expect(screen.getByText('Pilot-trained')).toBeVisible();
     expect(screen.getByText('0.42')).toBeVisible();
     expect(screen.getByText('fixture-run')).toBeVisible();
+  });
+});
+
+describe('recent project list', () => {
+  it('supports text filtering and keeps missing locations in the secondary list', () => {
+    const onOpen = vi.fn().mockResolvedValue(undefined);
+    render(
+      <RecentProjects
+        rows={[
+          {
+            path: 'C:/work/good',
+            name: 'High street',
+            available: true,
+            opened_at: '2026-12-04T12:00:00Z',
+          },
+          {
+            path: 'D:/away',
+            name: 'Old school',
+            available: false,
+            pinned: true,
+            opened_at: '2026-12-04T12:10:00Z',
+          },
+        ]}
+        onOpen={onOpen}
+        onUpdate={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('button', { name: /High street/ })).toBeVisible();
+    expect(screen.getByText('Old school')).not.toBeVisible();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'high street' } });
+    expect(screen.queryByText('Old school')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /High street/ }));
+    expect(onOpen).toHaveBeenCalledWith('C:/work/good');
   });
 });

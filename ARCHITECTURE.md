@@ -2,6 +2,8 @@
 
 Tauri owns OS integration, UI lifetime, process launching, and controlled system access. React renders workflows and visualizations. Python is a modular monolith that owns scientific processing, jobs, local projects, GIS, and persistence. The UI communicates over authenticated loopback HTTP and polls persisted analysis job progress.
 
+The React shell owns project navigation and transient workspace selections. A project path identifies the mounted workspace scope, including relocated copies with the same manifest ID. Switching scope clears selected media, runs and map context. Analytics and Risk check a carried scene against the active project listing. Settings remain local to the desktop profile.
+
 The engine starts on an OS-assigned IPv4 loopback port. Rust sends an ephemeral credential over a private startup pipe and receives a bounded readiness message over child stdout. The webview receives connection metadata through a Tauri command. The API checks the session credential and the exact allowed browser origins. There is no generic file or shell API. Tauri owns child shutdown, with a parent-held pipe providing a second lifecycle signal.
 
 The analysis endpoint stages uploads into app-managed local storage and enqueues jobs in SQLite. One worker leases the analysis queue. CUDA analysis, training and evaluation share a per-device lease. The detector validates registered model provenance and converts predictions to canonical detections in original displayed image coordinates. It persists versioned JSON for the viewer and export. See the [detection architecture and result contract](docs/architecture/detection.md).

@@ -2,9 +2,11 @@
 
 import contextlib
 import json
+import os
 import re
 import shutil
 import sqlite3
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
 from typing import Annotated, Literal
@@ -179,6 +181,40 @@ class Project:
                 else db.execute("SELECT * FROM media WHERE id=?", (key,)).fetchall()
             )
         return [self.media_from(row) for row in rows]
+
+    def media_analysis_states(self) -> dict[str, list[str]]:
+        states: dict[str, list[str]] = {}
+        with self.connect(True) as db:
+            for media, state in db.execute(
+                "SELECT a.media_id,j.status FROM analyses AS a JOIN jobs AS j ON j.id=a.id"
+            ):
+                states.setdefault(media, []).append(state)
+        return states
+
+    def update_media_source(self, key: str, reference: str):
+        with self.connect() as db:
+            if not db.execute("UPDATE media SET source=? WHERE id=?", (reference, key)).rowcount:
+                raise ProjectError("project_record_unknown")
+
+    def remove_unused_media(self, keys: list[str]):
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            for key in set(keys):
+                if db.execute(
+                    "SELECT 1 FROM analyses WHERE media_id=? UNION ALL "
+                    "SELECT 1 FROM records WHERE kind='annotation-panel-v1' AND parent=?",
+                    (key, key),
+                ).fetchone():
+                    raise ProjectError("project_media_in_use")
+            db.executemany("DELETE FROM media WHERE id=?", ((key,) for key in set(keys)))
+
+    def overview(self) -> dict[str, int]:
+        with self.connect(True) as db:
+            return {
+                "media": db.execute("SELECT COUNT(*) FROM media").fetchone()[0],
+                "evaluations": db.execute("SELECT COUNT(*) FROM assessments").fetchone()[0],
+                "recommendations": db.execute("SELECT COUNT(*) FROM recommendations").fetchone()[0],
+            }
 
     def media_path(self, media: Media) -> Path | None:
         if media.embedded:
@@ -601,6 +637,8 @@ class ProjectSessions:
             db.execute(
                 "CREATE TABLE IF NOT EXISTS recent (path TEXT PRIMARY KEY, label TEXT, opened TEXT)"
             )
+            if "pinned" not in {column[1] for column in db.execute("PRAGMA table_info(recent)")}:
+                db.execute("ALTER TABLE recent ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS active "
                 "(key INTEGER PRIMARY KEY CHECK(key=1), path TEXT)"
@@ -656,18 +694,24 @@ class ProjectSessions:
             with database(self.path) as db:
                 if project:
                     db.execute(
-                        "INSERT OR REPLACE INTO recent VALUES (?,?,?)",
+                        "INSERT INTO recent(path,label,opened) VALUES (?,?,?) "
+                        "ON CONFLICT(path) DO UPDATE SET "
+                        "label=excluded.label, opened=excluded.opened",
                         (str(project.path), project.metadata().name, now()),
                     )
                     db.execute("INSERT OR REPLACE INTO active VALUES (1,?)", (str(project.path),))
                 else:
                     db.execute("DELETE FROM active WHERE key=1")
 
-    def create(self, metadata: Metadata):
+    def create(self, metadata: Metadata, parent: Path | None = None):
         with self.lock:
             self.ensure_idle()
-            storage_guard(self.root)
-            project = Project.create(child(self.base, uuid4().hex), metadata)
+            base = parent if parent is not None else self.base
+            if not base.is_dir():
+                raise ProjectError("project_path")
+            storage_guard(base)
+            folder = f"Hodos-{uuid4().hex[:12]}" if parent is not None else uuid4().hex
+            project = Project.create(child(base, folder), metadata)
             self.activate(project)
             return project
 
@@ -675,6 +719,55 @@ class ProjectSessions:
         if self.project is None:
             raise ProjectError("project_required")
         return self.project
+
+    def set_recent_pin(self, path: Path, pinned: bool):
+        with self.lock, database(self.path) as db:
+            if not db.execute(
+                "UPDATE recent SET pinned=? WHERE path=?", (pinned, str(path))
+            ).rowcount:
+                raise ProjectError("project_record_unknown")
+
+    def remove_recent(self, path: Path | None = None):
+        with self.lock, database(self.path) as db:
+            if path is None:
+                db.execute("DELETE FROM recent WHERE pinned=0")
+            else:
+                db.execute("DELETE FROM recent WHERE path=?", (str(path),))
+
+    def _recent_items(self, db: sqlite3.Connection):
+        rows = []
+        seen = set()
+        for path, label, opened, pinned in db.execute(
+            "SELECT path,label,opened,pinned FROM recent "
+            "ORDER BY pinned DESC, opened DESC LIMIT 100"
+        ):
+            file = Path(path) / MANIFEST
+            canonical = os.path.normcase(path)
+            if canonical in seen:
+                continue
+            seen.add(canonical)
+            try:
+                available = file.is_file() and (file.parent / "project.db").is_file()
+                modified = (
+                    datetime.fromtimestamp(
+                        (file.parent / "project.db").stat().st_mtime, UTC
+                    ).isoformat(timespec="seconds")
+                    if available
+                    else None
+                )
+            except OSError:
+                available, modified = False, None
+            rows.append(
+                {
+                    "path": path,
+                    "name": label,
+                    "opened_at": opened,
+                    "available": available,
+                    "modified_at": modified,
+                    "pinned": bool(pinned),
+                }
+            )
+        return rows
 
     def list_analyses(self):
         with self.lock:
@@ -685,17 +778,7 @@ class ProjectSessions:
     def state(self):
         with self.lock:
             with database(self.path, True) as db:
-                recent = [
-                    {
-                        "path": path,
-                        "name": label,
-                        "opened_at": opened,
-                        "available": (Path(path) / MANIFEST).is_file(),
-                    }
-                    for path, label, opened in db.execute(
-                        "SELECT path,label,opened FROM recent ORDER BY opened DESC LIMIT 20"
-                    )
-                ]
+                recent = self._recent_items(db)
             project = self.project
             current = None
             if project:
@@ -705,6 +788,7 @@ class ProjectSessions:
                     "metadata": project.metadata(),
                     "database_version": VERSION,
                     "sites": self.geography.sites(),
+                    "overview": project.overview(),
                     "analyses": self.list_analyses(),
                 }
             return {"current": current, "recent": recent, "warning": self.warning}

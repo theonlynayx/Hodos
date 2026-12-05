@@ -10,6 +10,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
+from PIL import Image
 from test_analytics import scene
 from test_assessment import complete, example
 from test_geography import STAMP, network_for, options
@@ -19,6 +20,7 @@ from hodos.assessment import Assessment, AssessmentConfig, assess
 from hodos.detection_types import JobView, Progress
 from hodos.geo_assessment import Observation
 from hodos.geo_store import GeographyStore
+from hodos.media_previews import thumbnail
 from hodos.project_archive import restore_archive, write_archive
 from hodos.project_reports import export_report
 from hodos.project_schema import VERSION, database, install
@@ -117,6 +119,64 @@ def test_analysis_media_tracks_verified_identity_across_reopen(tmp_path, embedde
     bad.write_bytes(CONTENT)
     with pytest.raises(ProjectError, match="media_format"):
         reopened.import_media(bad, False, "")
+
+
+def test_catalog_manages_history_without_removing_projects(tmp_path):
+    sessions = ProjectSessions(tmp_path)
+    external_parent = tmp_path / "selected"
+    external_parent.mkdir()
+    first = sessions.create(Metadata(name="Stationary example"), external_parent)
+    second = sessions.create(Metadata(name="Moving example"))
+    assert first.path.parent == external_parent
+    sessions.set_recent_pin(first.path, True)
+    sessions.activate(first)
+    sessions.activate(None)
+    restarted = ProjectSessions(tmp_path)
+    assert restarted.state()["recent"][0]["pinned"]
+    restarted.remove_recent()
+    assert [item["path"] for item in restarted.state()["recent"]] == [str(first.path)]
+    assert second.manifest == Project.open(second.path).manifest
+    first.path.rename(first.path.with_name("moved"))
+    assert restarted.state()["recent"][0]["available"] is False
+    restarted.remove_recent(first.path)
+    assert not restarted.state()["recent"]
+    assert first.manifest == Project.open(first.path.with_name("moved")).manifest
+
+
+def test_thumbnail_and_source_preserve_verified_media(tmp_path):
+    project = new_project(tmp_path / "project")
+    original = tmp_path / "local.jpg"
+    Image.new("RGB", (640, 400), (20, 40, 80)).save(original)
+    item, _ = project.import_media(original, False, "")
+    cache = tmp_path / "cache"
+    rendered = thumbnail(project, item, cache)
+    with Image.open(io.BytesIO(rendered)) as result:
+        assert result.size == (320, 200)
+    assert thumbnail(project, item, cache) == rendered
+    project.update_media_source(item.id, "Engineering fixture, local only")
+    verified = project.media(item.id)[0]
+    assert verified.sha256 == item.sha256
+    assert verified.source == "Engineering fixture, local only"
+    original.write_bytes(b"0" * item.size)
+    with pytest.raises(ProjectError, match="media_changed"):
+        thumbnail(project, verified, cache)
+
+
+def test_batch_removal_keeps_bound_media_records_and_all_files(tmp_path):
+    project = new_project(tmp_path / "project")
+    original = tmp_path / "original.mp4"
+    original.write_bytes(CONTENT)
+    unused = tmp_path / "unused.jpg"
+    unused.write_bytes(b"unused test fixture")
+    bound, _ = project.import_media(original, False, "")
+    selected, _ = project.import_media(unused, False, "")
+    write_job(project, result_fixture())
+    with pytest.raises(ProjectError, match="project_media_in_use"):
+        project.remove_unused_media([selected.id, bound.id])
+    assert project.media(selected.id)
+    project.remove_unused_media([selected.id])
+    assert not project.media(selected.id)
+    assert original.read_bytes() == CONTENT and unused.is_file()
 
 
 def test_historical_schema_transaction_and_backup(tmp_path):

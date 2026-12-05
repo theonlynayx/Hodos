@@ -1,5 +1,5 @@
 import { sceneLabel } from './ProjectWorkspace';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
 import type { AnalysisJob } from './analysis-types';
@@ -42,9 +42,75 @@ type Report = {
   regions: Record<string, { group_seconds?: number }>;
 };
 
-export function AnalyticsWorkspace() {
+function PassageTimeline({ bins }: { bins: Report['bins'] }) {
+  const { t, i18n } = useTranslation();
+  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const firstBins = bins.slice(0, 180);
+  const valid = firstBins.filter((row) => row.eligible_seconds > 0);
+  if (!valid.length) return <p className="muted">{t('timelineUnavailable')}</p>;
+  const peak = Math.max(1, ...valid.map((row) => row.passages));
+  const width = 640;
+  const slot = width / firstBins.length;
+  const axisTime = firstBins.at(-1)?.start_seconds ?? 0;
+  return (
+    <figure className="passage-chart">
+      <figcaption>{t('timelineChartTitle')}</figcaption>
+      <p className="muted">
+        {t('timelineChartGuide', { count: firstBins.length, total: bins.length })}
+      </p>
+      <svg role="img" aria-label={t('timelineChartTitle')} viewBox="0 0 698 152">
+        {[0, 0.5, 1].map((tick) => (
+          <g key={tick}>
+            <line
+              x1={40}
+              x2={680}
+              y1={121 - tick * 106}
+              y2={121 - tick * 106}
+              className="chart-grid"
+            />
+            <text x={30} y={125 - tick * 106} textAnchor="end">
+              {number.format(peak * tick)}
+            </text>
+          </g>
+        ))}
+        {firstBins.map((row, index) => {
+          const x = 40 + index * slot;
+          const label =
+            row.eligible_seconds > 0 ? number.format(row.passages) : t('analyticsUnavailable');
+          const h = row.eligible_seconds > 0 ? Math.max(2, (row.passages / peak) * 106) : 4;
+          return (
+            <rect
+              key={row.start_seconds}
+              x={x + slot * 0.13}
+              y={121 - h}
+              width={slot * 0.74}
+              height={h}
+              className={row.eligible_seconds ? 'chart-bar' : 'chart-gap'}
+            >
+              <title>
+                {number.format(row.start_seconds)} s · {label}
+              </title>
+            </rect>
+          );
+        })}
+        <text x={40} y={145}>
+          {number.format(firstBins[0].start_seconds)} s
+        </text>
+        <text x={680} y={145} textAnchor="end">
+          {number.format(axisTime)} s
+        </text>
+      </svg>
+    </figure>
+  );
+}
+
+export function AnalyticsWorkspace({
+  initialJob,
+  onSceneChange,
+}: { initialJob?: string; onSceneChange?: (id: string) => void } = {}) {
   const { t, i18n } = useTranslation();
   const [jobs, setJobs] = useState<AnalysisJob[]>([]);
+  const initialScene = useRef(initialJob);
   const [job, setJob] = useState('');
   const [bin, setBin] = useState(5);
   const [selected, setSelected] = useState('');
@@ -68,11 +134,13 @@ export function AnalyticsWorkspace() {
         );
         if (!controller.signal.aborted) {
           setJobs(scenes);
-          setJob((old) =>
-            scenes.some((scene) => scene.id === old)
-              ? old
-              : ((scenes.find((entry) => entry.status === 'completed') ?? scenes[0])?.id ?? ''),
-          );
+          const preferred = initialScene.current;
+          setJob((old) => {
+            const available = old || preferred || '';
+            return scenes.some(({ id }) => id === available)
+              ? available
+              : ((scenes.find((entry) => entry.status === 'completed') ?? scenes[0])?.id ?? '');
+          });
           setStatus(scenes.length ? 'ready' : 'empty');
         }
       } catch {
@@ -163,6 +231,7 @@ export function AnalyticsWorkspace() {
               if (e.target.value === job) return;
               setReport(undefined);
               setJob(e.target.value);
+              onSceneChange?.(e.target.value);
               setStatus('loading');
             }}
           >
@@ -202,11 +271,27 @@ export function AnalyticsWorkspace() {
       {report && (
         <>
           <section className="panel">
+            <h2>{t('analyticsSceneOverview')}</h2>
+            <dl className="analytics-metrics">
+              {[
+                'sampled_frames',
+                'processed_frames',
+                'objects_seconds',
+                'semantic_available_seconds',
+              ].map((key) => (
+                <div key={key}>
+                  <dt>{t('coverage_' + key)}</dt>
+                  <dd>{num(report.coverage[key])}</dd>
+                </div>
+              ))}
+            </dl>
+            {report.bins.length > 0 && <PassageTimeline bins={report.bins} />}
+          </section>
+          <section className="panel">
             <h2>{t('analyticsCoverage')}</h2>
             <p>
               {report.source?.width} × {report.source?.height} ·{' '}
-              {t('camera_' + report.camera_mode, { defaultValue: report.camera_mode })} ·{' '}
-              {report.source?.sha256.slice(0, 12)}
+              {t('camera_' + report.camera_mode, { defaultValue: report.camera_mode })}
             </p>
             <dl className="analytics-metrics">
               {Object.entries(report.coverage).map(([name, value]) => (

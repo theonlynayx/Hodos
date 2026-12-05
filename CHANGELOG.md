@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.12 in development
+
+- Added a compact desktop shell, project-scoped selections and managed recent-project history.
+- Added Windows file and folder pickers, project media thumbnails, library views, and Studio media selection.
+- Added opt-in saved analytics and assessment after a scene, passage timeline charts, and a keyed map legend.
+
 ## Unreleased product experience
 
 - Clarifies partial SRRI, independent DQI, known weighted contributions and unsupported evidence.

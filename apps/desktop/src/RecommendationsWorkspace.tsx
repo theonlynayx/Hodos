@@ -1,3 +1,4 @@
+import { WorkspaceEmpty } from './WorkspaceUI';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
@@ -138,12 +139,15 @@ export default function RecommendationsWorkspace({
 
   if (!state?.current)
     return (
-      <section className="panel">
-        <p>{t('project_required')}</p>
-        <button type="button" className="geo-action" onClick={onProject}>
-          {t('project')}
-        </button>
-      </section>
+      <WorkspaceEmpty
+        action={
+          <button type="button" className="studio-action primary" onClick={onProject}>
+            {t('project')}
+          </button>
+        }
+      >
+        {t('project_required')}
+      </WorkspaceEmpty>
     );
   const shown = results.filter((item) => !category || item.category === category);
   return (

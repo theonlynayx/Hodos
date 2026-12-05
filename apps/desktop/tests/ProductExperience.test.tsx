@@ -1,3 +1,4 @@
+import { AnalyticsWorkspace } from '../src/AnalyticsWorkspace';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../src/i18n';
@@ -188,4 +189,101 @@ describe('studio job bar and resume', () => {
       );
     },
   );
+});
+
+describe('project scene context', () => {
+  it('opens an eligible saved scene and publishes a different selection', async () => {
+    const earlier = { ...job, id: 'earlier', media_name: 'Earlier clip' };
+    const selected = { ...job, id: 'preferred', media_name: 'Preferred clip' };
+    const analytics = vi.fn().mockRejectedValue(new Error('fixture has no analytics report'));
+    vi.mocked(readEngine).mockResolvedValue({
+      analysisJobs: vi.fn().mockResolvedValue([earlier, selected]),
+      analytics,
+    } as unknown as Awaited<ReturnType<typeof readEngine>>);
+    const change = vi.fn();
+    render(<AnalyticsWorkspace initialJob={selected.id} onSceneChange={change} />);
+    const scene = await screen.findByRole('option', { name: /Preferred clip/ });
+    expect(scene).toBeVisible();
+    const selector = scene.closest('select')!;
+    await waitFor(() => expect(selector).toHaveValue(selected.id));
+    expect(analytics).toHaveBeenCalledWith(
+      selected.id,
+      expect.any(Number),
+      expect.any(AbortSignal),
+    );
+    fireEvent.change(selector, { target: { value: earlier.id } });
+    expect(change).toHaveBeenCalledWith(earlier.id);
+  });
+
+  it('ignores a scene that is absent from the current project listing', async () => {
+    const analytics = vi.fn().mockRejectedValue(new Error('fixture has no analytics report'));
+    vi.mocked(readEngine).mockResolvedValue({
+      analysisJobs: vi.fn().mockResolvedValue([job]),
+      analytics,
+    } as unknown as Awaited<ReturnType<typeof readEngine>>);
+    render(<AnalyticsWorkspace initialJob="old-project-scene" />);
+    await waitFor(() =>
+      expect(analytics).toHaveBeenCalledWith(job.id, expect.any(Number), expect.any(AbortSignal)),
+    );
+    expect(analytics).not.toHaveBeenCalledWith(
+      'old-project-scene',
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+});
+
+it('charts eligible passage counts while preserving missing intervals as gaps', async () => {
+  vi.mocked(readEngine).mockResolvedValue({
+    analysisJobs: vi.fn().mockResolvedValue([job]),
+    analytics: vi.fn().mockResolvedValue({
+      source_analysis_id: job.id,
+      camera_mode: 'stationary',
+      methodology: 'fixture',
+      coverage: {
+        sampled_frames: 5,
+        processed_frames: 5,
+        objects_seconds: 4,
+        semantic_available_seconds: 2,
+      },
+      indicators: [],
+      models: {},
+      trajectories: [],
+      heatmap: [],
+      regions: {},
+      geometry: { regions: [], lines: [] },
+      bins: [
+        {
+          start_seconds: 0,
+          passages: 0,
+          eligible_seconds: 4,
+          object_seconds: 6,
+          object_coverage_seconds: 4,
+        },
+        {
+          start_seconds: 5,
+          passages: 0,
+          eligible_seconds: 0,
+          object_seconds: 0,
+          object_coverage_seconds: 0,
+        },
+        {
+          start_seconds: 10,
+          passages: 3,
+          eligible_seconds: 4,
+          object_seconds: 3,
+          object_coverage_seconds: 4,
+        },
+      ],
+    }),
+  } as unknown as Awaited<ReturnType<typeof readEngine>>);
+  const { container } = render(<AnalyticsWorkspace />);
+  const figure = await screen.findByRole('img', { name: 'Measured passages over time' });
+  expect(figure.querySelectorAll('.chart-bar')).toHaveLength(2);
+  expect(figure.querySelectorAll('.chart-gap')).toHaveLength(1);
+  const rows = container.querySelectorAll<HTMLTableRowElement>(
+    '[data-analytics-timeline] tbody tr',
+  );
+  expect(rows[0].cells[1]).toHaveTextContent('0');
+  expect(rows[1].cells[1]).toHaveTextContent('Unavailable');
 });

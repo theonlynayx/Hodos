@@ -13,9 +13,19 @@ from starlette.responses import FileResponse, Response
 
 from hodos.analysis_jobs import AnalysisJobs
 from hodos.geo_store import GeographyStore
+from hodos.media_previews import inspect_media, thumbnail
 from hodos.project_archive import LIMIT, restore_archive, write_archive
 from hodos.project_reports import save_report
-from hodos.projects import Key, Media, Metadata, Project, ProjectError, ProjectSessions, external
+from hodos.projects import (
+    EXTENSIONS,
+    Key,
+    Media,
+    Metadata,
+    Project,
+    ProjectError,
+    ProjectSessions,
+    external,
+)
 from hodos.recommendations import generate
 from hodos.research import storage_guard
 
@@ -25,9 +35,31 @@ class PathInput(BaseModel):
     path: str = Field(min_length=1, max_length=1024)
 
 
+class CreateProject(Metadata):
+    parent: str | None = Field(default=None, max_length=1024)
+
+
+class RecentPin(PathInput):
+    pinned: bool
+
+
 class MediaInput(PathInput):
     embedded: bool = False
     reference: str = Field(default="", max_length=2000)
+
+
+class MediaRemoval(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ids: list[Key] = Field(min_length=1, max_length=250)
+
+
+class MediaSource(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reference: str = Field(max_length=2000)
+
+
+class ReportDestination(PathInput):
+    format: Literal["json", "csv", "md"] = "json"
 
 
 class ArchiveOptions(BaseModel):
@@ -79,9 +111,26 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
     def state():
         return mapped(snapshot)
 
+    @router.post("/recent/pin")
+    def recent_pin(data: RecentPin):
+        mapped(sessions.set_recent_pin, mapped(external, data.path), data.pinned)
+        return mapped(snapshot)
+
+    @router.post("/recent/remove")
+    def recent_remove(data: PathInput):
+        mapped(sessions.remove_recent, mapped(external, data.path))
+        return mapped(snapshot)
+
+    @router.post("/recent/clear")
+    def recent_clear():
+        mapped(sessions.remove_recent)
+        return mapped(snapshot)
+
     @router.post("/lifecycle/create", status_code=201)
-    def create(data: Metadata):
-        mapped(sessions.create, data)
+    def create(data: CreateProject):
+        parent = mapped(external, data.parent) if data.parent is not None else None
+        metadata = Metadata.model_validate(data.model_dump(exclude={"parent"}))
+        mapped(sessions.create, metadata, parent)
         return mapped(snapshot)
 
     @router.post("/lifecycle/open")
@@ -150,11 +199,28 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
                         "method": observation.method,
                     }
                 )
+        states = project.media_analysis_states()
         return [
             item.model_dump()
-            | {"state": project.media_state(item), "associations": links.get(item.sha256, [])}
+            | {
+                "state": project.media_state(item),
+                "associations": links.get(item.sha256, []),
+                "analysis_states": states.get(item.id, []),
+            }
             for item in project.media()
         ]
+
+    @router.post("/current/media/remove")
+    def media_remove(data: MediaRemoval):
+        project = mapped(sessions.require)
+        mapped(project.remove_unused_media, data.ids)
+        return {"removed": True}
+
+    @router.post("/current/media/{key}/source")
+    def media_source(key: Key, data: MediaSource):
+        project = mapped(sessions.require)
+        mapped(project.update_media_source, key, data.reference)
+        return {"saved": True}
 
     @router.post("/current/media", status_code=201)
     def import_media(data: MediaInput):
@@ -163,6 +229,45 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
             project.import_media, mapped(external, data.path), data.embedded, data.reference
         )
         return {"media": item, "duplicate": duplicate}
+
+    @router.post("/current/media/list-folder")
+    def list_media_folder(data: PathInput):
+        mapped(sessions.require)
+        folder = mapped(external, data.path)
+        if not folder.is_dir():
+            raise HTTPException(422, "project_path")
+        paths: list[str] = []
+        try:
+            for item in folder.iterdir():
+                if (
+                    item.is_symlink()
+                    or item.suffix.lower().lstrip(".") not in EXTENSIONS
+                    or not item.is_file()
+                ):
+                    continue
+                if len(paths) == 250:
+                    return {"paths": paths, "bounded": True}
+                paths.append(str(item))
+        except OSError as exc:
+            raise HTTPException(422, "project_path") from exc
+        return {"paths": paths, "bounded": False}
+
+    @router.get("/current/media/{key}/details")
+    def media_details(key: Key):
+        project = mapped(sessions.require)
+        items = project.media(key)
+        if not items:
+            raise HTTPException(404, "project_record_unknown")
+        return mapped(inspect_media, project, items[0])
+
+    @router.get("/current/media/{key}/thumbnail")
+    def media_thumbnail(key: Key):
+        project = mapped(sessions.require)
+        items = project.media(key)
+        if not items:
+            raise HTTPException(404, "project_record_unknown")
+        content = mapped(thumbnail, project, items[0], sessions.root / "cache/media-thumbnails-v1")
+        return Response(content, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
     @router.post("/current/media/{key}/relink")
     def relink(key: Key, data: PathInput):
@@ -236,6 +341,24 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
                 json.loads(row[0])
                 for row in db.execute("SELECT payload FROM recommendations ORDER BY recorded_at,id")
             ]
+
+    @router.post("/current/report-to")
+    def report_to(request: ReportDestination):
+        directory = mapped(external, request.path)
+        if not directory.is_dir():
+            raise HTTPException(422, "project_path")
+        project = mapped(sessions.require)
+        data, config = mapped(save_report, project, sessions.geography, request.format)
+        mapped(storage_guard, directory, len(data))
+        target = directory / f"hodos-research-{config[:12]}.{request.format}"
+        try:
+            with target.open("xb") as output:
+                output.write(data)
+        except FileExistsError as exc:
+            raise HTTPException(409, "project_export_exists") from exc
+        except OSError as exc:
+            raise HTTPException(422, "project_path") from exc
+        return {"name": target.name}
 
     @router.get("/current/report")
     def report(format: Literal["json", "csv", "md"] = "json"):
