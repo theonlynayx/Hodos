@@ -1,0 +1,52 @@
+:root {
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--canvas);
+  font-family: 'Segoe UI', 'Malgun Gothic', sans-serif;
+  --canvas: light-dark(#eef5f7, #071b26);
+  --shell: light-dark(#e4eff3, #09232f);
+  --surface: light-dark(#fcfeff, #0d2936);
+  --raised: light-dark(#fff, #143443);
+  --toolbar: light-dark(#e9f2f5, #0b2531);
+  --panel-inset: light-dark(#eff5f7, #0a222e);
+  --line: light-dark(#bfd3da, #244653);
+  --control-line: light-dark(#718b97, #607f8d);
+  --text: light-dark(#182f3b, #eaf4f7);
+  --muted: light-dark(#476370, #9db6c3);
+  --accent: light-dark(#006961, #20e1d0);
+  --accent-ink: light-dark(#fff, #052622);
+  --focus: light-dark(#086f67, #62eee0);
+  --soft: light-dark(#d8efeb, #123b47);
+  --shell-muted: var(--muted);
+  --shell-line: var(--line);
+  --shell-hover: var(--soft);
+  --success: light-dark(#176548, #81d5ad);
+  --warning: light-dark(#815700, #f5bf43);
+  --error: light-dark(#a42c41, #ff8190);
+  --info: light-dark(#1b5e91, #83bdf4);
+  --simulation: light-dark(#674494, #c9b5ff);
+  --experimental: var(--warning);
+  --unavailable: var(--muted);
+  --space-1: 4px;
+  --space-2: 8px;
+  --gutter: 12px;
+  --space-4: 16px;
+  --control-height: 30px;
+  --control-inline: 10px;
+  --control-radius: 6px;
+  --panel-radius: 8px;
+  --body-size: 14px;
+  --detail-size: 12px;
+  --heading-size: 24px;
+  --icon-size: 16px;
+  --weight-medium: 600;
+  --weight-strong: 700;
+  --elevation: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}

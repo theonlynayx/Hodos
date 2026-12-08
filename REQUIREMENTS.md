@@ -8,6 +8,7 @@
 | UI-01 | Tauri shell with ten sections, three locales and three theme options | Frontend tests, visual runtime check |
 | UX-012 | Preserve project-scoped research selections and consistent keyboard-accessible shell controls | v0.12 shell tests and isolated native comparison |
 | UX-013 | Queue verified project media durably and persist requested scene analytics and risk assessment | Queue recreation regression and real CUDA demonstration inference |
+| UX-014 | Provide localized, accessible desktop UI foundations and visibly distinguish scientific availability and simulation states | [Design system](docs/design/design-system.md), component tests and native showcase evidence |
 | UI-02 | Real supervised engine lifecycle and connection states | Native desktop request and process cleanup |
 | ENV-01 | Verified toolchain and real CUDA tensor execution when supported | Environment report and native CUDA probe |
 | DEV-01 | Repeatable setup, launch, quality gates and lockfiles | Frozen installs and public CPU CI |

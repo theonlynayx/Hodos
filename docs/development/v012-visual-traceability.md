@@ -72,3 +72,17 @@ The ten 1536 × 960 captures in `artifacts/v012-redesign/screenshots/v012-contin
 | Settings · `urban-demo-simulation-settings.png` | Category navigation and supported locale, theme, provider and diagnostic controls | Project-level preferences and persistent analysis defaults |
 
 Owner visual acceptance remains open. These captures preserve unknown and unavailable values, and show no verified Jinju field observations.
+
+## v0.12.1 design foundation
+
+The native development showcase uses `artifacts/design-system-v0.12.1/`. Its synthetic components carry a visible provenance label. The native shell capture uses the restored Jinju simulation with the real project map and totals. `reference-component-comparison.jpg` pairs component details with the approved references. The original approved PNGs govern subsequent workspace layouts.
+
+| Native capture | Reference comparison |
+| --- | --- |
+| `shell-en-dark-1536x960.png` | The project reference and native shell share the short navy top bar, left rail and pale body text. The native shell uses a flat vector mark and a separate simulation badge. The reference uses a taller project identity row and more in-workspace route tabs. |
+| `controls-en-dark-1536x960.png` | The Studio and Settings references use compact teal actions, muted separators and lined field wells. The shared toolkit uses the same role hierarchy, solid teal primary buttons and explicit keyboard focus. The reference groups control icons more tightly inside individual workspace toolbars. |
+| `charts-en-dark-1920x1080.png`, `charts-fr-light-1536x960.png` | The Analytics, Risk and Model Lab references place more charts in denser panels. The showcase uses visible measures and units, segmented data at gaps, separate bounds and chart legends. Light theme uses equivalent semantic roles. |
+| `split-en-dark-2560x1440.png` | The Studio, Media and Map references use contextual panels beside a primary view. The showcase demonstrates pixel-independent column resizing and independent scrolling with a table and inspector. The reference's workspace-specific panel content and sizing are future scope. |
+| `controls-fr-light-1280x720.png`, `controls-ko-dark-1920x1080.png` | Translated controls keep the same focus order and fit horizontally. Long French headings and actions wrap at 1280 px, increasing vertical scroll. Korean uses the installed font fallback. |
+
+The showcase and restored project recorded zero horizontal overflow in the captured viewports. Physical DPI, screen-reader announcements and physical high-contrast behavior remain unverified. The owner will review the visual foundation before Studio work starts.

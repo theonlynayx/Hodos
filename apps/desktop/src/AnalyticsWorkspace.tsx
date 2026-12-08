@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
 import type { AnalysisJob, DetectionFrame } from './analysis-types';
+import { DonutPlot } from './ScientificCharts';
 
 type Point = [number, number];
 type Indicator = {
@@ -126,34 +127,17 @@ function Composition({ report }: { report: Report }) {
     style: 'percent',
     maximumFractionDigits: 1,
   });
-  let offset = 0;
   return (
     <section className="panel analytics-composition">
       <h2>{t('analyticsComposition')}</h2>
       {entries.length ? (
         <div className="composition-layout">
-          <svg viewBox="0 0 108 108" aria-hidden="true">
-            <circle cx="54" cy="54" r="42" fill="none" stroke="var(--line)" strokeWidth="12" />
-            {entries.map(({ label, value }) => {
-              const start = offset;
-              offset += value * 100;
-              return (
-                <circle
-                  key={label}
-                  cx="54"
-                  cy="54"
-                  r="42"
-                  pathLength="100"
-                  fill="none"
-                  stroke={compositionColors[label] ?? 'var(--muted)'}
-                  strokeWidth="12"
-                  strokeDasharray={`${value * 100} ${100 - value * 100}`}
-                  strokeDashoffset={-start}
-                  transform="rotate(-90 54 54)"
-                />
-              );
-            })}
-          </svg>
+          <DonutPlot
+            values={entries.map((row) => ({
+              ...row,
+              color: compositionColors[row.label] ?? 'var(--muted)',
+            }))}
+          />
           <ul>
             {entries.map(({ label, value }) => (
               <li key={label}>

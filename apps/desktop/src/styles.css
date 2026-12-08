@@ -347,34 +347,6 @@
   font-size: 12px;
 }
 
-:root {
-  color-scheme: light dark;
-  font-family: 'Segoe UI', 'Noto Sans', 'Malgun Gothic', sans-serif;
-  --text: light-dark(#182a3a, #e8f2f7);
-  --muted: light-dark(#526479, #a1b3c4);
-  --canvas: light-dark(#eef3f7, #101a25);
-  --surface: light-dark(#fff, #172431);
-  --line: light-dark(#d9e4eb, #2b4050);
-  --soft: light-dark(#eaf4f5, #203742);
-  --accent: light-dark(#076c65, #71ded0);
-  --control-height: 32px;
-  --control-radius: 5px;
-  --control-inline: 10px;
-  --focus: light-dark(#08746c, #7af3dd);
-  --shell: #10222f;
-  --shell-muted: #9cb2c4;
-  --shell-line: #263d4f;
-  --shell-hover: #203c4b;
-  color: var(--text);
-  background: var(--canvas);
-}
-:root[data-theme='light'] {
-  color-scheme: light;
-}
-:root[data-theme='dark'] {
-  color-scheme: dark;
-}
-
 html,
 body,
 #root {
@@ -382,7 +354,7 @@ body,
 }
 body {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--body-size);
 }
 button,
 select {
@@ -533,14 +505,6 @@ svg {
   border-radius: 50%;
   background: currentColor;
 }
-.status-pill.connected {
-  background: var(--soft);
-  color: var(--accent);
-}
-.status-pill.unavailable {
-  color: light-dark(#853a28, #ffae92);
-}
-
 .workspace-body {
   width: 100%;
   max-width: 1550px;

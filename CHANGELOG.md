@@ -16,6 +16,8 @@
 
 ## Unreleased product experience
 
+- Add the v0.12.1 shared design foundation, scientific chart primitives, and native development-only component showcase.
+
 - Add an isolated Jinju geographic simulation with reproducible media placements, attributed offline context, project and export disclosures, and site-wide recommendations with explicit missingness.
 - Improve populated map, media, still-image analytics, risk bounds and Model Lab experiment evidence using saved project records.
 

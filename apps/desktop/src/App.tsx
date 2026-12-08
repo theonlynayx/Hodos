@@ -20,6 +20,7 @@ import {
   type SegmentContext,
 } from './ProjectWorkspace';
 import { useTranslation } from 'react-i18next';
+import { Badge, Banner, Breadcrumbs, IconAction } from './Foundation';
 import {
   Activity,
   Archive,
@@ -148,10 +149,20 @@ function CapabilitiesList({ data }: { data: Capabilities }) {
 function Status({ state }: { state: EngineStatus }) {
   const { t } = useTranslation();
   return (
-    <span className={`status-pill ${state.status}`} role="status">
+    <Badge
+      tone={
+        state.status === 'connected'
+          ? 'success'
+          : state.status === 'unavailable'
+            ? 'error'
+            : 'neutral'
+      }
+      className={`status-pill ${state.status}`}
+      role="status"
+    >
       <i aria-hidden="true" />
       {t(state.status)}
-    </span>
+    </Badge>
   );
 }
 
@@ -370,22 +381,20 @@ export function App() {
 
       <div className="workspace">
         <header className="topbar">
-          <div className="breadcrumbs">
+          <Breadcrumbs label={t('dsBreadcrumb')}>
             {page !== 'home' && (
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={t('project')}
+              <IconAction
+                label={t('project')}
+                icon={<FolderOpen size={17} aria-hidden="true" />}
                 onClick={() => setPage('project')}
-              >
-                <FolderOpen size={17} />
-              </button>
+              />
             )}
             {projectState?.current ? (
               <button
                 className="geo-action"
                 type="button"
                 data-active-project
+                title={projectState.current.metadata.name}
                 onClick={() => setPage('project')}
               >
                 {projectState.current.metadata.name}
@@ -394,18 +403,21 @@ export function App() {
               <span className="workspace-context muted">{t('workspaceScratch')}</span>
             )}
             <ChevronRight size={13} aria-hidden="true" />
-            <span>{t(page)}</span>
+            <span aria-current="page">{t(page)}</span>
             {roadContext?.site && ['map', 'recommendations'].includes(page) && (
               <span className="workspace-context muted">
                 {projectState?.current?.sites.find(({ id }) => id === roadContext.site)?.label}
               </span>
             )}
-          </div>
+          </Breadcrumbs>
           <div className="shell-status">
             {projectState?.current?.kind && projectState.current.kind !== 'research' && (
-              <span className="project-kind" data-project-kind={projectState.current.kind}>
+              <Badge
+                tone={projectState.current.kind === 'simulation' ? 'simulation' : 'info'}
+                data-project-kind={projectState.current.kind}
+              >
                 {t(`projectKind_${projectState.current.kind}`)}
-              </span>
+              </Badge>
             )}
             <Status state={state} />
           </div>
@@ -414,9 +426,9 @@ export function App() {
         <main className="workspace-body" id="workspace-main" tabIndex={-1}>
           {projectState?.current?.kind === 'simulation' &&
             ['project', 'map', 'recommendations', 'risk'].includes(page) && (
-              <p className="simulation-notice" data-simulation-warning role="note">
+              <Banner tone="simulation" data-simulation-warning>
                 {t('simulationWarning')}
-              </p>
+              </Banner>
             )}
           {page === 'home' && (
             <>
@@ -552,6 +564,11 @@ export function App() {
           {page === 'settings' && (
             <>
               {heading}
+              {import.meta.env.DEV && (
+                <a className="ui-action" data-variant="secondary" href="/?design-system">
+                  {t('dsTitle')}
+                </a>
+              )}
               <div className="settings-layout">
                 <nav className="settings-nav" aria-label={t('settings')}>
                   <input
