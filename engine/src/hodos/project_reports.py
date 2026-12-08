@@ -78,6 +78,11 @@ def export_report(project: Project, geography: GeographyStore, kind: str) -> tup
             ],
         }
     data = jsonable_encoder(data)
+    simulated = project.manifest.kind == "simulation"
+    if simulated:
+        data["limitations"].insert(
+            0, "Simulated placements and territorial results do not describe conditions in Jinju."
+        )
     config = fingerprint(data)
     data.update(generated_at=now(), configuration_id=config)
     if kind == "json":
@@ -89,6 +94,7 @@ def export_report(project: Project, geography: GeographyStore, kind: str) -> tup
             [
                 "generated_at",
                 "configuration_id",
+                "project_kind",
                 "kind",
                 "id",
                 "state",
@@ -101,7 +107,7 @@ def export_report(project: Project, geography: GeographyStore, kind: str) -> tup
                 "detail_json",
             ]
         )
-        prefix = (data["generated_at"], config)
+        prefix = (data["generated_at"], config, project.manifest.kind)
         for key in ("media", "analyses", "analytics", "assessments", "recommendations"):
             for row in data[key]:
                 srri = row.get("srri", {})
@@ -142,6 +148,7 @@ def export_report(project: Project, geography: GeographyStore, kind: str) -> tup
         data["metadata"]["name"].replace("\n", " "),
         "",
         data["metadata"]["description"],
+        f"Project type: {project.manifest.kind}",
         "",
         "## Evidence inventory",
         "",
@@ -153,9 +160,13 @@ def export_report(project: Project, geography: GeographyStore, kind: str) -> tup
     lines += ["", "## Geographic coverage", ""]
     for item in data["sites"]:
         site = item["site"]
-        observed = sum(row["state"] != "unobserved" for row in item["segment_assessments"])
+        observed = sum(
+            bool(row["simulated_observations"] if simulated else row["observations"])
+            for row in item["segment_assessments"]
+        )
+        label = "Simulated placement coverage" if simulated else "Confirmed observation coverage"
         lines.append(
-            f"- {site['label']} ({site['radius_m']} m radius). Confirmed observation coverage "
+            f"- {site['label']} ({site['radius_m']} m radius). {label} "
             f"{observed}/{len(item['segment_assessments'])} segments. Source {site['source']}."
         )
     lines += ["", "## Saved assessments", ""]

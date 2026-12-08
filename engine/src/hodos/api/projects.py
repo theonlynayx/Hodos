@@ -16,6 +16,7 @@ from hodos.geo_store import GeographyStore
 from hodos.media_previews import inspect_media, thumbnail
 from hodos.project_archive import LIMIT, restore_archive, write_archive
 from hodos.project_reports import save_report
+from hodos.project_schema import ProjectKind
 from hodos.projects import (
     EXTENSIONS,
     Key,
@@ -37,6 +38,7 @@ class PathInput(BaseModel):
 
 class CreateProject(Metadata):
     parent: str | None = Field(default=None, max_length=1024)
+    kind: ProjectKind = "research"
 
 
 class RecentPin(PathInput):
@@ -132,8 +134,8 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
     @router.post("/lifecycle/create", status_code=201)
     def create(data: CreateProject):
         parent = mapped(external, data.parent) if data.parent is not None else None
-        metadata = Metadata.model_validate(data.model_dump(exclude={"parent"}))
-        mapped(sessions.create, metadata, parent)
+        metadata = Metadata.model_validate(data.model_dump(exclude={"parent", "kind"}))
+        mapped(sessions.create, metadata, parent, data.kind)
         return mapped(snapshot)
 
     @router.post("/lifecycle/open")

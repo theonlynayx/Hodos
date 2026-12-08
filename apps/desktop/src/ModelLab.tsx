@@ -86,6 +86,131 @@ function RegistryMetrics({ models }: { models: ModelLabSummary['models'] }) {
   );
 }
 
+function ExperimentEvidence({ record }: { record: ModelLabSummary['experiments'][number] }) {
+  const { t, i18n } = useTranslation();
+  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
+  const training = Object.entries(record.training ?? {}).filter(([, points]) => points.length > 0);
+  const classes = Object.entries(record.per_class ?? {});
+  const names = record.class_order ?? [];
+  const matrix = record.confusion_matrix ?? [];
+  if (!training.length && !classes.length && !matrix.length) return null;
+  return (
+    <details className="lab-experiment-evidence" data-lab-evidence>
+      <summary>{t('labExperimentEvidence')}</summary>
+      {training.map(([metric, points]) => {
+        const label = t(metrics.find(([key]) => key === metric)?.[1] ?? metric);
+        const first = Math.min(...points.map(([epoch]) => epoch));
+        const last = Math.max(...points.map(([epoch]) => epoch));
+        const coordinates = points.map(([epoch, value]) => [
+          43 + ((epoch - first) * 425) / Math.max(1, last - first),
+          118 - value * 95,
+        ]);
+        return (
+          <figure key={metric} className="lab-curve" data-lab-training>
+            <figcaption>
+              {label} · {t('labEpoch')}
+            </figcaption>
+            <svg viewBox="0 0 480 153" role="img" aria-label={`${label} · ${t('labEpoch')}`}>
+              {[0, 0.5, 1].map((value) => (
+                <g key={value} transform={`translate(0 ${118 - value * 95})`}>
+                  <text x="4" y="5" fill="currentColor">
+                    {number.format(value)}
+                  </text>
+                  <path d="M43 0 H468" stroke="currentColor" opacity="0.2" />
+                </g>
+              ))}
+              <polyline
+                points={coordinates.map((point) => point.join(',')).join(' ')}
+                fill="none"
+                stroke="var(--accent)"
+                strokeWidth="2"
+              />
+              {coordinates.map(([x, y], index) => (
+                <circle key={index} cx={x} cy={y} r="2" fill="var(--accent)">
+                  <title>{`${t('labEpoch')} ${points[index][0]} · ${number.format(points[index][1])}`}</title>
+                </circle>
+              ))}
+              <text x="43" y="142" fill="currentColor">
+                {first}
+              </text>
+              {last !== first && (
+                <text x="468" y="142" textAnchor="end" fill="currentColor">
+                  {last}
+                </text>
+              )}
+            </svg>
+          </figure>
+        );
+      })}
+      {classes.length > 0 && (
+        <div className="timeline-scroll" data-lab-per-class>
+          <table className="analytics-table">
+            <caption>{t('labPerClass')}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('labClass')}</th>
+                <th scope="col">{t('labPrecision')}</th>
+                <th scope="col">{t('labRecall')}</th>
+                <th scope="col">{t('labMap5095')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {classes.map(([name, row]) => (
+                <tr key={name}>
+                  <th scope="row">{name}</th>
+                  {['precision', 'recall', 'map50_95'].map((key) => (
+                    <td key={key}>
+                      {Number.isFinite(row[key])
+                        ? number.format(row[key])
+                        : t('analyticsUnavailable')}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {matrix.length > 0 && (
+        <div className="timeline-scroll" data-lab-confusion>
+          <table className="analytics-table lab-confusion">
+            <caption>{t('labConfusion')}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('labConfusionAxes')}</th>
+                {names.map((name) => (
+                  <th scope="col" key={name}>
+                    {name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {matrix.map((row, index) => (
+                <tr key={names[index]}>
+                  <th scope="row">{names[index]}</th>
+                  {row.map((count, column) => (
+                    <td key={names[column]} data-diagonal={index === column}>
+                      {number.format(count)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {record.limitations?.length ? (
+        <ul>
+          {record.limitations.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      ) : null}
+    </details>
+  );
+}
+
 export function ModelLab() {
   const { t } = useTranslation();
   const [state, setState] = useState<LabState>({ status: 'loading' });
@@ -239,6 +364,7 @@ export function ModelLab() {
                     {t(`labKind_${record.kind}`)} · {record.dataset_id} · {record.created_at}
                   </small>
                   <Scores values={record.metrics} />
+                  <ExperimentEvidence record={record} />
                 </div>
               ))}
             </div>

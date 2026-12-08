@@ -62,6 +62,8 @@ def summary_csv(rows) -> str:
         "snapshot_id",
         "state",
         "observations",
+        "simulated",
+        "simulated_observations",
         "eligible_seconds",
         "coverage",
         "completeness",
@@ -81,6 +83,7 @@ def summary_csv(rows) -> str:
     for item in rows:
         row = item.model_dump()
         row["observations"] = len(item.observations)
+        row["simulated_observations"] = len(item.simulated_observations)
         row["missing_indicators"] = " ".join(item.missing_indicators)
         row["srri_lower"], row["srri_upper"] = item.srri_bounds or (None, None)
         row["dqi_lower"], row["dqi_upper"] = item.dqi_bounds or (None, None)
@@ -184,7 +187,9 @@ def geographic_router(sessions: ProjectSessions) -> APIRouter:
         analytics = calculate(result)
         report = assess(analytics, options.configuration)
         gps = sessions.geography.gps(result.source.sha256) if options.method == "metadata" else None
-        point = check_association(options, site, network, gps)
+        point = check_association(
+            options, site, network, gps, simulated=sessions.geography.kind == "simulation"
+        )
         key = fingerprint([site.id, options.model_dump(mode="json"), point, report.id])[:32]
         observation = Observation(
             id=key,
@@ -197,7 +202,7 @@ def geographic_router(sessions: ProjectSessions) -> APIRouter:
             confirmed=options.confirmed,
             location_quality=(
                 options.method
-                if options.method in ("unknown", "approximate", "illustrative")
+                if options.method in ("unknown", "approximate", "illustrative", "simulated")
                 else "reviewed"
                 if options.confirmed
                 else "unverified"
@@ -229,7 +234,11 @@ def geographic_router(sessions: ProjectSessions) -> APIRouter:
         segment = next((row for row in net.segments if row.id == options.segment), None)
         if segment is None:
             raise KeyError(options.segment)
-        return aggregate(segment, sessions.geography.observations(site))
+        return aggregate(
+            segment,
+            sessions.geography.observations(site),
+            simulated=sessions.geography.kind == "simulation",
+        )
 
     @router.post("/compare")
     def comparisons(options: Pair):

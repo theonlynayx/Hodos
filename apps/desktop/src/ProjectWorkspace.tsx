@@ -9,10 +9,12 @@ import { AnalysisRequestError, readEngine } from './engine';
 import type { AnalysisJob } from './analysis-types';
 
 export type ProjectSite = { id: string; label: string; radius_m: number };
+export type ProjectKind = 'research' | 'benchmark' | 'simulation';
 export type ProjectState = {
   current: {
     id: string;
     path: string;
+    kind?: ProjectKind;
     metadata: { name: string; description: string };
     database_version: number;
     sites: ProjectSite[];
@@ -125,12 +127,14 @@ export function ProjectWorkspace({
   );
   const [path, setPath] = useState('');
   const [createFolder, setCreateFolder] = useState('');
+  const [kind, setKind] = useState<ProjectKind>('research');
   const [archivePath, setArchivePath] = useState('');
   const [includeEmbedded, setIncludeEmbedded] = useState(false);
   const [available, setAvailable] = useState<{ sites: ProjectSite[]; analyses: AnalysisJob[] }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [projectView, setProjectView] = useState<'overview' | 'management'>('overview');
   const siteId = current?.sites[0]?.id;
   const [siteOverview, setSiteOverview] = useState<OverviewGeography>();
 
@@ -188,7 +192,8 @@ export function ProjectWorkspace({
 
   function save(event: FormEvent) {
     event.preventDefault();
-    if (creating) return lifecycle('create', { name, description, parent: createFolder || null });
+    if (creating)
+      return lifecycle('create', { name, description, kind, parent: createFolder || null });
     void run(async (signal) => {
       onState(
         await projectRequest<ProjectState>('current/save', signal, body({ name, description })),
@@ -262,348 +267,392 @@ export function ProjectWorkspace({
           {t(message)}
         </p>
       )}
-      {current?.overview && (
-        <section className="panel project-overview">
-          <div className="panel-heading">
-            <h2>{current.metadata.name}</h2>
-            <button type="button" className="geo-action" onClick={onMap}>
-              {t('map')}
-            </button>
-          </div>
-          {current.metadata.description && <p className="muted">{current.metadata.description}</p>}
-          {siteOverview && !creating && <StudyOverviewMap data={siteOverview} />}
-          <dl className="analytics-metrics project-metrics">
-            <div>
-              <dt>{t('projectSites')}</dt>
-              <dd>{current.sites.length}</dd>
-            </div>
-            <div>
-              <dt>{t('media')}</dt>
-              <dd>{current.overview.media}</dd>
-            </div>
-            <div>
-              <dt>{t('projectCompleted')}</dt>
-              <dd>{current.analyses.filter((item) => item.status === 'completed').length}</dd>
-            </div>
-            <div>
-              <dt>{t('risk')}</dt>
-              <dd>{current.overview.evaluations}</dd>
-            </div>
-            <div>
-              <dt>{t('recommendations')}</dt>
-              <dd>{current.overview.recommendations}</dd>
-            </div>
-          </dl>
-          {current.analyses.length > 0 && (
-            <div className="project-progress">
-              <label htmlFor="project-analysis-progress">{t('projectAnalysisProgress')}</label>
-              <strong>
-                {current.analyses.filter((job) => job.status === 'completed').length} /{' '}
-                {current.analyses.length}
-              </strong>
-              <progress
-                id="project-analysis-progress"
-                value={current.analyses.filter(({ status }) => status === 'completed').length}
-                max={current.analyses.length}
-              />
-            </div>
-          )}
-        </section>
+      {current && !creating && (
+        <div className="project-view-tabs">
+          <ViewTabs
+            tabs={[
+              { value: 'overview', label: t('projectOverview') },
+              { value: 'management', label: t('projectManagement') },
+            ]}
+            value={projectView}
+            onChange={setProjectView}
+            label={t('project')}
+            panel="project-view"
+          />
+        </div>
       )}
-      <section className="panel project-metadata">
-        <h2>{t(creating ? 'projectCreate' : 'projectMetadata')}</h2>
-        <form className="analytics-controls" onSubmit={save}>
-          <label className="studio-field">
-            {t('projectName')}
-            <input
-              data-project-name
-              maxLength={160}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </label>
-          <label className="studio-field">
-            {t('projectDescription')}
-            <input
-              maxLength={2000}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-          {creating && (
-            <div className="studio-field">
-              <button
-                type="button"
-                className="geo-action"
-                disabled={busy}
-                onClick={() => pick('folder', 'create')}
-              >
-                {t('projectChooseLocation')}
-              </button>
-              <small>{createFolder || t('projectDefaultLocation')}</small>
-            </div>
-          )}
-          <button data-project-save type="submit" className="geo-action" disabled={busy}>
-            {t(creating ? 'projectCreate' : 'projectSave')}
-          </button>
-        </form>
-        {current && (
-          <>
-            <p data-project-path className="muted">
-              {current.path} · SQLite {current.database_version}
-            </p>
-            <div className="analytics-controls">
-              <button
-                type="button"
-                className="geo-action"
-                data-project-close
-                onClick={() => lifecycle('close')}
-                disabled={busy}
-              >
-                {t('projectClose')}
-              </button>
+      <div
+        id="project-view"
+        role={current && !creating ? 'tabpanel' : undefined}
+        aria-labelledby={current && !creating ? `project-view-${projectView}` : undefined}
+        className="project-view-content"
+      >
+        {current?.overview && !creating && projectView === 'overview' && (
+          <section className="panel project-overview">
+            <div className="panel-heading">
+              <h2>{current.metadata.name}</h2>
               <button type="button" className="geo-action" onClick={onMap}>
                 {t('map')}
               </button>
             </div>
-          </>
+            {current.metadata.description && (
+              <p className="muted">{current.metadata.description}</p>
+            )}
+            {siteOverview && <StudyOverviewMap data={siteOverview} />}
+            <dl className="analytics-metrics project-metrics">
+              <div>
+                <dt>{t('projectSites')}</dt>
+                <dd>{current.sites.length}</dd>
+              </div>
+              <div>
+                <dt>{t('media')}</dt>
+                <dd>{current.overview.media}</dd>
+              </div>
+              <div>
+                <dt>{t('projectCompleted')}</dt>
+                <dd>{current.analyses.filter((item) => item.status === 'completed').length}</dd>
+              </div>
+              <div>
+                <dt>{t('risk')}</dt>
+                <dd>{current.overview.evaluations}</dd>
+              </div>
+              <div>
+                <dt>{t('recommendations')}</dt>
+                <dd>{current.overview.recommendations}</dd>
+              </div>
+            </dl>
+            {current.analyses.length > 0 && (
+              <div className="project-progress">
+                <label htmlFor="project-analysis-progress">{t('projectAnalysisProgress')}</label>
+                <strong>
+                  {current.analyses.filter((job) => job.status === 'completed').length} /{' '}
+                  {current.analyses.length}
+                </strong>
+                <progress
+                  id="project-analysis-progress"
+                  value={current.analyses.filter(({ status }) => status === 'completed').length}
+                  max={current.analyses.length}
+                />
+              </div>
+            )}
+          </section>
         )}
-      </section>
-      <section className="panel project-open">
-        <h2>{t('projectOpen')}</h2>
-        <div className="analytics-controls">
-          <button
-            type="button"
-            className="geo-action"
-            disabled={busy}
-            onClick={() => pick('folder', 'open')}
-          >
-            {t('projectChooseFolder')}
-          </button>
-          <button
-            type="button"
-            className="geo-action"
-            disabled={busy}
-            onClick={() => pick('manifest', 'open')}
-          >
-            {t('projectChooseManifest')}
-          </button>
-        </div>
-        <details>
-          <summary>{t('projectManualPath')}</summary>
-          <form
-            className="analytics-controls"
-            onSubmit={(event) => {
-              event.preventDefault();
-              lifecycle('open', { path });
-            }}
-          >
-            <label className="studio-field">
-              {t('projectFilePath')}
-              <input
-                data-project-open-path
-                value={path}
-                onChange={(e) => setPath(e.target.value)}
-                required
-              />
-            </label>
-            <button data-project-open type="submit" className="geo-action" disabled={busy}>
-              {t('projectOpen')}
-            </button>
-          </form>
-        </details>
-      </section>
-      <section className="panel project-files">
-        <h2>{t('projectPortability')}</h2>
-        {current && (
-          <>
-            <label className="studio-check">
-              <input
-                type="checkbox"
-                checked={includeEmbedded}
-                onChange={(e) => setIncludeEmbedded(e.target.checked)}
-              />
-              {t('projectIncludeEmbedded')}
-            </label>
-            <div className="analytics-controls">
-              <button
-                data-project-archive
-                type="button"
-                className="geo-action"
-                onClick={() => archive(false)}
-                disabled={busy}
-              >
-                {t('projectArchive')}
-              </button>
-              <button
-                data-project-backup
-                type="button"
-                className="geo-action"
-                onClick={() => archive(true)}
-                disabled={busy}
-              >
-                {t('projectBackup')}
-              </button>
-              <button
-                data-project-duplicate
-                type="button"
-                className="geo-action"
-                onClick={() => lifecycle('duplicate', { include_embedded: includeEmbedded })}
-                disabled={busy}
-              >
-                {t('projectDuplicate')}
-              </button>
-            </div>
-          </>
-        )}
-        <button
-          type="button"
-          className="geo-action"
-          disabled={busy}
-          onClick={() => pick('archive', 'import')}
+        <section
+          className="panel project-metadata"
+          hidden={!creating && projectView !== 'management'}
         >
-          {t('projectBrowseArchive')}
-        </button>
-        <details>
-          <summary>{t('projectManualPath')}</summary>
-          <form
-            className="analytics-controls"
-            onSubmit={(event) => {
-              event.preventDefault();
-              lifecycle('import', { path: archivePath });
-            }}
-          >
+          <h2>{t(creating ? 'projectCreate' : 'projectMetadata')}</h2>
+          <form className="analytics-controls" onSubmit={save}>
+            {creating && (
+              <label className="studio-field">
+                {t('projectKind')}
+                <select
+                  value={kind}
+                  onChange={(event) => setKind(event.target.value as ProjectKind)}
+                >
+                  {(['research', 'benchmark', 'simulation'] as const).map((mode) => (
+                    <option key={mode} value={mode}>
+                      {t(`projectKind_${mode}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="studio-field">
-              {t('projectArchivePath')}
+              {t('projectName')}
               <input
-                data-project-archive-path
-                value={archivePath}
-                onChange={(e) => setArchivePath(e.target.value)}
+                data-project-name
+                maxLength={160}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
                 required
               />
             </label>
-            <button data-project-import type="submit" className="geo-action" disabled={busy}>
-              {t('projectImport')}
-            </button>
-            <label className="studio-file">
-              {t('projectBrowseArchive')}
+            <label className="studio-field">
+              {t('projectDescription')}
               <input
-                data-project-upload
-                type="file"
-                accept=".zip"
-                disabled={busy}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  if (!file) return;
-                  void run(async (signal) => {
-                    onState(
-                      await projectRequest<ProjectState>('lifecycle/upload', signal, {
-                        method: 'POST',
-                        body: file,
-                        headers: { 'Content-Type': 'application/zip' },
-                      }),
-                    );
-                    setMessage('projectUpdated');
-                  });
-                }}
+                maxLength={2000}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
               />
             </label>
-          </form>
-        </details>
-      </section>
-      {current && (
-        <section className="panel project-research">
-          <h2>{t('projectResearch')}</h2>
-          <div className="analytics-controls">
-            {['json', 'csv', 'md'].map((format) => (
-              <button
-                key={format}
-                data-project-report={format}
-                type="button"
-                className="geo-action"
-                disabled={busy}
-                onClick={() => report(format)}
-              >
-                {t('projectExport', { format: format.toUpperCase() })}
-              </button>
-            ))}
-          </div>
-          <details>
-            <summary>{t('projectReportDestination')}</summary>
-            <div className="analytics-controls">
-              {['json', 'csv', 'md'].map((format) => (
+            {creating && (
+              <div className="studio-field">
                 <button
-                  key={format}
                   type="button"
                   className="geo-action"
                   disabled={busy}
-                  onClick={() => reportToFolder(format)}
+                  onClick={() => pick('folder', 'create')}
                 >
-                  {t('projectExport', { format: format.toUpperCase() })}
+                  {t('projectChooseLocation')}
                 </button>
-              ))}
-            </div>
-          </details>
-          <h3>{t('projectSites')}</h3>
-          <ul>
-            {current.sites.map((site) => (
-              <li key={site.id}>
-                {site.label} · {site.radius_m} m
-              </li>
-            ))}
-          </ul>
-          <h3>{t('projectHistory')}</h3>
-          <ul className="project-list project-activity-list" data-project-history>
-            {[...current.analyses].reverse().map((job) => (
-              <li key={job.id}>
-                <button type="button" className="geo-action" onClick={() => onHistory(job.id)}>
-                  {sceneLabel(job, i18n.language)}
+                <small>{createFolder || t('projectDefaultLocation')}</small>
+              </div>
+            )}
+            <button data-project-save type="submit" className="geo-action" disabled={busy}>
+              {t(creating ? 'projectCreate' : 'projectSave')}
+            </button>
+          </form>
+          {current && (
+            <>
+              <p data-project-path className="muted">
+                {current.path} · SQLite {current.database_version}
+              </p>
+              <div className="analytics-controls">
+                <button
+                  type="button"
+                  className="geo-action"
+                  data-project-close
+                  onClick={() => lifecycle('close')}
+                  disabled={busy}
+                >
+                  {t('projectClose')}
                 </button>
-                <span>{t(`labState_${job.status}`, { defaultValue: job.status })}</span>
-              </li>
-            ))}
-          </ul>
-          {available && (available.sites.length > 0 || available.analyses.length > 0) && (
-            <details>
-              <summary>{t('projectReuse')}</summary>
-              <ul className="project-list">
-                {available.sites
-                  .filter((site) => !current.sites.some(({ id }) => id === site.id))
-                  .map((site) => (
-                    <li key={site.id}>
-                      <button
-                        className="geo-action"
-                        type="button"
-                        data-project-adopt-site={site.id}
-                        disabled={busy}
-                        onClick={() => adopt('site', site.id)}
-                      >
-                        {site.label}
-                      </button>
-                    </li>
-                  ))}
-                {available.analyses
-                  .filter((job) => !current.analyses.some(({ id }) => id === job.id))
-                  .map((job) => (
-                    <li key={job.id}>
-                      <button
-                        className="geo-action"
-                        type="button"
-                        data-project-adopt-analysis={job.id}
-                        disabled={busy}
-                        onClick={() => adopt('analysis', job.id)}
-                      >
-                        {sceneLabel(job, i18n.language)} · {job.model.id}
-                      </button>
-                    </li>
-                  ))}
-              </ul>
-            </details>
+                <button type="button" className="geo-action" onClick={onMap}>
+                  {t('map')}
+                </button>
+              </div>
+            </>
           )}
         </section>
-      )}
+        <section className="panel project-open" hidden={!creating && projectView !== 'management'}>
+          <h2>{t('projectOpen')}</h2>
+          <div className="analytics-controls">
+            <button
+              type="button"
+              className="geo-action"
+              disabled={busy}
+              onClick={() => pick('folder', 'open')}
+            >
+              {t('projectChooseFolder')}
+            </button>
+            <button
+              type="button"
+              className="geo-action"
+              disabled={busy}
+              onClick={() => pick('manifest', 'open')}
+            >
+              {t('projectChooseManifest')}
+            </button>
+          </div>
+          <details>
+            <summary>{t('projectManualPath')}</summary>
+            <form
+              className="analytics-controls"
+              onSubmit={(event) => {
+                event.preventDefault();
+                lifecycle('open', { path });
+              }}
+            >
+              <label className="studio-field">
+                {t('projectFilePath')}
+                <input
+                  data-project-open-path
+                  value={path}
+                  onChange={(e) => setPath(e.target.value)}
+                  required
+                />
+              </label>
+              <button data-project-open type="submit" className="geo-action" disabled={busy}>
+                {t('projectOpen')}
+              </button>
+            </form>
+          </details>
+        </section>
+        <section className="panel project-files" hidden={!creating && projectView !== 'management'}>
+          <h2>{t('projectPortability')}</h2>
+          {current && (
+            <>
+              <label className="studio-check">
+                <input
+                  type="checkbox"
+                  checked={includeEmbedded}
+                  onChange={(e) => setIncludeEmbedded(e.target.checked)}
+                />
+                {t('projectIncludeEmbedded')}
+              </label>
+              <div className="analytics-controls">
+                <button
+                  data-project-archive
+                  type="button"
+                  className="geo-action"
+                  onClick={() => archive(false)}
+                  disabled={busy}
+                >
+                  {t('projectArchive')}
+                </button>
+                <button
+                  data-project-backup
+                  type="button"
+                  className="geo-action"
+                  onClick={() => archive(true)}
+                  disabled={busy}
+                >
+                  {t('projectBackup')}
+                </button>
+                <button
+                  data-project-duplicate
+                  type="button"
+                  className="geo-action"
+                  onClick={() => lifecycle('duplicate', { include_embedded: includeEmbedded })}
+                  disabled={busy}
+                >
+                  {t('projectDuplicate')}
+                </button>
+              </div>
+            </>
+          )}
+          <button
+            type="button"
+            className="geo-action"
+            disabled={busy}
+            onClick={() => pick('archive', 'import')}
+          >
+            {t('projectBrowseArchive')}
+          </button>
+          <details>
+            <summary>{t('projectManualPath')}</summary>
+            <form
+              className="analytics-controls"
+              onSubmit={(event) => {
+                event.preventDefault();
+                lifecycle('import', { path: archivePath });
+              }}
+            >
+              <label className="studio-field">
+                {t('projectArchivePath')}
+                <input
+                  data-project-archive-path
+                  value={archivePath}
+                  onChange={(e) => setArchivePath(e.target.value)}
+                  required
+                />
+              </label>
+              <button data-project-import type="submit" className="geo-action" disabled={busy}>
+                {t('projectImport')}
+              </button>
+              <label className="studio-file">
+                {t('projectBrowseArchive')}
+                <input
+                  data-project-upload
+                  type="file"
+                  accept=".zip"
+                  disabled={busy}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (!file) return;
+                    void run(async (signal) => {
+                      onState(
+                        await projectRequest<ProjectState>('lifecycle/upload', signal, {
+                          method: 'POST',
+                          body: file,
+                          headers: { 'Content-Type': 'application/zip' },
+                        }),
+                      );
+                      setMessage('projectUpdated');
+                    });
+                  }}
+                />
+              </label>
+            </form>
+          </details>
+        </section>
+        {current && !creating && projectView === 'overview' && (
+          <section className="panel project-research">
+            <h2>{t('projectResearch')}</h2>
+            <details>
+              <summary>{t('projectExports')}</summary>
+              <div className="analytics-controls">
+                {['json', 'csv', 'md'].map((format) => (
+                  <button
+                    key={format}
+                    data-project-report={format}
+                    type="button"
+                    className="geo-action"
+                    disabled={busy}
+                    onClick={() => report(format)}
+                  >
+                    {t('projectExport', { format: format.toUpperCase() })}
+                  </button>
+                ))}
+              </div>
+              <details>
+                <summary>{t('projectReportDestination')}</summary>
+                <div className="analytics-controls">
+                  {['json', 'csv', 'md'].map((format) => (
+                    <button
+                      key={format}
+                      type="button"
+                      className="geo-action"
+                      disabled={busy}
+                      onClick={() => reportToFolder(format)}
+                    >
+                      {t('projectExport', { format: format.toUpperCase() })}
+                    </button>
+                  ))}
+                </div>
+              </details>
+            </details>
+            <h3>{t('projectSites')}</h3>
+            <ul>
+              {current.sites.map((site) => (
+                <li key={site.id}>
+                  {site.label} · {site.radius_m} m
+                </li>
+              ))}
+            </ul>
+            <h3>{t('projectHistory')}</h3>
+            <ul className="project-list project-activity-list" data-project-history>
+              {[...current.analyses].reverse().map((job) => (
+                <li key={job.id}>
+                  <button type="button" className="geo-action" onClick={() => onHistory(job.id)}>
+                    {sceneLabel(job, i18n.language)}
+                  </button>
+                  <span>{t(`labState_${job.status}`, { defaultValue: job.status })}</span>
+                </li>
+              ))}
+            </ul>
+            {available && (available.sites.length > 0 || available.analyses.length > 0) && (
+              <details>
+                <summary>{t('projectReuse')}</summary>
+                <ul className="project-list">
+                  {available.sites
+                    .filter((site) => !current.sites.some(({ id }) => id === site.id))
+                    .map((site) => (
+                      <li key={site.id}>
+                        <button
+                          className="geo-action"
+                          type="button"
+                          data-project-adopt-site={site.id}
+                          disabled={busy}
+                          onClick={() => adopt('site', site.id)}
+                        >
+                          {site.label}
+                        </button>
+                      </li>
+                    ))}
+                  {available.analyses
+                    .filter((job) => !current.analyses.some(({ id }) => id === job.id))
+                    .map((job) => (
+                      <li key={job.id}>
+                        <button
+                          className="geo-action"
+                          type="button"
+                          data-project-adopt-analysis={job.id}
+                          disabled={busy}
+                          onClick={() => adopt('analysis', job.id)}
+                        >
+                          {sceneLabel(job, i18n.language)} · {job.model.id}
+                        </button>
+                      </li>
+                    ))}
+                </ul>
+              </details>
+            )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }
@@ -1022,7 +1071,7 @@ export function MediaWorkspace({
             </button>
           )}
           <label className="studio-field">
-            {t('recentSort')}
+            {t('mediaSort')}
             <select value={sort} onChange={(event) => setSort(event.target.value)}>
               <option value="name">{t('mediaName')}</option>
               <option value="size">{t('mediaSize')}</option>
@@ -1156,7 +1205,7 @@ export function MediaWorkspace({
               onClick={() => setSelected(item.id)}
             >
               <MediaThumbnail item={item} />
-              <strong>{item.name}</strong>
+              <strong title={item.name}>{item.name}</strong>
             </button>
             <label className="studio-check">
               <input
@@ -1174,6 +1223,9 @@ export function MediaWorkspace({
               {t(`media_${item.state}`)} · {t(item.embedded ? 'projectEmbedded' : 'projectLinked')}{' '}
               · {mediaSize.format(item.size / 1_000_000)}
             </p>
+            {item.analysis_states?.includes('completed') && (
+              <small className="media-analysis-state">{t('labState_completed')}</small>
+            )}
           </section>
         ))}
       </div>

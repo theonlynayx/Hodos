@@ -22,7 +22,7 @@ from hodos.geo_assessment import Observation
 from hodos.geo_store import GeographyStore
 from hodos.geography import Network, Site
 from hodos.map_context import CONTEXT_RECORD, MapContext
-from hodos.project_schema import VERSION, ProjectError, database, install, migrate
+from hodos.project_schema import VERSION, ProjectError, ProjectKind, database, install, migrate
 from hodos.research import now, sha256, storage_guard
 
 KEY = re.compile(r"[0-9a-f]{32}")
@@ -39,6 +39,7 @@ class Manifest(BaseModel):
     id: Key
     created_at: str
     database: Literal["project.db"] = "project.db"
+    kind: ProjectKind = "research"
 
 
 class Metadata(BaseModel):
@@ -125,9 +126,9 @@ class Project:
         return project
 
     @classmethod
-    def create(cls, path: Path, metadata: Metadata):
+    def create(cls, path: Path, metadata: Metadata, kind: ProjectKind = "research"):
         path.mkdir(exist_ok=False)
-        manifest = Manifest(id=uuid4().hex, created_at=now())
+        manifest = Manifest(id=uuid4().hex, created_at=now(), kind=kind)
         project = cls(path, manifest)
         with project.connect() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -139,6 +140,7 @@ class Project:
                     ("id", manifest.id),
                     ("name", metadata.name),
                     ("description", metadata.description),
+                    ("kind", kind),
                 ),
             )
         with child(path, MANIFEST).open("x", encoding="utf-8") as marker:
@@ -350,13 +352,17 @@ class Project:
         records = self.media(row[0]) if row else []
         return records[0] if records else None
 
-    def analysis_media_names(self) -> dict[str, str]:
+    def analysis_media_links(self) -> dict[str, tuple[str, str]]:
         with self.connect(True) as db:
-            return dict(
-                db.execute(
-                    "SELECT a.id,m.name FROM analyses AS a JOIN media AS m ON m.id=a.media_id"
+            return {
+                key: (name, media_id)
+                for key, name, media_id in db.execute(
+                    "SELECT a.id,m.name,m.id FROM analyses AS a JOIN media AS m ON m.id=a.media_id"
                 )
-            )
+            }
+
+    def analysis_media_names(self) -> dict[str, str]:
+        return {key: name for key, (name, _) in self.analysis_media_links().items()}
 
     def result_entries(self):
         with self.connect(True) as db:
@@ -437,6 +443,8 @@ class Project:
         assessment: Assessment | None = None,
         observation: Observation | None = None,
     ):
+        if observation:
+            self.check_observation_mode(observation)
         with self.connect() as db:
             self.persist_products(db, analytics, assessment)
             if observation:
@@ -579,14 +587,31 @@ class Project:
                     ):
                         raise ProjectError("project_integrity")
 
-                verify_recommendations(db, self.manifest.id, self.validate_geography(db))
+                saved_kind = db.execute("SELECT value FROM metadata WHERE key='kind'").fetchone()
+                if (saved_kind[0] if saved_kind else "research") != self.manifest.kind:
+                    raise ProjectError("project_integrity")
+                verify_recommendations(
+                    db,
+                    self.manifest.id,
+                    self.validate_geography(db),
+                    simulated=self.manifest.kind == "simulation",
+                )
         except (OSError, sqlite3.Error, KeyError, ValueError) as exc:
             if isinstance(exc, ProjectError):
                 raise
             raise ProjectError("project_integrity") from exc
 
-    @staticmethod
-    def validate_geography(db: sqlite3.Connection):
+    def check_observation_mode(self, observation: Observation):
+        simulated = self.manifest.kind == "simulation"
+        if (
+            observation.method == "simulated"
+            and not simulated
+            or simulated
+            and observation.method in {"manual", "metadata"}
+        ):
+            raise ProjectError("simulation_observation")
+
+    def validate_geography(self, db: sqlite3.Connection):
         sites = {}
         networks = {}
         for key, payload in db.execute("SELECT id,payload FROM records WHERE kind='site'"):
@@ -613,6 +638,7 @@ class Project:
             "SELECT id,parent,payload FROM records WHERE kind='observation'"
         ):
             observation = Observation.model_validate_json(payload)
+            self.check_observation_mode(observation)
             assessment = db.execute(
                 "SELECT payload FROM assessments WHERE id=?", (observation.assessment.id,)
             ).fetchone()
@@ -688,7 +714,7 @@ class ProjectSessions:
         if project is not None:
             project.verify()
             queue = AnalysisJobs(self.root, project)
-            geo = GeographyStore(self.root, project.db)
+            geo = GeographyStore(self.root, project.db, kind=project.manifest.kind)
         else:
             queue = AnalysisJobs(self.root)
             geo = GeographyStore(self.root)
@@ -726,7 +752,9 @@ class ProjectSessions:
                 else:
                     db.execute("DELETE FROM active WHERE key=1")
 
-    def create(self, metadata: Metadata, parent: Path | None = None):
+    def create(
+        self, metadata: Metadata, parent: Path | None = None, kind: ProjectKind = "research"
+    ):
         with self.lock:
             self.ensure_idle()
             base = parent if parent is not None else self.base
@@ -734,7 +762,7 @@ class ProjectSessions:
                 raise ProjectError("project_path")
             storage_guard(base)
             folder = f"Hodos-{uuid4().hex[:12]}" if parent is not None else uuid4().hex
-            project = Project.create(child(base, folder), metadata)
+            project = Project.create(child(base, folder), metadata, kind)
             self.activate(project)
             return project
 
@@ -765,6 +793,12 @@ class ProjectSessions:
             "ORDER BY pinned DESC, opened DESC LIMIT 100"
         ):
             file = Path(path) / MANIFEST
+            demo_root = self.root / "artifacts" / "v012-redesign"
+            if file.is_relative_to(demo_root) and any(
+                part.startswith(("native-", "reference-fixture-", "batch-verification-"))
+                for part in file.relative_to(demo_root).parts[:-1]
+            ):
+                continue
             canonical = os.path.normcase(path)
             if canonical in seen:
                 continue
@@ -795,8 +829,15 @@ class ProjectSessions:
     def list_analyses(self):
         with self.lock:
             jobs = self.jobs.listing()
-            names = self.project.analysis_media_names() if self.project else {}
-            return [job.model_dump() | {"media_name": names.get(job.id)} for job in jobs]
+            links = self.project.analysis_media_links() if self.project else {}
+            return [
+                job.model_dump()
+                | {
+                    "media_name": links.get(job.id, (None, None))[0],
+                    "media_id": links.get(job.id, (None, None))[1],
+                }
+                for job in jobs
+            ]
 
     def state(self):
         with self.lock:
@@ -809,6 +850,7 @@ class ProjectSessions:
                     "id": project.manifest.id,
                     "path": str(project.path),
                     "metadata": project.metadata(),
+                    "kind": project.manifest.kind,
                     "database_version": VERSION,
                     "sites": self.geography.sites(),
                     "overview": project.overview(),

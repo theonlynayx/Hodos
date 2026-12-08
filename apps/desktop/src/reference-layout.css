@@ -21,6 +21,91 @@
 .desktop {
   grid-template-columns: clamp(188px, 14vw, 224px) minmax(0, 1fr);
 }
+.shell-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.project-kind,
+.simulation-notice {
+  color: light-dark(#583a89, #e0d0ff);
+  background: light-dark(#efe5fb, #30274c);
+  border: 1px solid light-dark(#ab8bc4, #665187);
+  border-radius: 7px;
+}
+.project-kind {
+  padding: 3px 7px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.simulation-notice {
+  margin-block: 0 8px;
+  padding: 6px 10px;
+}
+.desktop :where(button, input, select, summary):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.desktop {
+  scrollbar-color: var(--line) var(--panel-inset);
+  scrollbar-width: thin;
+}
+.desktop :where(input, select, button, textarea) {
+  max-width: 100%;
+}
+.workspace .hero .hero-mark img {
+  width: clamp(35px, 4vw, 54px);
+}
+.workspace .hero {
+  padding: 12px 16px;
+}
+.workspace .hero h1 {
+  font-size: clamp(21px, 2vw, 30px);
+}
+.home-status .hero-image {
+  width: 100%;
+}
+.home-status .hero-image img {
+  height: clamp(92px, 13vh, 145px);
+}
+.media-workspace .media-card .media-select {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.media-workspace .media-card .media-select strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recommendation-evidence-thumb {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 6px 0;
+  min-width: 0;
+}
+.recommendation-evidence-thumb .media-thumbnail {
+  width: 72px;
+  height: 44px;
+  flex: none;
+}
+.recommendation-evidence-thumb > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.geo-toolbar .map-layer-manager {
+  align-self: center;
+  min-width: 105px;
+}
+[data-page='map'] .geo-road-list .timeline-scroll {
+  max-height: 210px;
+  overflow: auto;
+}
+[data-page='map'] .geo-map-panel {
+  min-width: 0;
+}
 .sidebar {
   color: var(--text);
 }
@@ -480,7 +565,7 @@
   font-weight: 700;
 }
 
-.project-dashboard,
+.project-view-content,
 .risk-workspace,
 .recommendation-layout,
 .analytics-dashboard {
@@ -488,19 +573,18 @@
   align-items: start;
   gap: 12px;
 }
-.project-dashboard {
+.project-view-content {
   grid-template-columns: minmax(0, 1.9fr) minmax(240px, 1fr);
 }
-.project-dashboard > :is([role='alert'], [role='status']),
-.project-dashboard:not(:has(.project-overview)) > .project-metadata {
-  grid-column: 1 / -1;
+.project-view-tabs {
+  margin-bottom: 12px;
+}
+.project-view-content [hidden] {
+  display: none;
 }
 .project-research {
   grid-column: 2;
   grid-row: 1;
-}
-.project-dashboard:has(> :is([role='alert'], [role='status'])) .project-research {
-  grid-row: auto;
 }
 .project-metrics > div,
 .lab-inventory > div {
@@ -628,6 +712,43 @@
 }
 .recommendation-map .geo-map {
   height: clamp(295px, 45vh, 560px);
+}
+.analytics-photo {
+  grid-column: 1 / 3;
+}
+.analytics-photo-view {
+  position: relative;
+  width: fit-content;
+  margin: 0 auto;
+}
+.analytics-photo-view img {
+  display: block;
+  max-width: 100%;
+  max-height: 46vh;
+}
+.analytics-workspace .analytics-photo-view svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+.analytics-photo-view rect {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+.risk-score-readout {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.risk-score-readout > strong {
+  font-size: clamp(22px, 2.4vw, 34px);
+  color: var(--accent);
+}
+[data-risk-summary] .risk-score-readout > strong {
+  color: var(--warning);
 }
 .recommendation-layout .recommendation-groups {
   padding-inline-start: 0;
@@ -850,13 +971,13 @@
   .hero-image {
     flex-basis: 100%;
   }
-  .project-dashboard,
+  .project-view-content,
   .risk-workspace,
   .analytics-dashboard,
   .recommendation-layout {
     grid-template-columns: minmax(0, 1fr);
   }
-  .project-dashboard > *,
+  .project-view-content > *,
   .analytics-dashboard > *,
   .recommendation-layout > :is(.recommendation-map, [data-rec-site-report]) {
     grid-column: 1 / -1;
@@ -920,4 +1041,19 @@
   .settings-nav input {
     grid-column: 1 / -1;
   }
+}
+.lab-curve {
+  margin: 0.75rem 0;
+  max-width: 36rem;
+}
+
+.lab-curve svg {
+  display: block;
+  width: 100%;
+  font-size: 11px;
+}
+
+.lab-confusion [data-diagonal='true'] {
+  color: var(--accent);
+  font-weight: 700;
 }

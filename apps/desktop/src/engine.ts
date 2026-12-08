@@ -74,6 +74,11 @@ export interface ModelLabSummary {
     dataset_id: string;
     created_at: string;
     metrics: ResearchMetrics;
+    limitations?: string[];
+    training?: Record<string, Array<[number, number]>>;
+    per_class?: Record<string, Record<string, number>>;
+    class_order?: string[];
+    confusion_matrix?: number[][];
   }>;
 }
 

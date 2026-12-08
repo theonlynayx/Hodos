@@ -34,6 +34,8 @@ type Props = {
   layer: Layer;
   selected: string;
   choosing: boolean;
+  simulated?: boolean;
+  recommendationMarkers?: boolean;
   onPoint?: (point: Position) => void;
   onSegment: (key: string) => void;
   onObservation?: (key: string) => void;
@@ -71,6 +73,7 @@ const palette = {
   lower: '#7fa9bd',
   upper: '#26326e',
   selected: '#f3a448',
+  simulated: '#ac92ff',
 };
 
 export function roadColor(layer: Layer, row: Record<string, unknown>) {
@@ -81,11 +84,24 @@ export function roadColor(layer: Layer, row: Record<string, unknown>) {
     return available > (layer === 'srri' || layer === 'dqi' ? 50 : 0.5)
       ? palette.upper
       : palette.lower;
-  if (row.state === 'partial' || row.state === 'complete') return palette.incomplete;
+  if (row.state === 'partial' || row.state === 'complete')
+    return (row.assessment as { simulated?: boolean } | undefined)?.simulated
+      ? palette.simulated
+      : palette.incomplete;
   return palette.missing;
 }
 
-function MapLegend({ layer, context }: { layer: Layer; context: boolean }) {
+function MapLegend({
+  layer,
+  context,
+  simulated,
+  recommendationMarkers,
+}: {
+  layer: Layer;
+  context: boolean;
+  simulated?: boolean;
+  recommendationMarkers?: boolean;
+}) {
   const { t } = useTranslation();
   const values =
     layer === 'unobserved'
@@ -109,6 +125,26 @@ function MapLegend({ layer, context }: { layer: Layer; context: boolean }) {
     <div className="map-legend" aria-label={t('geoLegendTitle')}>
       <strong>{t(`geoLayer_${layer}`)}</strong>
       <ul>
+        {recommendationMarkers && (
+          <li>
+            <span
+              className="legend-point"
+              style={{ backgroundColor: palette.selected }}
+              aria-hidden="true"
+            />
+            {t('recommendations')}
+          </li>
+        )}
+        {simulated && (
+          <li>
+            <span
+              className="legend-point"
+              style={{ backgroundColor: palette.simulated }}
+              aria-hidden="true"
+            />
+            {t('geoMethod_simulated')}
+          </li>
+        )}
         {[...values, ['geoLegendSelected', palette.selected]].map(([label, color]) => (
           <li key={label}>
             <span className="legend-line" style={{ backgroundColor: color }} aria-hidden="true" />
@@ -306,8 +342,17 @@ export function StudyMap(props: Props) {
               source: 'roads',
               filter: kind('observation'),
               paint: {
-                'circle-radius': 6,
-                'circle-color': ['case', ['==', ['get', 'confirmed'], true], '#4556a0', '#b77638'],
+                'circle-radius': ['case', ['==', ['get', 'method'], 'simulated'], 7, 6],
+                'circle-color': [
+                  'case',
+                  ['==', ['get', 'method'], 'recommendation'],
+                  palette.selected,
+                  ['==', ['get', 'method'], 'simulated'],
+                  palette.simulated,
+                  ['==', ['get', 'confirmed'], true],
+                  '#4556a0',
+                  '#b77638',
+                ],
                 'circle-stroke-width': 2,
                 'circle-stroke-color': '#fff',
               },
@@ -331,12 +376,13 @@ export function StudyMap(props: Props) {
           return;
         }
         const hit = current.queryRenderedFeatures(event.point, { layers: ['observation'] })[0];
-        if (hit?.id && state.current.onObservation) {
-          state.current.onObservation(String(hit.id));
+        const observationId = hit?.properties.observation_id ?? hit?.id;
+        if (observationId && state.current.onObservation) {
+          state.current.onObservation(String(observationId));
           return;
         }
         const found = current.queryRenderedFeatures(event.point, { layers: ['road-outline'] })[0];
-        if (found) state.current.onSegment(String(found.id ?? found.properties.segment_id));
+        if (found) state.current.onSegment(String(found.properties.segment_id ?? found.id));
       });
     } catch {
       setFallback(true);
@@ -480,9 +526,13 @@ export function StudyMap(props: Props) {
                       ? '#24465e'
                       : properties.kind === 'crossing'
                         ? '#674e93'
-                        : properties.confirmed
-                          ? '#4556a0'
-                          : '#b77638'
+                        : properties.method === 'recommendation'
+                          ? palette.selected
+                          : properties.method === 'simulated'
+                            ? palette.simulated
+                            : properties.confirmed
+                              ? '#4556a0'
+                              : '#b77638'
                   }
                   stroke="white"
                   strokeWidth={2}
@@ -521,7 +571,12 @@ export function StudyMap(props: Props) {
       >
         © OpenStreetMap contributors · ODbL
       </a>
-      <MapLegend layer={props.layer} context={Boolean(props.context)} />
+      <MapLegend
+        layer={props.layer}
+        context={Boolean(props.context)}
+        simulated={props.simulated}
+        recommendationMarkers={props.recommendationMarkers}
+      />
     </section>
   );
 }

@@ -39,6 +39,7 @@ from hodos.geography import (
     segment_network,
 )
 from hodos.map_context import CONTEXT_RECORD, MapContext, build_context, context_query
+from hodos.project_schema import ProjectKind
 from hodos.research import now, storage_guard, write_json
 
 OVERPASS = "https://maps.vk.com/osm/tools/overpass/api/interpreter"
@@ -165,10 +166,13 @@ def photo_location(source: bytes | Path) -> Coordinate | None:
 
 
 class GeographyStore:
-    def __init__(self, root: Path, database_path: Path | None = None):
+    def __init__(
+        self, root: Path, database_path: Path | None = None, *, kind: ProjectKind = "research"
+    ):
         self.root = root
         self.base = root / "artifacts/geography"
         self.path = database_path or self.base / "geography.sqlite"
+        self.kind = kind
         self.base.mkdir(parents=True, exist_ok=True)
         self.provider_lock = Lock()
         self.provider_not_before: dict[str, float] = {}
@@ -463,7 +467,10 @@ class GeographyStore:
         for observation in observations:
             for segment_id in observation.segment_ids:
                 by_segment.setdefault(segment_id, []).append(observation)
-        results = [aggregate(segment, by_segment.get(segment.id, [])) for segment in segments]
+        results = [
+            aggregate(segment, by_segment.get(segment.id, []), simulated=self.kind == "simulation")
+            for segment in segments
+        ]
         base = [
             feature(
                 "Point",
@@ -537,9 +544,11 @@ class GeographyStore:
                 observation.point,
                 {
                     "kind": "observation",
+                    "observation_id": observation.id,
                     "method": observation.method,
                     "confirmed": observation.confirmed,
                     "analysis_id": observation.assessment.source_analysis_id,
+                    "media_id": observation.source_sha256[:32],
                     "captured_at": observation.captured_at.isoformat()
                     if observation.captured_at
                     else None,
@@ -557,6 +566,8 @@ class GeographyStore:
             "methodology": METHOD,
             "site_id": site.id,
             "metric_crs": site.metric_crs,
+            "project_kind": self.kind,
+            "simulated": self.kind == "simulation",
         }
         if (site.candidate and site.candidate.osm_ref) or "openstreetmap.org" in site.source:
             metadata.update(attribution=CREDIT, license=OSM_LICENSE)
@@ -565,6 +576,7 @@ class GeographyStore:
                 attribution=network.attribution, license=network.license, snapshot_id=network.id
             )
         return {
+            "project_kind": self.kind,
             "site": site,
             "network": network.model_dump(exclude={"segments", "crossings"}) if network else None,
             "crossings": network.crossings if network else [],

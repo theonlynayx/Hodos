@@ -138,6 +138,7 @@ def main() -> None:
                 "Camera-specific image-plane geometry and experimental assessments. "
                 "This project is separate from the Jinju geographic study.",
             ),
+            "benchmark",
         )
     )
     manifests = [

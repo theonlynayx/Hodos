@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from hodos.assessment import Assessment, AssessmentConfig
 from hodos.geography import (
@@ -18,7 +18,9 @@ from hodos.geography import (
 )
 
 type Key = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
-type ObservationMethod = Literal["manual", "metadata", "approximate", "unknown", "illustrative"]
+type ObservationMethod = Literal[
+    "manual", "metadata", "approximate", "unknown", "illustrative", "simulated"
+]
 type SegmentState = Literal["complete", "partial", "incomparable", "unobserved"]
 
 
@@ -47,7 +49,9 @@ class Observation(BaseModel):
     point: Coordinate | None
     reference: str
     confirmed: bool
-    location_quality: Literal["reviewed", "unverified", "approximate", "unknown", "illustrative"]
+    location_quality: Literal[
+        "reviewed", "unverified", "approximate", "unknown", "illustrative", "simulated"
+    ]
     context: str | None
     captured_at: AwareDatetime | None
     recorded_at: str
@@ -56,6 +60,22 @@ class Observation(BaseModel):
     class_scope: list[int] | None = None
     sample_hz: float | int | None = None
     assessment: Assessment
+
+    @model_validator(mode="after")
+    def simulation_consistency(self):
+        if self.method == "simulated":
+            if (
+                self.confirmed
+                or self.captured_at
+                or not self.snapshot_id
+                or len(self.segment_ids) != 1
+                or self.point is None
+                or self.location_quality != "simulated"
+            ):
+                raise ValueError("simulation_observation")
+        elif self.location_quality == "simulated":
+            raise ValueError("simulation_observation")
+        return self
 
 
 class PooledMetric(BaseModel):
@@ -74,6 +94,8 @@ class SegmentAssessment(BaseModel):
     state: SegmentState
     observations: list[str]
     illustrative_observations: list[str]
+    simulated_observations: list[str] = Field(default_factory=list)
+    simulated: bool = False
     source_analyses: list[str]
     source_media_hashes: list[str]
     excluded_observations: list[str]
@@ -104,7 +126,12 @@ class Comparison(BaseModel):
 
 
 def check_association(
-    options: AssociationInput, site: Site, network: Network | None, gps: Coordinate | None
+    options: AssociationInput,
+    site: Site,
+    network: Network | None,
+    gps: Coordinate | None,
+    *,
+    simulated: bool = False,
 ):
     from shapely.geometry import Point
 
@@ -112,6 +139,18 @@ def check_association(
 
     segment_ids = options.segment_ids
     method = options.method
+    if (
+        method == "simulated"
+        and (
+            not simulated
+            or options.confirmed
+            or options.captured_at is not None
+            or len(segment_ids) != 1
+        )
+        or simulated
+        and method in {"manual", "metadata"}
+    ):
+        raise GeographicError("simulation_observation")
     if len(set(segment_ids)) != len(segment_ids):
         raise GeographicError("duplicate_segment")
     if network and options.snapshot_id != network.id:
@@ -221,14 +260,20 @@ def conflicting_intervals(observations: list[Observation]) -> bool:
     return False
 
 
-def aggregate(segment: Segment, all_observations: list[Observation]) -> SegmentAssessment:
+def aggregate(
+    segment: Segment, all_observations: list[Observation], *, simulated: bool = False
+) -> SegmentAssessment:
     related = [
         row
         for row in all_observations
         if row.snapshot_id == segment.snapshot_id and segment.id in row.segment_ids
     ]
     illustrative = [row.id for row in related if row.method == "illustrative"]
-    eligible = [row for row in related if row.confirmed and row.method in {"manual", "metadata"}]
+    eligible = (
+        [row for row in related if row.method == "simulated"]
+        if simulated
+        else [row for row in related if row.confirmed and row.method in {"manual", "metadata"}]
+    )
     by_media = {}
     duplicates = []
     for row in sorted(eligible, key=lambda row: (row.recorded_at, row.id), reverse=True):
@@ -241,18 +286,22 @@ def aggregate(segment: Segment, all_observations: list[Observation]) -> SegmentA
     signatures = {comparable_signature(row) for row in observations}
     reasons = []
     if not observations:
-        reasons.append("no_confirmed_observation")
-    elif len(signatures) != 1:
+        reasons.append("no_simulated_observation" if simulated else "no_confirmed_observation")
+    elif not simulated and len(signatures) != 1:
         reasons.append("different_method_context_or_models")
-    if len(observations) > 1 and (
-        any(not row.context for row in observations) or conflicting_intervals(observations)
+    if (
+        not simulated
+        and len(observations) > 1
+        and (any(not row.context for row in observations) or conflicting_intervals(observations))
     ):
         reasons.append("overlap_or_time_unknown")
     measures = {
         "segment_id": segment.id,
         "snapshot_id": segment.snapshot_id,
         "site_id": segment.site_id,
-        "observations": [row.id for row in observations],
+        "observations": [] if simulated else [row.id for row in observations],
+        "simulated_observations": [row.id for row in observations] if simulated else [],
+        "simulated": simulated,
         "illustrative_observations": illustrative,
         "source_analyses": [row.assessment.source_analysis_id for row in observations],
         "source_media_hashes": [row.source_sha256 for row in observations],
@@ -303,12 +352,12 @@ def aggregate(segment: Segment, all_observations: list[Observation]) -> SegmentA
             "dqi": assessments[0].dqi.value if dqi_bounds[0] == dqi_bounds[1] else None,
             "srri_bounds": srri_bounds,
             "dqi_bounds": dqi_bounds,
-            "eligible_seconds": seconds,
-            "coverage": min(1, seconds / span) if span else None,
+            "eligible_seconds": None if simulated else seconds,
+            "coverage": min(1, seconds / span) if span and not simulated else None,
             "indicator_coverage": per_indicator,
             "completeness": min(a.srri.available_weight for a in assessments),
-            "pooled": pool_compatible(observations),
-            "cohort": next(iter(signatures)) if comparable else None,
+            "pooled": {} if simulated else pool_compatible(observations),
+            "cohort": next(iter(signatures)) if comparable and not simulated else None,
         }
     )
 

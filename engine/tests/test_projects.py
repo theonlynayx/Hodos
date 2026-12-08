@@ -23,8 +23,9 @@ from hodos.api.app import create_app
 from hodos.assessment import Assessment, AssessmentConfig, assess
 from hodos.core.config import EngineSettings
 from hodos.detection_types import JobView, Progress
-from hodos.geo_assessment import Observation
+from hodos.geo_assessment import AssociationInput, Observation, check_association
 from hodos.geo_store import GeographyStore
+from hodos.geography import GeographicError
 from hodos.media_previews import thumbnail
 from hodos.project_archive import restore_archive, write_archive
 from hodos.project_reports import export_report
@@ -40,6 +41,87 @@ CHECKSUM = sha256(CONTENT).hexdigest()
 
 def new_project(path):
     return Project.create(path, Metadata(name=PROJECT_NAME))
+
+
+def test_simulation_mode_survives_restore_and_cannot_supply_research_evidence(tmp_path):
+    project = Project.create(tmp_path / "simulation", Metadata(name=PROJECT_NAME), "simulation")
+    research = new_project(tmp_path / "research")
+    result = result_fixture()
+    queue, artifact = write_job(project, result)
+    queue.change(
+        KEY,
+        {"running"},
+        status="completed",
+        result_available=True,
+        evidence=(result, sha256(artifact.read_bytes()).hexdigest()),
+    )
+    geo = GeographyStore(tmp_path, project.db, kind=project.manifest.kind)
+    site = geo.new_site(options())
+    network = network_for(site)
+    geo.put("network", network.id, site.id, network)
+    first, second = network.segments[:2]
+    request = AssociationInput(
+        analysis_id=KEY,
+        method="simulated",
+        point=site.coordinates,
+        snapshot_id=network.id,
+        segment_ids=[first.id],
+        reference="test fixture",
+    )
+    with pytest.raises(GeographicError, match="simulation_observation"):
+        check_association(request, site, network, None)
+    with pytest.raises(GeographicError, match="simulation_observation"):
+        check_association(
+            request.model_copy(update={"confirmed": True}), site, network, None, simulated=True
+        )
+    with pytest.raises(GeographicError, match="simulation_observation"):
+        check_association(
+            request.model_copy(update={"method": "manual", "confirmed": True}),
+            site,
+            network,
+            None,
+            simulated=True,
+        )
+    point = check_association(request, site, network, None, simulated=True)
+    data = example().model_copy(update={"source_analysis_id": KEY, "source": result.source})
+    assessment = assess(data, AssessmentConfig())
+    observation = Observation(
+        id="b" * 32,
+        method="simulated",
+        point=point,
+        site_id=site.id,
+        snapshot_id=network.id,
+        segment_ids=[first.id],
+        reference="test fixture",
+        confirmed=False,
+        location_quality="simulated",
+        context=None,
+        captured_at=None,
+        recorded_at=STAMP,
+        source_sha256=CHECKSUM,
+        assessment=assessment,
+    )
+    with pytest.raises(ProjectError, match="simulation_observation"):
+        research.save_products(data, assessment, observation)
+    project.save_products(data, assessment, observation)
+    territory = assess_site(project, geo, site.id, network.id)
+    assert territory["coverage"]["observed"] == 0 and territory["coverage"]["simulated"] == 1
+    assert territory["geography"]["simulated"]
+    rows = {row.segment_id: row for row in territory["segments"]}
+    assert rows[first.id].simulated_observations == [observation.id]
+    assert not rows[first.id].observations and not rows[first.id].pooled
+    assert rows[second.id].srri_bounds is None
+    assert all(
+        row.simulated and "simulation_only" in row.limitations
+        for row in territory["recommendations"]
+    )
+    restored = restore_archive(write_archive(project), tmp_path, duplicate=True)
+    restored.verify()
+    assert restored.manifest.kind == "simulation" and restored.manifest.id != project.manifest.id
+    restored_geo = GeographyStore(tmp_path, restored.db, kind=restored.manifest.kind)
+    report = json.loads(export_report(restored, restored_geo, "json")[0])
+    assert report["project"]["kind"] == "simulation"
+    assert report["sites"][0]["observations"][0]["confirmed"] is False
 
 
 def result_fixture():

@@ -204,12 +204,22 @@ export function RiskWorkspace({
     : 0;
   function summary(score: Score) {
     return (
-      <p>
-        <strong>{state(score.state)}</strong> ·{' '}
-        {score.value === null ? t('riskIncompleteScore') : `${number(score.value)} / 100`} ·{' '}
-        {t('riskAvailableWeight')} {number(score.available_weight * 100)} % · {t('riskBounds')}{' '}
-        {number(score.lower)}–{number(score.upper)}
-      </p>
+      <div className="risk-score-readout">
+        <strong>
+          {score.state === 'unavailable'
+            ? t('analyticsUnavailable')
+            : score.value === null
+              ? `${number(score.lower)}–${number(score.upper)}`
+              : `${number(score.value)} / 100`}
+        </strong>
+        <span>
+          {state(score.state)} · {t('riskAvailableWeight')} {number(score.available_weight * 100)} %
+        </span>
+        <span>
+          {t('riskBounds')} {number(score.lower)}–{number(score.upper)}
+        </span>
+        {score.value === null && <span>{t('riskIncompleteScore')}</span>}
+      </div>
     );
   }
 

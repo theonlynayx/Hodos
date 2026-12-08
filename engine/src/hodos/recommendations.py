@@ -48,6 +48,7 @@ class Recommendation(BaseModel):
     limitations: tuple[str, ...] = LIMITS
     missing: list[str]
     action: str
+    simulated: bool = False
 
 
 def identity(project_id: str, item: Recommendation | dict) -> str:
@@ -88,9 +89,11 @@ def evaluate_segment(
     segment: Segment,
     observations: list[Observation],
 ) -> tuple[SegmentAssessment, list[Recommendation]]:
-    coverage = aggregate(segment, observations)
+    coverage = aggregate(segment, observations, simulated=project.manifest.kind == "simulation")
     by_id = {row.id: row for row in observations}
-    supported = [by_id[key] for key in sorted(coverage.observations)]
+    supported = [
+        by_id[key] for key in sorted(coverage.observations + coverage.simulated_observations)
+    ]
     evidence = []
     for observation in supported:
         report = observation.assessment
@@ -154,7 +157,12 @@ def evaluate_segment(
             },
             missing=sorted(set(coverage.missing_indicators + coverage.reasons)),
             action=f"{rule}_action",
+            simulated=coverage.simulated,
         )
+        if coverage.simulated:
+            payload["limitations"] = [*LIMITS, "simulation_only"]
+            if payload["state"] == "supported_candidate":
+                payload["state"] = "uncertain_candidate"
         payload["id"] = identity(project.manifest.id, payload)
         records.append(Recommendation.model_validate(payload))
 
@@ -264,6 +272,7 @@ def assess_site(project: Project, store: GeographyStore, site_id: str, snapshot_
                         "srri_bounds": coverage.srri_bounds,
                         "missing_indicators": coverage.missing_indicators,
                         "reasons": coverage.reasons,
+                        "simulated": coverage.simulated,
                         "recommendation_ids": [row.id for row in rows],
                         "recommendation_rules": [row.rule for row in rows],
                     },
@@ -277,6 +286,8 @@ def assess_site(project: Project, store: GeographyStore, site_id: str, snapshot_
         "schema_version": 1,
         "version": VERSION,
         "project_id": project.manifest.id,
+        "project_kind": project.manifest.kind,
+        "simulated": project.manifest.kind == "simulation",
         "site_id": site.id,
         "snapshot_id": network.id,
         "evaluated_at": timestamp,
@@ -289,11 +300,18 @@ def assess_site(project: Project, store: GeographyStore, site_id: str, snapshot_
         "coverage": {
             "total": len(assessments),
             "observed": sum(bool(row.observations) for row in assessments),
-            "unobserved": sum(not row.observations for row in assessments),
+            "unobserved": sum(
+                not row.observations and not row.simulated_observations for row in assessments
+            ),
             "complete": sum(row.state == "complete" for row in assessments),
             "partial": sum(row.state == "partial" for row in assessments),
             "unavailable": sum(row.srri_bounds is None for row in assessments),
-        },
+        }
+        | (
+            {"simulated": sum(bool(row.simulated_observations) for row in assessments)}
+            if project.manifest.kind == "simulation"
+            else {}
+        ),
         "groups": [
             {"category": category, "rule": rule, "state": state, "segment_ids": segment_ids}
             for (category, rule, state), segment_ids in sorted(groups.items())
@@ -310,15 +328,23 @@ def assess_site(project: Project, store: GeographyStore, site_id: str, snapshot_
             source_sha256=network.raw_sha256,
             attribution=network.attribution,
             license=network.license,
+            project_kind=project.manifest.kind,
+            simulated=project.manifest.kind == "simulation",
         ),
     }
 
 
-def verify_recommendations(db, project_id: str, networks: dict):
+def verify_recommendations(db, project_id: str, networks: dict, *, simulated: bool = False):
     for key, site, segment, payload in db.execute(
         "SELECT id,site_id,segment_id,payload FROM recommendations"
     ):
         row = Recommendation.model_validate_json(payload)
+        if (
+            row.simulated != simulated
+            or simulated
+            and ("simulation_only" not in row.limitations or row.state == "supported_candidate")
+        ):
+            raise ProjectError("project_integrity")
         if (row.id, row.project_id, row.site_id, row.segment_id) != (
             key,
             project_id,
@@ -346,8 +372,11 @@ def verify_recommendations(db, project_id: str, networks: dict):
             if (
                 observation.snapshot_id != row.snapshot_id
                 or segment not in observation.segment_ids
-                or not observation.confirmed
-                or observation.method not in {"manual", "metadata"}
+                or not (
+                    observation.method == "simulated"
+                    if simulated
+                    else observation.confirmed and observation.method in {"manual", "metadata"}
+                )
                 or observation.assessment.source_analysis_id != item["analysis"]
                 or observation.source_sha256 != item["media_sha256"]
             ):

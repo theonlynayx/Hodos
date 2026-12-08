@@ -75,6 +75,7 @@ export interface AnalysisConfig {
 export interface AnalysisJob {
   id: string;
   media_name?: string | null;
+  media_id?: string | null;
   batch_id?: string | null;
   downstream?: 'pending' | 'ready' | 'error' | 'skipped' | null;
   status: AnalysisStatus;

@@ -20,12 +20,14 @@ beforeEach(async () => {
 describe('desktop shell', () => {
   it('shows the real unavailable state and offers diagnostics', async () => {
     render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(
       await screen.findByText('Open Hodos in the desktop application to connect to its engine.'),
     ).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Unavailable');
+    const probes = vi.mocked(readEngine).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-    await waitFor(() => expect(readEngine).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(readEngine).toHaveBeenCalledTimes(probes + 1));
   });
 
   it('keeps Risk unavailable when the local assessment engine cannot be reached', async () => {
@@ -61,7 +63,7 @@ describe('desktop shell', () => {
 
   it('navigates to a planned workflow and collapses the navigation with accessible labels', async () => {
     render(<App />);
-    await screen.findByText('Open Hodos in the desktop application to connect to its engine.');
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Unavailable'));
     fireEvent.click(screen.getByRole('button', { name: 'Collapse navigation' }));
     expect(screen.getByRole('button', { name: 'Expand navigation' })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Model Lab' }));
@@ -122,6 +124,7 @@ describe('desktop shell', () => {
       modelLab: async () => ({ datasets: [], models: [], experiments: [] }),
     });
     render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(await screen.findByText('PyTorch not installed')).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Connected');
     expect(screen.getByText('0.1.0.dev0')).toBeVisible();

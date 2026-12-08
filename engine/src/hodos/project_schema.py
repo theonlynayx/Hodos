@@ -3,9 +3,11 @@
 import contextlib
 import sqlite3
 from pathlib import Path
+from typing import Literal
 from uuid import uuid4
 
 VERSION = 2
+type ProjectKind = Literal["research", "benchmark", "simulation"]
 V1 = (
     "CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL)",
     """CREATE TABLE media(

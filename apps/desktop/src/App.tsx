@@ -316,7 +316,7 @@ export function App() {
       </a>
       <aside className="sidebar">
         <div className="brand">
-          <img src="/hodos-mark.png" alt="" width="42" height="42" />
+          <img src="/hodos-mark.svg" alt="" width="42" height="42" />
           <div>
             <span>Hodos</span>
             <small>{t('tagline')}</small>
@@ -401,24 +401,34 @@ export function App() {
               </span>
             )}
           </div>
-          <Status state={state} />
+          <div className="shell-status">
+            {projectState?.current?.kind && projectState.current.kind !== 'research' && (
+              <span className="project-kind" data-project-kind={projectState.current.kind}>
+                {t(`projectKind_${projectState.current.kind}`)}
+              </span>
+            )}
+            <Status state={state} />
+          </div>
         </header>
 
         <main className="workspace-body" id="workspace-main" tabIndex={-1}>
+          {projectState?.current?.kind === 'simulation' &&
+            ['project', 'map', 'recommendations', 'risk'].includes(page) && (
+              <p className="simulation-notice" data-simulation-warning role="note">
+                {t('simulationWarning')}
+              </p>
+            )}
           {page === 'home' && (
             <>
               <section className="hero">
                 <div className="hero-mark" aria-hidden="true">
-                  <img src="/hodos-mark.png" alt="" />
+                  <img src="/hodos-mark.svg" alt="" />
                 </div>
                 <div className="hero-text">
                   <h1>{t('title')}</h1>
                   <p className="tagline">{t('tagline')}</p>
                   <p className="hero-description">{t('heroText')}</p>
                 </div>
-                {projectState?.current && (
-                  <ProjectHeroImage key={scope} projectId={projectState.current.id} />
-                )}
               </section>
               <div className="analytics-controls home-project-actions">
                 <button
@@ -495,7 +505,9 @@ export function App() {
                   </section>
                 </div>
                 <aside className="home-status">
-                  <Diagnostics state={state} refresh={refresh} />
+                  {projectState?.current && (
+                    <ProjectHeroImage key={scope} projectId={projectState.current.id} />
+                  )}
                   {!!projectState?.current?.analyses.length && (
                     <section className="panel">
                       <h2>{t('projectHistory')}</h2>
@@ -651,7 +663,14 @@ export function App() {
                 key={scope + ':' + (selectedMedia?.id ?? '')}
                 onMediaSelect={(media) => {
                   setSelectedMedia(media);
-                  setHistoryId(undefined);
+                  setHistoryId(
+                    projectState?.current?.analyses.findLast(
+                      (job) =>
+                        job.media_id === media.id &&
+                        job.status === 'completed' &&
+                        job.result_available,
+                    )?.id,
+                  );
                   setSceneId(undefined);
                 }}
                 projectMedia={selectedMedia}
@@ -742,7 +761,14 @@ export function App() {
                 onMap={() => setPage('map')}
                 onAnalyze={(media) => {
                   setSelectedMedia(media);
-                  setHistoryId(undefined);
+                  setHistoryId(
+                    projectState?.current?.analyses.findLast(
+                      (job) =>
+                        job.media_id === media.id &&
+                        job.status === 'completed' &&
+                        job.result_available,
+                    )?.id,
+                  );
                   setSceneId(undefined);
                   setPage('studio');
                 }}

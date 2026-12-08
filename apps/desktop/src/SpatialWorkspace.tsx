@@ -33,6 +33,7 @@ type Segment = {
   state: string;
   observations: string[];
   illustrative_observations: string[];
+  simulated_observations?: string[];
   excluded_observations: string[];
   srri: number | null;
   srri_bounds: [number, number] | null;
@@ -65,6 +66,7 @@ type Observation = {
   };
 };
 type Project = {
+  project_kind?: string;
   site: Site;
   network: {
     id: string;
@@ -372,14 +374,16 @@ export default function SpatialWorkspace({
   const associate = () =>
     action(async () => {
       const knownPoint = !['unknown', 'metadata'].includes(observation.method);
-      const date = observation.captured ? new Date(observation.captured).toISOString() : null;
+      const simulated = observation.method === 'simulated';
+      const date =
+        observation.captured && !simulated ? new Date(observation.captured).toISOString() : null;
       await query<Observation>('sites/' + site + '/observations', cutoff(), {
         analysis_id: observation.analysis,
         snapshot_id: project?.network?.id ?? null,
         segment_ids:
           observation.method === 'unknown'
             ? []
-            : joined.length
+            : joined.length && !simulated
               ? joined
               : selected
                 ? [selected]
@@ -445,6 +449,7 @@ export default function SpatialWorkspace({
   const selectedObservations = project?.observations.filter(
     (row) =>
       segment?.observations.includes(row.id) ||
+      segment?.simulated_observations?.includes(row.id) ||
       segment?.illustrative_observations.includes(row.id) ||
       segment?.excluded_observations.includes(row.id),
   );
@@ -464,6 +469,16 @@ export default function SpatialWorkspace({
     return () => controller.abort();
   }, [sourceSha]);
   const located = !['unknown', 'metadata'].includes(observation.method);
+  const simulation = project?.project_kind === 'simulation';
+  const [showContext, setShowContext] = useState(true);
+  const [showObservations, setShowObservations] = useState(true);
+  const mapFeatures = project?.assessments ?? empty;
+  const visibleFeatures = showObservations
+    ? mapFeatures
+    : {
+        ...mapFeatures,
+        features: mapFeatures.features.filter((row) => row.properties.kind !== 'observation'),
+      };
 
   return (
     <div
@@ -471,6 +486,25 @@ export default function SpatialWorkspace({
       data-geo-state={loading ? 'loading' : project ? 'ready' : 'empty'}
     >
       <section className="panel analytics-controls geo-toolbar">
+        <details className="map-layer-manager">
+          <summary>{t('geoLayers')}</summary>
+          <label className="studio-check">
+            <input
+              type="checkbox"
+              checked={showContext}
+              onChange={(event) => setShowContext(event.target.checked)}
+            />
+            {t('geoOfflineContext')}
+          </label>
+          <label className="studio-check">
+            <input
+              type="checkbox"
+              checked={showObservations}
+              onChange={(event) => setShowObservations(event.target.checked)}
+            />
+            {t('geoObservation')}
+          </label>
+        </details>
         <label className="studio-field">
           {t('geoSite')}
           <select data-geo-site value={site} onChange={(event) => chooseSite(event.target.value)}>
@@ -727,8 +761,9 @@ export default function SpatialWorkspace({
       <StudyMap
         site={project?.site}
         area={project?.area ?? empty}
-        context={project?.context ?? undefined}
-        roads={project?.assessments ?? empty}
+        context={showContext ? (project?.context ?? undefined) : undefined}
+        roads={visibleFeatures}
+        simulated={simulation}
         layer={layer}
         selected={selected}
         choosing={Boolean(pick)}
@@ -778,6 +813,17 @@ export default function SpatialWorkspace({
             <section className="panel" data-geo-summary>
               <h2>{project.site.label}</h2>
               <dl className="analytics-metrics geo-overview-metrics">
+                {simulation && (
+                  <div>
+                    <dt>{t('recommendationCoverage_simulated')}</dt>
+                    <dd>
+                      {num(
+                        project.segments.filter((row) => row.simulated_observations?.length).length,
+                      )}{' '}
+                      / {num(project.segments.length)}
+                    </dd>
+                  </div>
+                )}
                 <div>
                   <dt>{t('geoSegment')}</dt>
                   <dd>{num(project.segments.length)}</dd>
@@ -1063,7 +1109,10 @@ export default function SpatialWorkspace({
                       })
                     }
                   >
-                    {['unknown', 'manual', 'metadata', 'approximate', 'illustrative'].map((key) => (
+                    {(simulation
+                      ? ['unknown', 'simulated', 'illustrative']
+                      : ['unknown', 'manual', 'metadata', 'approximate', 'illustrative']
+                    ).map((key) => (
                       <option key={key} value={key}>
                         {t('geoMethod_' + key)}
                       </option>
@@ -1153,16 +1202,18 @@ export default function SpatialWorkspace({
                     }
                   />
                 </label>
-                <label className="studio-field">
-                  {t('geoCapture')}
-                  <input
-                    type="datetime-local"
-                    value={observation.captured}
-                    onChange={(event) =>
-                      setObservation({ ...observation, captured: event.target.value })
-                    }
-                  />
-                </label>
+                {observation.method !== 'simulated' && (
+                  <label className="studio-field">
+                    {t('geoCapture')}
+                    <input
+                      type="datetime-local"
+                      value={observation.captured}
+                      onChange={(event) =>
+                        setObservation({ ...observation, captured: event.target.value })
+                      }
+                    />
+                  </label>
+                )}
                 <label className="studio-field">
                   {t('geoAssessmentConfig')}
                   <input
@@ -1277,8 +1328,16 @@ export default function SpatialWorkspace({
                           {label(row.segment_id)}
                         </button>
                       </td>
-                      <td>{num(row.srri)}</td>
-                      <td>{num(row.dqi)}</td>
+                      <td>
+                        {row.srri == null && row.srri_bounds
+                          ? row.srri_bounds.map(num).join('–')
+                          : num(row.srri)}
+                      </td>
+                      <td>
+                        {row.dqi == null && row.dqi_bounds
+                          ? row.dqi_bounds.map(num).join('–')
+                          : num(row.dqi)}
+                      </td>
                       <td>{t('geoState_' + row.state)}</td>
                     </tr>
                   ))}

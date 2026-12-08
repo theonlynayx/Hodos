@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from hodos.analysis_jobs import AnalysisJobs
 from hodos.detection_types import JobView
-from hodos.project_schema import ProjectError, database, integrity
+from hodos.project_schema import ProjectError, ProjectKind, database, integrity
 from hodos.projects import MANIFEST, Manifest, Project, child
 from hodos.research import now, sha256, storage_guard
 
@@ -40,6 +40,7 @@ class ArchiveManifest(BaseModel):
     entries: list[Entry] = Field(min_length=2, max_length=MAX_ENTRIES)
     embedded_media: bool
     purpose: Literal["portable", "backup"]
+    project_kind: ProjectKind = "research"
 
 
 def archive_entries(project: Project, db_path: Path, include_embedded: bool):
@@ -121,6 +122,7 @@ def write_archive(project: Project, include_embedded: bool = False, backup: bool
             entries=entries,
             embedded_media=include_embedded,
             purpose="backup" if backup else "portable",
+            project_kind=project.manifest.kind,
         )
         packed = staging / "archive.zip"
         with ZipFile(packed, "x", compression=ZIP_DEFLATED, compresslevel=3) as bundle:
@@ -203,7 +205,10 @@ def restore_archive(source: Path, projects_root: Path, duplicate: bool = False) 
                 if count != item.bytes or checksum.hexdigest() != item.sha256:
                     raise ProjectError("archive_integrity")
             project = Project.open(staging)
-            if project.manifest.id != index.project_id:
+            if (
+                project.manifest.id != index.project_id
+                or project.manifest.kind != index.project_kind
+            ):
                 raise ProjectError("archive_integrity")
             project.verify(archive=True)
             material = {item.path for item in index.entries}
@@ -215,7 +220,7 @@ def restore_archive(source: Path, projects_root: Path, duplicate: bool = False) 
                 raise ProjectError("archive_integrity")
             if duplicate:
                 new_id = uuid4().hex
-                marker = Manifest(id=new_id, created_at=now())
+                marker = Manifest(id=new_id, created_at=now(), kind=project.manifest.kind)
                 from hodos.recommendations import Recommendation, identity
 
                 with project.connect() as db:

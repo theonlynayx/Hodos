@@ -4,16 +4,19 @@ import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
 import type { OverviewGeography } from './StudyOverviewMap';
 import { StudyMap } from './StudyMap';
+import { MediaThumbnail } from './MediaThumbnail';
 import {
   body,
   download,
   projectError,
   projectRequest,
   type ProjectState,
+  type ProjectMedia,
   type SegmentContext,
 } from './ProjectWorkspace';
 
 type GeographicStudy = Omit<OverviewGeography, 'roads'> & {
+  assessments?: OverviewGeography['roads'];
   network: { id: string } | null;
   snapshots: Array<{ id: string; acquired_at: string }>;
   roads: {
@@ -47,7 +50,7 @@ type Recommendation = {
     observation: string;
   }>;
   assessments: string[];
-  observations: Array<{ id: string; reference: string; method: string }>;
+  observations: Array<{ id: string; reference: string; method: string; media_sha256?: string }>;
   srri: { segment_state: string; value: number | null; bounds: [number, number] | null };
   dqi_components: Record<
     string,
@@ -92,6 +95,18 @@ export default function RecommendationsWorkspace({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
+  const [media, setMedia] = useState<ProjectMedia[]>([]);
+  const projectId = state?.current?.id;
+  useEffect(() => {
+    if (!projectId) return;
+    const controller = new AbortController();
+    void projectRequest<ProjectMedia[]>('current/media', controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setMedia(rows);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [projectId]);
   const activeSite = site || sites[0]?.id || '';
   const activeSnapshot = study?.network?.id ?? '';
   const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
@@ -331,6 +346,8 @@ export default function RecommendationsWorkspace({
                     JSON.stringify(
                       siteReport ?? {
                         exported_at: new Date().toISOString(),
+                        project_kind: state.current?.kind ?? 'research',
+                        simulated: state.current?.kind === 'simulation',
                         recommendations: shown,
                       },
                       null,
@@ -374,11 +391,44 @@ export default function RecommendationsWorkspace({
             site={{ id: activeSite, ...study.site }}
             area={study.area}
             context={study.context ?? undefined}
-            roads={study.roads}
+            roads={{
+              type: 'FeatureCollection',
+              features: [
+                ...(study.assessments ?? study.roads).features.filter(
+                  (row) => row.properties.kind !== 'observation',
+                ),
+                ...study.roads.features.flatMap((road) => {
+                  if (
+                    road.geometry.type !== 'LineString' ||
+                    !siteReport?.recommendations.some(
+                      (row) => row.segment_id === road.id && row.category !== 'further_study',
+                    )
+                  )
+                    return [];
+                  return [
+                    {
+                      type: 'Feature' as const,
+                      id: `rec-${road.id}`,
+                      geometry: {
+                        type: 'Point' as const,
+                        coordinates:
+                          road.geometry.coordinates[
+                            Math.floor(road.geometry.coordinates.length / 2)
+                          ],
+                      },
+                      properties: { kind: 'observation', method: 'recommendation' },
+                    },
+                  ];
+                }),
+              ],
+            }}
             layer="coverage"
             selected={segment}
             choosing={false}
             onSegment={setSegment}
+            onObservation={(id) => setSegment(id.slice(4))}
+            recommendationMarkers={Boolean(siteReport)}
+            simulated={state.current.kind === 'simulation'}
           />
         </section>
       )}
@@ -388,7 +438,13 @@ export default function RecommendationsWorkspace({
           <dl className="recommendation-coverage">
             {Object.entries(siteReport.coverage).map(([key, count]) => (
               <div key={key}>
-                <dt>{t(`recommendationCoverage_${key}`)}</dt>
+                <dt>
+                  {t(
+                    state.current?.kind === 'simulation' && key === 'unobserved'
+                      ? 'recommendationCoverage_withoutSimulation'
+                      : `recommendationCoverage_${key}`,
+                  )}
+                </dt>
                 <dd>{number(count)}</dd>
               </div>
             ))}
@@ -434,6 +490,15 @@ export default function RecommendationsWorkspace({
               <p>{t(`rec_${row.category}`)}</p>
               <p>{t(`rec_${row.action}`)}</p>
               <p className="muted">{t(`rec_${row.trigger}`)}</p>
+              {row.observations.slice(0, 3).map((item) => {
+                const asset = media.find(({ sha256 }) => sha256 === item.media_sha256);
+                return asset ? (
+                  <div className="recommendation-evidence-thumb" key={item.id}>
+                    <MediaThumbnail item={asset} />
+                    <span title={asset.name}>{asset.name}</span>
+                  </div>
+                ) : null;
+              })}
               {!!row.missing.length && (
                 <p>
                   {t('recommendationMissing')} ·{' '}

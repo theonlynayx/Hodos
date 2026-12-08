@@ -3,7 +3,7 @@ import { useMediaPreview } from './MediaThumbnail';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
-import type { AnalysisJob } from './analysis-types';
+import type { AnalysisJob, DetectionFrame } from './analysis-types';
 
 type Point = [number, number];
 type Indicator = {
@@ -187,7 +187,10 @@ export function AnalyticsWorkspace({
   const [track, setTrack] = useState('');
   const [report, setReport] = useState<Report>();
   const [sourceMedia, setSourceMedia] = useState<ProjectMedia>();
-  const sourceHash = report?.camera_mode === 'stationary' ? report.source?.sha256 : undefined;
+  const photo = report?.source?.kind === 'image';
+  const sourceHash =
+    photo || report?.camera_mode === 'stationary' ? report?.source?.sha256 : undefined;
+  const [still, setStill] = useState<{ job: string; frame: DetectionFrame }>();
   const view = useMediaPreview(sourceMedia?.sha256 === sourceHash ? sourceMedia : undefined, true);
   useEffect(() => {
     if (!sourceHash) return;
@@ -202,6 +205,19 @@ export function AnalyticsWorkspace({
       });
     return () => controller.abort();
   }, [sourceHash]);
+  useEffect(() => {
+    if (!photo || !job) return;
+    const controller = new AbortController();
+    void readEngine()
+      .then((engine) => engine?.analysisResult(job, controller.signal))
+      .then((result) => {
+        const frame = result?.frames[0];
+        if (!controller.signal.aborted && frame && result?.source?.sha256 === sourceHash)
+          setStill({ job, frame });
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [photo, job, sourceHash]);
   const [status, setStatus] = useState('loading');
   const [refresh, setRefresh] = useState(0);
   const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
@@ -359,116 +375,192 @@ export function AnalyticsWorkspace({
           <section className="panel analytics-overview">
             <h2>{t('analyticsSceneOverview')}</h2>
             <dl className="analytics-metrics">
-              {[
-                'sampled_frames',
-                'processed_frames',
-                'objects_seconds',
-                'semantic_available_seconds',
-              ].map((key) => (
+              {(photo
+                ? ['sampled_frames', 'processed_frames']
+                : [
+                    'sampled_frames',
+                    'processed_frames',
+                    'objects_seconds',
+                    'semantic_available_seconds',
+                  ]
+              ).map((key) => (
                 <div key={key}>
                   <dt>{t('coverage_' + key)}</dt>
                   <dd>{num(report.coverage[key])}</dd>
                 </div>
               ))}
+              {photo && still?.job === job && (
+                <div>
+                  <dt>{t('analyticsPhotoObjects')}</dt>
+                  <dd>{num(still.frame.detections.length)}</dd>
+                </div>
+              )}
             </dl>
           </section>
-          <section className="panel analytics-spatial">
-            <h2>{t('analyticsTrajectories')}</h2>
-            <p>{t('analyticsImagePlane')}</p>
-            {report.heatmap.length > 0 && <p>{t('analyticsHeatScale', { max: num(heatMax) })}</p>}
-            <label className="studio-field">
-              {t('analyticsTrack')}
-              <select value={track} onChange={(event) => setTrack(event.target.value)}>
-                <option value="">{t('analyticsAllTracks')}</option>
-                {[...new Set(report.trajectories.map((row) => row.track_id))].map((id) => (
-                  <option key={id} value={id}>
-                    #{id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {report.trajectories.length || report.heatmap.length ? (
-              <svg
-                data-analytics-heatmap
-                role="img"
-                aria-label={t('analyticsImagePlane')}
-                viewBox="0 0 640 360"
-              >
-                {view && (
-                  <image
-                    href={view}
-                    width="640"
-                    height="360"
-                    preserveAspectRatio="none"
-                    opacity="0.62"
-                  />
-                )}
-                {report.heatmap.flatMap((row, y) =>
-                  row.map((weight, x) => (
-                    <rect
-                      key={y * 16 + x}
-                      x={x * 40}
-                      y={y * 30}
-                      width={40}
-                      height={30}
-                      fill="orange"
-                      opacity={weight / heatMax}
+          {photo && (
+            <section className="panel analytics-photo">
+              <h2>{t('studioPreview')}</h2>
+              {view && (
+                <div className="analytics-photo-view">
+                  <img src={view} alt={t('studioPreview')} />
+                  {still?.job === job && (
+                    <svg
+                      viewBox={`0 0 ${still.frame.width} ${still.frame.height}`}
+                      aria-hidden="true"
                     >
-                      <title>{num(weight)} s</title>
-                    </rect>
-                  )),
-                )}
-                {report.geometry.regions.map(({ id, points }) => (
-                  <polygon
-                    key={id}
-                    points={points.map(([x, y]) => x * 640 + ',' + y * 360).join(' ')}
-                    fill="lightseagreen"
-                    fillOpacity={0.16}
-                    stroke="lightseagreen"
-                  >
-                    <title>
-                      {id} · {num(report.regions[id]?.group_seconds)} s
-                    </title>
-                  </polygon>
-                ))}
-                {report.geometry.lines.map(({ id, start, end }) => (
-                  <line
-                    key={id}
-                    x1={start[0] * 640}
-                    x2={end[0] * 640}
-                    y1={start[1] * 360}
-                    y2={end[1] * 360}
-                    stroke="orange"
-                  />
-                ))}
-                {report.trajectories
-                  .filter((row) => !track || String(row.track_id) === track)
-                  .map((row, idx) => (
-                    <line
-                      key={idx}
-                      x1={row.start[0] * 640}
-                      x2={row.end[0] * 640}
-                      y1={row.start[1] * 360}
-                      y2={row.end[1] * 360}
-                      stroke="currentColor"
-                      strokeOpacity={track ? 1 : 0.45}
-                    >
-                      <title>#{row.track_id}</title>
-                    </line>
+                      {still.frame.detections.map(({ box }, index) => (
+                        <rect
+                          key={index}
+                          x={box.x1}
+                          y={box.y1}
+                          width={box.x2 - box.x1}
+                          height={box.y2 - box.y1}
+                          vectorEffect="non-scaling-stroke"
+                        />
+                      ))}
+                    </svg>
+                  )}
+                </div>
+              )}
+              <p className="muted">{t('analyticsPhotoScope')}</p>
+            </section>
+          )}
+          {photo && (
+            <section className="panel analytics-photo-details">
+              <h2>{t('analyticsComposition')}</h2>
+              <dl className="analytics-metrics">
+                {still?.job === job &&
+                  Array.from(new Set(still.frame.detections.map(({ label }) => label))).map(
+                    (label) => (
+                      <div key={label}>
+                        <dt>{t(`class_${label}`, { defaultValue: label })}</dt>
+                        <dd>
+                          {still.frame.detections.filter((row) => row.label === label).length}
+                        </dd>
+                      </div>
+                    ),
+                  )}
+                {report.indicators
+                  .filter(({ id }) => ['road_surface', 'sidewalk_surface'].includes(id))
+                  .map((item) => (
+                    <div key={item.id}>
+                      <dt>{t(`analyticsIndicator_${item.id}`)}</dt>
+                      <dd>
+                        {item.value == null
+                          ? t('analyticsUnavailable')
+                          : new Intl.NumberFormat(i18n.language, {
+                              style: 'percent',
+                              maximumFractionDigits: 1,
+                            }).format(item.value)}
+                      </dd>
+                    </div>
                   ))}
-              </svg>
-            ) : (
-              <p>{t('analyticsUnavailable')}</p>
-            )}
-          </section>
-          <section className="panel analytics-time">
-            {report.bins.length > 0 ? (
-              <PassageTimeline bins={report.bins} />
-            ) : (
-              <p>{t('timelineUnavailable')}</p>
-            )}
-          </section>
-          <Composition report={report} />
+              </dl>
+            </section>
+          )}
+          {!photo && (
+            <>
+              <section className="panel analytics-spatial">
+                <h2>{t('analyticsTrajectories')}</h2>
+                <p>{t('analyticsImagePlane')}</p>
+                {report.heatmap.length > 0 && (
+                  <p>{t('analyticsHeatScale', { max: num(heatMax) })}</p>
+                )}
+                <label className="studio-field">
+                  {t('analyticsTrack')}
+                  <select value={track} onChange={(event) => setTrack(event.target.value)}>
+                    <option value="">{t('analyticsAllTracks')}</option>
+                    {[...new Set(report.trajectories.map((row) => row.track_id))].map((id) => (
+                      <option key={id} value={id}>
+                        #{id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {report.trajectories.length || report.heatmap.length ? (
+                  <svg
+                    data-analytics-heatmap
+                    role="img"
+                    aria-label={t('analyticsImagePlane')}
+                    viewBox="0 0 640 360"
+                  >
+                    {view && (
+                      <image
+                        href={view}
+                        width="640"
+                        height="360"
+                        preserveAspectRatio="none"
+                        opacity="0.62"
+                      />
+                    )}
+                    {report.heatmap.flatMap((row, y) =>
+                      row.map((weight, x) => (
+                        <rect
+                          key={y * 16 + x}
+                          x={x * 40}
+                          y={y * 30}
+                          width={40}
+                          height={30}
+                          fill="orange"
+                          opacity={weight / heatMax}
+                        >
+                          <title>{num(weight)} s</title>
+                        </rect>
+                      )),
+                    )}
+                    {report.geometry.regions.map(({ id, points }) => (
+                      <polygon
+                        key={id}
+                        points={points.map(([x, y]) => x * 640 + ',' + y * 360).join(' ')}
+                        fill="lightseagreen"
+                        fillOpacity={0.16}
+                        stroke="lightseagreen"
+                      >
+                        <title>
+                          {id} · {num(report.regions[id]?.group_seconds)} s
+                        </title>
+                      </polygon>
+                    ))}
+                    {report.geometry.lines.map(({ id, start, end }) => (
+                      <line
+                        key={id}
+                        x1={start[0] * 640}
+                        x2={end[0] * 640}
+                        y1={start[1] * 360}
+                        y2={end[1] * 360}
+                        stroke="orange"
+                      />
+                    ))}
+                    {report.trajectories
+                      .filter((row) => !track || String(row.track_id) === track)
+                      .map((row, idx) => (
+                        <line
+                          key={idx}
+                          x1={row.start[0] * 640}
+                          x2={row.end[0] * 640}
+                          y1={row.start[1] * 360}
+                          y2={row.end[1] * 360}
+                          stroke="currentColor"
+                          strokeOpacity={track ? 1 : 0.45}
+                        >
+                          <title>#{row.track_id}</title>
+                        </line>
+                      ))}
+                  </svg>
+                ) : (
+                  <p>{t('analyticsUnavailable')}</p>
+                )}
+              </section>
+              <section className="panel analytics-time">
+                {report.bins.length > 0 ? (
+                  <PassageTimeline bins={report.bins} />
+                ) : (
+                  <p>{t('timelineUnavailable')}</p>
+                )}
+              </section>
+              <Composition report={report} />
+            </>
+          )}
           <section className="panel analytics-coverage">
             <h2>{t('analyticsCoverage')}</h2>
             <p>
