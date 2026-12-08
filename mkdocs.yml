@@ -34,6 +34,7 @@ nav:
       - v0.12 execution ledger: development/v012-ledger.md
       - v0.12 visual traceability: development/v012-visual-traceability.md
       - Urban Road Safety Demonstration: development/v012-urban-demonstration.md
+      - Jinju School Safety Simulation: development/v012-jinju-simulation.md
   - Artificial intelligence:
       - Strategy: artificial-intelligence/index.md
       - Model card: artificial-intelligence/model-card.md

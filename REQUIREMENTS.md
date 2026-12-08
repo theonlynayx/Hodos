@@ -19,6 +19,7 @@
 | GIS-01 | Confirm school locations, acquire and cache roads, and compute configurable metric buffers with a 500 m default | Phase I projection, real Jinju acquisition, cache fallback and native vector map |
 | GIS-02 | Associate observations with explicit segment provenance and preserve bounds in comparison and exports | Phase I association and overlap tests, illustrative native association, and verified geographic exports |
 | GIS-03 | Search public places using a configured provider and retain attributed offline geographic context | Live school and address searches, portable project and offline restore |
+| GIS-04 | Persist geographic simulation as a separate project mode and exclude simulated placements from genuine site assessments | [Jinju simulation](docs/development/v012-jinju-simulation.md), archive and export regression |
 | MED-01 | Import permitted images and videos for detection, with stationary and simplified mobile survey workflows as later milestones | Phase D real-media image and video checks |
 | AI-01 | Reproducible Hodos training or fine-tuning for every production model, with YOLO11 first | Phase C CUDA pilot and Phase D controlled resume, main training, checkpoint verification and comparable evaluations |
 | DATA-01 | Acquire, select and verify licensed detection data under storage constraints | COCO SHA-256 manifests, split isolation and storage tests |

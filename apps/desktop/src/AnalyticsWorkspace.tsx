@@ -191,7 +191,10 @@ export function AnalyticsWorkspace({
   const sourceHash =
     photo || report?.camera_mode === 'stationary' ? report?.source?.sha256 : undefined;
   const [still, setStill] = useState<{ job: string; frame: DetectionFrame }>();
-  const view = useMediaPreview(sourceMedia?.sha256 === sourceHash ? sourceMedia : undefined, true);
+  const view = useMediaPreview(
+    sourceMedia?.sha256 === sourceHash ? sourceMedia : undefined,
+    !photo,
+  );
   useEffect(() => {
     if (!sourceHash) return;
     const controller = new AbortController();
@@ -294,7 +297,10 @@ export function AnalyticsWorkspace({
     }
   }
 
-  const item = report?.indicators.find((row) => row.id === selected);
+  const visibleIndicators = (report?.indicators ?? []).filter(
+    (row) => !photo || row.state !== 'not_applicable',
+  );
+  const item = visibleIndicators.find((row) => row.id === selected) ?? visibleIndicators[0];
   const metric = item?.id.split('.')[0] ?? '';
   const definition = 'analyticsDefinition_' + metric;
   const directionalMax = Math.max(
@@ -346,23 +352,25 @@ export function AnalyticsWorkspace({
             ))}
           </select>
         </label>
-        <label className="studio-field">
-          {t('analyticsBin')}
-          <select
-            value={bin}
-            onChange={(e) => {
-              setReport(undefined);
-              setBin(Number(e.target.value));
-              setStatus('loading');
-            }}
-          >
-            {[1, 2, 5, 10, 30, 60].map((n) => (
-              <option key={n} value={n}>
-                {n} s
-              </option>
-            ))}
-          </select>
-        </label>
+        {!photo && (
+          <label className="studio-field">
+            {t('analyticsBin')}
+            <select
+              value={bin}
+              onChange={(e) => {
+                setReport(undefined);
+                setBin(Number(e.target.value));
+                setStatus('loading');
+              }}
+            >
+              {[1, 2, 5, 10, 30, 60].map((n) => (
+                <option key={n} value={n}>
+                  {n} s
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button type="button" onClick={() => setRefresh((value) => value + 1)}>
           {t('analyticsRefresh')}
         </button>
@@ -444,7 +452,7 @@ export function AnalyticsWorkspace({
                   .filter(({ id }) => ['road_surface', 'sidewalk_surface'].includes(id))
                   .map((item) => (
                     <div key={item.id}>
-                      <dt>{t(`analyticsIndicator_${item.id}`)}</dt>
+                      <dt>{label(item.id)}</dt>
                       <dd>
                         {item.value == null
                           ? t('analyticsUnavailable')
@@ -568,12 +576,14 @@ export function AnalyticsWorkspace({
               {t('camera_' + report.camera_mode, { defaultValue: report.camera_mode })}
             </p>
             <dl className="analytics-metrics">
-              {Object.entries(report.coverage).map(([name, value]) => (
-                <div key={name}>
-                  <dt>{t('coverage_' + name)}</dt>
-                  <dd>{num(value)}</dd>
-                </div>
-              ))}
+              {Object.entries(report.coverage)
+                .filter(([name]) => !photo || !name.includes('_seconds'))
+                .map(([name, value]) => (
+                  <div key={name}>
+                    <dt>{t('coverage_' + name)}</dt>
+                    <dd>{num(value)}</dd>
+                  </div>
+                ))}
             </dl>
             <button type="button" onClick={() => void download(false)} data-analytics-export="json">
               JSON
@@ -588,10 +598,10 @@ export function AnalyticsWorkspace({
               {t('analyticsInspect')}
               <select
                 data-analytics-indicator
-                value={selected}
+                value={item?.id ?? ''}
                 onChange={(event) => setSelected(event.target.value)}
               >
-                {report.indicators.map((row) => (
+                {visibleIndicators.map((row) => (
                   <option value={row.id} key={row.id}>
                     {label(row.id)} · {num(row.value)}
                   </option>
@@ -626,14 +636,18 @@ export function AnalyticsWorkspace({
                     <dt>{t('analyticsDenominator')}</dt>
                     <dd>{num(item.denominator)}</dd>
                   </div>
-                  <div>
-                    <dt>{t('analyticsEligible')}</dt>
-                    <dd>{num(item.eligible_seconds)}</dd>
-                  </div>
-                  <div>
-                    <dt>{t('analyticsCoverage')}</dt>
-                    <dd>{num(item.coverage == null ? null : item.coverage * 100)} %</dd>
-                  </div>
+                  {!photo && (
+                    <div>
+                      <dt>{t('analyticsEligible')}</dt>
+                      <dd>{num(item.eligible_seconds)}</dd>
+                    </div>
+                  )}
+                  {!photo && (
+                    <div>
+                      <dt>{t('analyticsCoverage')}</dt>
+                      <dd>{num(item.coverage == null ? null : item.coverage * 100)} %</dd>
+                    </div>
+                  )}
                 </dl>
                 <details>
                   <summary>{t('analyticsEvidence')}</summary>

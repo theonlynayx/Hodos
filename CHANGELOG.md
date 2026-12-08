@@ -16,6 +16,9 @@
 
 ## Unreleased product experience
 
+- Add an isolated Jinju geographic simulation with reproducible media placements, attributed offline context, project and export disclosures, and site-wide recommendations with explicit missingness.
+- Improve populated map, media, still-image analytics, risk bounds and Model Lab experiment evidence using saved project records.
+
 - Clarifies partial SRRI, independent DQI, known weighted contributions and unsupported evidence.
 - Keeps job state and cancellation visible and reopens saved scenes with SHA-256-verified project media where available.
 - Adds keyboard annotation controls, contextual map-to-recommendation navigation, and localized scene labels and heatmap units.

@@ -51,3 +51,24 @@ The renewed comparison uses 1536 × 960 Windows captures. `urban-demo-*.png` use
 | Recommendations | Interactive map, selected segment evidence and grouped site-wide actions | The benchmark footage has no site associations. Forecasts in the reference require research support. |
 | Model Lab | Real registry records and recorded same-dataset metrics with explicit protocol caveats | Training curves and a validated cross-model ranking remain open. |
 | Settings | Actual locale, appearance, online geocoding and engine diagnostics | Several controls depicted in the image require supporting product features. |
+
+## Geographic simulation comparison
+
+The `urban-demo-simulation-*.png` captures use the separately restored, explicitly labeled simulated school project. The genuine town context, original benchmark imagery and stored analysis are distinct in the evidence. The approved reference pack remains the comparison baseline.
+
+The ten 1536 × 960 captures in `artifacts/v012-redesign/screenshots/v012-continuation/` are paired with the approved references in `artifacts/v012-redesign/jinju-simulation/native-reference-1.jpg` and `native-reference-2.jpg`. The workspace had no horizontal overflow in the ten captures. Additional 1920 × 1080 screenshots show still-image Analytics, the offline map and Model Lab. Evidence retained in the screenshots includes actual model limitations, simulation status and missing SRRI. The reference uses a more compact control density and includes dashboard arrangements that remain open.
+
+| Workspace and native capture | Delivered visual evidence | Open reference differences |
+| --- | --- | --- |
+| Home · `urban-demo-simulation-home.png` | Vector mark, compact active-project preview, recent projects and saved activity | Dedicated project template and portfolio entry grid |
+| Project · `urban-demo-simulation-project.png` | Offline site map, progress, research activity, management tab and export disclosure | Dedicated workflow step panel and richer activity filtering |
+| Media · `urban-demo-simulation-media.png` | Compact thumbnails, filename tooltips, verified state and saved-analysis labels | Duration lives in the selected video inspector and arbitrary tag filters remain open |
+| Analysis Studio · `urban-demo-simulation-studio.png` | Large verified source preview, saved-result restore, filmstrip seek and separate controls | Reference-specific bottom result tabs and advanced configuration grouping |
+| Analytics · `urban-demo-simulation-analytics.png` | Saved video composition, coverage and image-plane heatmap, plus separate photo counts and overlays | Additional combined trends and zone dashboards |
+| Risk · `urban-demo-simulation-risk.png` | Prominent SRRI bounds, independent DQI and available-weight display | Reference-specific scenario chart arrangement and map-wide chart dashboard |
+| Spatial Map · `urban-demo-simulation-map.png` | Real offline context, study boundary, simulation markers, evidence preview, thematic legend and inspector | Further toolbar compaction, independent evidence drawer and denser route list |
+| Recommendations · `urban-demo-simulation-recommendations.png` | Site-wide counts and groups, interactive map, source thumbnails and inspected road | Reference forecast and cost panels require suitable evidence |
+| Model Lab · `urban-demo-simulation-models.png` | Registry summaries and saved same-dataset metrics. `urban-demo-simulation-models-evidence.png` shows preserved detection evaluation evidence. | Reference chart dashboard and protocol-controlled comparative ranking |
+| Settings · `urban-demo-simulation-settings.png` | Category navigation and supported locale, theme, provider and diagnostic controls | Project-level preferences and persistent analysis defaults |
+
+Owner visual acceptance remains open. These captures preserve unknown and unavailable values, and show no verified Jinju field observations.
