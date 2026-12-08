@@ -172,6 +172,10 @@ export interface SceneResult {
 export interface AnalysisResult {
   id: string;
   status: AnalysisStatus;
+  model: AnalysisModel;
+  started_at: string;
+  completed_at: string;
+  decoded_frames: number;
   source: {
     width: number;
     height: number;

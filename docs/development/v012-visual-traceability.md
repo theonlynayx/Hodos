@@ -86,3 +86,18 @@ The native development showcase uses `artifacts/design-system-v0.12.1/`. Its syn
 | `controls-fr-light-1280x720.png`, `controls-ko-dark-1920x1080.png` | Translated controls keep the same focus order and fit horizontally. Long French headings and actions wrap at 1280 px, increasing vertical scroll. Korean uses the installed font fallback. |
 
 The showcase and restored project recorded zero horizontal overflow in the captured viewports. Physical DPI, screen-reader announcements and physical high-contrast behavior remain unverified. The owner will review the visual foundation before Studio work starts.
+
+## v0.12.2 Analysis Studio
+
+The native Studio captures are under `artifacts/studio-v0.12.2/`. The comparison pairs the approved `04-analysis-studio.png` with the verified saved Shibuya scene at 1536 × 960. It shows a media library and right-side tabs around a dominant viewer, real playhead, actual filmstrip and compact evidence strip. Output derives from the saved source. Counts summed across frames remain labeled as detections. The layout verifies the 1280 × 720 French light view, 1536 × 960 English dark view, and 1920 × 1080 Korean dark view.
+
+The native job bar is a separate strip. The approved illustration embeds workflow steps in the title row, uses an overlay palette floating over the media and shows comparable risk chips next to its configuration. Studio keeps the viewer tools above the source and scientific result detail in a separate inspector tab. Risk Assessment retains the complete SRRI and DQI interpretation. The Studio evidence strip has class totals, with tracking and observation evidence available in the Results inspector. The mockup's bottom result sub-tabs remain a layout difference. Long filenames use truncation and a full-name tooltip. Native viewport evidence covers responsive behavior, with physical DPI and assistive-technology checks still open.
+
+| Evidence | Capture |
+| --- | --- |
+| Reference and populated desktop Studio | `studio-reference-comparison.jpg`, `stationary-results-1536x960.png` |
+| Portrait and mask alignment | `photo-1536x960.png`, `photo-fit-after-actual-1536x960.png` |
+| Mobile-camera scene | `mobile-results-1536x960.png` |
+| Configuration, saved history, and counting geometry | `configuration-1536x960.png`, `history-1536x960.png`, `tracking-geometry-1920x1080.png` |
+| Active and reopened CUDA run | `active-cuda-1536x960.png`, `cuda-reopened-results-1536x960.png` |
+| French light and Korean dark | `studio-fr-light-1280x720.png`, `studio-ko-dark-1920x1080.png` |

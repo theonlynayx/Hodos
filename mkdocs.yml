@@ -103,5 +103,6 @@ nav:
       - Geographic studies: decisions/0007-geographic-studies.md
   - User guide:
       - Overview: user-guide/index.md
+      - Analysis Studio: user-guide/analysis-studio.md
       - Annotation instructions: user-guide/annotations.md
       - Jinju field session: user-guide/jinju-field-session.md

@@ -9,6 +9,7 @@
 | UX-012 | Preserve project-scoped research selections and consistent keyboard-accessible shell controls | v0.12 shell tests and isolated native comparison |
 | UX-013 | Queue verified project media durably and persist requested scene analytics and risk assessment | Queue recreation regression and real CUDA demonstration inference |
 | UX-014 | Provide localized, accessible desktop UI foundations and visibly distinguish scientific availability and simulation states | [Design system](docs/design/design-system.md), component tests and native showcase evidence |
+| UX-015 | Inspect verified media and exact saved analyses in a resizable Studio with timestamp-aligned predictions and contextual results | [Analysis Studio](docs/user-guide/analysis-studio.md), Studio evidence tests and native scene verification |
 | UI-02 | Real supervised engine lifecycle and connection states | Native desktop request and process cleanup |
 | ENV-01 | Verified toolchain and real CUDA tensor execution when supported | Environment report and native CUDA probe |
 | DEV-01 | Repeatable setup, launch, quality gates and lockfiles | Frozen installs and public CPU CI |

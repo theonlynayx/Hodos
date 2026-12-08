@@ -337,21 +337,35 @@ export function SplitPane({
   label,
   first,
   second,
+  initial = 62,
+  min = 35,
+  max = 75,
+  hiddenPane,
+  className = '',
 }: {
   label: string;
   first: ReactNode;
   second: ReactNode;
+  initial?: number;
+  min?: number;
+  max?: number;
+  hiddenPane?: 'first' | 'second';
+  className?: string;
 }) {
   const id = useId();
   const pointer = useRef<number | null>(null);
-  const [size, setSize] = useState(62);
+  const [size, setSize] = useState(initial);
   function resize(value: number) {
-    setSize(Math.min(75, Math.max(35, Math.round(value))));
+    setSize(Math.min(max, Math.max(min, Math.round(value))));
   }
   return (
     <div
-      className="ui-split"
-      style={{ gridTemplateColumns: `minmax(0, ${size}fr) 14px minmax(0, ${100 - size}fr)` }}
+      className={`ui-split ${className}`}
+      style={{
+        gridTemplateColumns: hiddenPane
+          ? 'minmax(0, 1fr)'
+          : `minmax(0, ${size}fr) 14px minmax(0, ${100 - size}fr)`,
+      }}
       onPointerMove={(event) => {
         if (pointer.current !== event.pointerId || event.buttons === 0) return;
         const { left, width } = event.currentTarget.getBoundingClientRect();
@@ -364,7 +378,7 @@ export function SplitPane({
         pointer.current = null;
       }}
     >
-      <div id={id} className="ui-split-pane">
+      <div id={id} className="ui-split-pane" hidden={hiddenPane === 'first'}>
         {first}
       </div>
       <div
@@ -373,11 +387,14 @@ export function SplitPane({
         aria-label={label}
         aria-controls={id}
         tabIndex={0}
+        hidden={Boolean(hiddenPane)}
         aria-valuenow={size}
-        aria-valuemin={35}
-        aria-valuemax={75}
+        aria-valuemin={min}
+        aria-valuemax={max}
         onKeyDown={(event) => {
-          const next = { ArrowLeft: size - 3, ArrowRight: size + 3, Home: 35, End: 75 }[event.key];
+          const next = { ArrowLeft: size - 3, ArrowRight: size + 3, Home: min, End: max }[
+            event.key
+          ];
           if (next === undefined) return;
           event.preventDefault();
           resize(next);
@@ -388,7 +405,9 @@ export function SplitPane({
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
       />
-      <div className="ui-split-pane">{second}</div>
+      <div className="ui-split-pane" hidden={hiddenPane === 'second'}>
+        {second}
+      </div>
     </div>
   );
 }

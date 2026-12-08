@@ -278,6 +278,9 @@ summary.ui-action:hover {
   overflow: auto;
   scrollbar-gutter: stable;
 }
+.ui-split > [hidden] {
+  display: none;
+}
 .ui-split-pane > header {
   position: sticky;
   top: 0;

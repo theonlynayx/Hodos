@@ -7,6 +7,7 @@ import './styles.css';
 import './reference-layout.css';
 import './tokens.css';
 import './foundation.css';
+import './studio-layout.css';
 
 applyTheme(getTheme());
 applyLanguage(getLanguage());

@@ -15,6 +15,8 @@ node scripts/hodos.mjs check
 
 Setup uses lockfiles and keeps build and dependency caches in `cache/`. The engine uses `engine/.venv`. Set `HODOS_PYTHON` to a compatible Python executable if it cannot be discovered, and `HODOS_UV` if uv is outside `PATH`. Dev starts Vite on `127.0.0.1:1420` and launches Tauri with the project interpreter. Tauri starts and supervises its own engine on a separate loopback port. Closing the window shuts down that session. The frontend served in an ordinary browser shows that the desktop bridge is unavailable.
 
+Direct Tauri development launches can place Cargo output under `apps/desktop/src-tauri/target`. The Windows Vite watcher previously reached that directory while Cargo was replacing or the application was holding an executable, producing `EBUSY`. Vite now ignores `**/src-tauri/target/**` through `server.watch.ignored`. Existing Cargo artifacts and frontend HMR remain available. The root launcher also directs Cargo to `cache/tauri-target`.
+
 The quality command runs formatting, lint, static typing, unit and integration tests, the Vite production build, native checks, the executable build with embedded assets, and the documentation build. Public CI runs CPU checks on Windows and Linux. Installer bundling and independent Linux graphical verification are outside foundation acceptance.
 
 ### Windows graphical check

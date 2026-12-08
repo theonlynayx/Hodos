@@ -399,9 +399,6 @@
   background: var(--panel-inset);
   border-radius: 8px;
 }
-.studio-review .studio-media:not(.studio-media-zoomed) > :is(img, video) {
-  max-height: clamp(190px, 42vh, 525px);
-}
 .studio-review .studio-media {
   margin-block: 6px;
 }

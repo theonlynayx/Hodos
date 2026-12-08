@@ -16,6 +16,8 @@
 
 ## Unreleased product experience
 
+- Rebuild Analysis Studio around verified media, a resizable viewer and contextual configuration, results and history. Exclude Cargo build output from the Vite watcher.
+
 - Add the v0.12.1 shared design foundation, scientific chart primitives, and native development-only component showcase.
 
 - Add an isolated Jinju geographic simulation with reproducible media placements, attributed offline context, project and export disclosures, and site-wide recommendations with explicit missingness.
