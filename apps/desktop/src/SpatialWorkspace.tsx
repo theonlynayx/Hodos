@@ -1113,20 +1113,23 @@ export default function SpatialWorkspace({
                     </details>
                   )}
                   {!project.network && <p>{t('geoNoRoads')}</p>}
-                  <div className="analytics-controls">
-                    {['area', 'roads', 'assessments', 'project', 'csv'].map((kind) => (
-                      <button
-                        type="button"
-                        className="geo-action"
-                        data-geo-export={kind}
-                        key={kind}
-                        disabled={busy}
-                        onClick={() => void download(kind)}
-                      >
-                        {t('geoExport_' + kind)}
-                      </button>
-                    ))}
-                  </div>
+                  <details className="geo-export-menu">
+                    <summary>{t('polishExportGeography')}</summary>
+                    <div className="analytics-controls">
+                      {['area', 'roads', 'assessments', 'project', 'csv'].map((kind) => (
+                        <button
+                          type="button"
+                          className="geo-action"
+                          data-geo-export={kind}
+                          key={kind}
+                          disabled={busy}
+                          onClick={() => void download(kind)}
+                        >
+                          {t('geoExport_' + kind)}
+                        </button>
+                      ))}
+                    </div>
+                  </details>
                 </section>
                 {!!project.segments.length && (
                   <section className="panel">

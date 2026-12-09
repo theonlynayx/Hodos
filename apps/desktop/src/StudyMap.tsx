@@ -28,7 +28,12 @@ export type Collection = {
 };
 export type Layer = 'srri' | 'dqi' | 'completeness' | 'coverage' | 'unobserved' | 'metadata';
 type Props = {
-  site?: { id: string; coordinates: Position; bbox: [number, number, number, number] };
+  site?: {
+    id: string;
+    label?: string;
+    coordinates: Position;
+    bbox: [number, number, number, number];
+  };
   area: Collection;
   context?: Collection;
   roads: Collection;
@@ -206,9 +211,10 @@ function rendered(collection: Collection, layer: Layer, selected: string): Colle
           ...feature.properties,
           color: feature.id === selected ? palette.selected : roadColor(layer, feature.properties),
           highlight: feature.id === selected,
-          major: ['motorway', 'trunk', 'primary', 'secondary'].includes(
-            String((feature.properties.osm_tags as Record<string, unknown> | undefined)?.highway),
-          ),
+          hierarchy:
+            ['motorway', 'trunk', 'primary', 'secondary', 'tertiary'].indexOf(
+              String((feature.properties.osm_tags as Record<string, unknown> | undefined)?.highway),
+            ) + 1,
         },
       })),
   };
@@ -317,9 +323,9 @@ export function StudyMap(props: Props) {
                   'case',
                   ['==', ['get', 'highlight'], true],
                   8,
-                  ['get', 'major'],
-                  5,
-                  3.5,
+                  ['>', ['get', 'hierarchy'], 0],
+                  5.5,
+                  3.2,
                 ],
               },
             },
@@ -335,9 +341,9 @@ export function StudyMap(props: Props) {
                   'case',
                   ['==', ['get', 'highlight'], true],
                   5,
-                  ['get', 'major'],
-                  3.5,
-                  2,
+                  ['>', ['get', 'hierarchy'], 0],
+                  ['match', ['get', 'hierarchy'], [1, 2, 3], 4, 3],
+                  1.9,
                 ],
               },
             },
@@ -491,6 +497,60 @@ export function StudyMap(props: Props) {
       map.setPaintProperty(layer, 'line-opacity', props.roadOpacity ?? 1);
     }
   }, [ready, props.roadOpacity]);
+  const { context: contextFeatures, site: labelSite, roads: labelRoads } = props;
+  useEffect(() => {
+    const map = instance.current;
+    if (!ready || !map || !labelSite) return;
+    const candidates: { name: string; point: Position; school?: boolean }[] = [];
+    if (labelSite.label)
+      candidates.push({ name: labelSite.label, point: labelSite.coordinates, school: true });
+    for (const feature of [...labelRoads.features, ...(contextFeatures?.features ?? [])]) {
+      const name =
+        feature.properties.name ??
+        (feature.properties.osm_tags as Record<string, unknown> | undefined)?.name;
+      if (typeof name !== 'string' || !name.trim() || feature.geometry.type === 'Point') continue;
+      const coordinates =
+        feature.geometry.type === 'Polygon'
+          ? feature.geometry.coordinates[0]
+          : feature.geometry.coordinates;
+      const point = coordinates?.[Math.floor(coordinates.length / 2)];
+      if (point) candidates.push({ name, point });
+    }
+    let labels: Marker[] = [];
+    const renderLabels = () => {
+      labels.forEach((marker) => marker.remove());
+      labels = [];
+      const names = new Set<string>();
+      const cells = new Set<string>();
+      const { clientWidth, clientHeight } = map.getContainer();
+      for (const candidate of candidates) {
+        if (labels.length >= 20) break;
+        if (names.has(candidate.name) || (!candidate.school && map.getZoom() < 14)) continue;
+        const { x, y } = map.project(candidate.point);
+        if (x < 38 || x > clientWidth - 38 || y < 30 || y > clientHeight - 25) continue;
+        const cell = `${Math.floor(x / 150)}/${Math.floor(y / 42)}`;
+        if (cells.has(cell)) continue;
+        const element = document.createElement('span');
+        element.className = candidate.school ? 'offline-map-label school' : 'offline-map-label';
+        element.textContent = candidate.name;
+        labels.push(
+          new Marker({ element, anchor: 'bottom', offset: [0, -9] })
+            .setLngLat(candidate.point)
+            .addTo(map),
+        );
+        names.add(candidate.name);
+        cells.add(cell);
+      }
+    };
+    renderLabels();
+    map.on('moveend', renderLabels);
+    map.on('resize', renderLabels);
+    return () => {
+      map.off('moveend', renderLabels);
+      map.off('resize', renderLabels);
+      labels.forEach((marker) => marker.remove());
+    };
+  }, [ready, labelRoads, contextFeatures, labelSite]);
   const { roads: markerRoads, choosing: placementMode } = props;
   useEffect(() => {
     const map = instance.current;
@@ -540,6 +600,13 @@ export function StudyMap(props: Props) {
       button.title = matchingProvenance ? `${label} · ${provenance}` : label;
       button.setAttribute('aria-label', button.title);
       button.dataset.geoMarker = String(first.properties.marker);
+      button.dataset.provenance = matchingProvenance
+        ? first.properties.method === 'simulated'
+          ? 'simulated'
+          : first.properties.confirmed
+            ? 'confirmed'
+            : 'illustrative'
+        : 'mixed';
       if (group.length > 1) button.textContent = String(group.length);
       button.addEventListener('click', activateMarker);
       markers.push(

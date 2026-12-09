@@ -10,15 +10,7 @@ import { Action, ActionMenu } from './Foundation';
 import { AnalysisContext, AnalysisPicker, DashboardKpi } from './AnalysisDashboard';
 import { AnalyticsCoverage, AnalyticsImagePlane, AnalyticsTime } from './AnalyticsVisuals';
 import { eligiblePassageTotal, type AnalyticsReport as Report } from './analytics-evidence';
-
-const compositionColors: Record<string, string> = {
-  person: '#16c6b7',
-  car: '#e0af36',
-  bicycle: '#a58af5',
-  bus: '#518ce2',
-  truck: '#65b87a',
-  motorcycle: '#d376a1',
-};
+import { studioClassColor } from './StudioSummary';
 
 function Composition({ report }: { report: Report }) {
   const { t, i18n } = useTranslation();
@@ -39,16 +31,13 @@ function Composition({ report }: { report: Report }) {
           <DonutPlot
             values={entries.map((row) => ({
               ...row,
-              color: compositionColors[row.label] ?? 'var(--muted)',
+              color: studioClassColor(row.label),
             }))}
           />
           <ul>
             {entries.map(({ label, value }) => (
               <li key={label}>
-                <i
-                  style={{ backgroundColor: compositionColors[label] ?? 'var(--muted)' }}
-                  aria-hidden="true"
-                />
+                <i style={{ backgroundColor: studioClassColor(label) }} aria-hidden="true" />
                 {t('class_' + label, { defaultValue: label })}
                 <strong>{percent.format(value)}</strong>
               </li>
@@ -82,12 +71,17 @@ export function AnalyticsWorkspace({
   const [passageClass, setPassageClass] = useState('');
   const [report, setReport] = useState<Report>();
   const [sourceMedia, setSourceMedia] = useState<ProjectMedia>();
+  const [playbackFor, setPlaybackFor] = useState('');
+  const [playbackError, setPlaybackError] = useState('');
   const photo = report?.source?.kind === 'image';
   const sourceHash = report?.source?.sha256;
   const [still, setStill] = useState<{ job: string; frame: DetectionFrame }>();
   const view = useMediaPreview(
     sourceMedia?.sha256 === sourceHash ? sourceMedia : undefined,
     !photo,
+  );
+  const playback = useMediaPreview(
+    !photo && playbackFor === job && sourceMedia?.sha256 === sourceHash ? sourceMedia : undefined,
   );
   useEffect(() => {
     if (!sourceHash) return;
@@ -407,6 +401,80 @@ export function AnalyticsWorkspace({
                 <Composition report={report} />
                 <AnalyticsCoverage key={job} report={report} />
               </div>
+              {sourceMedia?.sha256 === sourceHash && sourceMedia?.state === 'verified' && (
+                <section className="panel analytics-source-playback">
+                  <details
+                    open={playbackFor === job}
+                    onToggle={(event) => {
+                      const open = event.currentTarget.open;
+                      setPlaybackFor(open ? job : '');
+                      if (open) setPlaybackError('');
+                    }}
+                  >
+                    <summary>{t('polishPlayback')}</summary>
+                    {playbackError === job ? (
+                      <p role="alert">{t('polishVideoUnavailable')}</p>
+                    ) : playback ? (
+                      <video
+                        key={job}
+                        controls
+                        preload="metadata"
+                        src={playback}
+                        aria-label={t('polishPlayback')}
+                        onError={() => setPlaybackError(job)}
+                      />
+                    ) : (
+                      <p role="status">{t('analyticsLoading')}</p>
+                    )}
+                    <p className="muted">{t('polishPlaybackScope')}</p>
+                  </details>
+                </section>
+              )}
+              {!!report.geometry?.regions?.length && (
+                <section className="panel analytics-zones">
+                  <h2>{t('polishZones')}</h2>
+                  <div className="timeline-scroll">
+                    <table className="analytics-table">
+                      <thead>
+                        <tr>
+                          {[
+                            'polishZones',
+                            'polishZoneEntry',
+                            'polishZoneExit',
+                            'polishZoneDwell',
+                            'analyticsEligible',
+                          ].map((key) => (
+                            <th scope="col" key={key}>
+                              {t(key)}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {report.geometry.regions.map(({ id }) => {
+                          const rows = ['entry', 'exit', 'dwell'].map((kind) =>
+                            report.indicators.find((row) => row.id === `region_${kind}.${id}`),
+                          );
+                          const eligible = rows.find((row) => row?.value != null)?.eligible_seconds;
+                          return (
+                            <tr key={id}>
+                              <th scope="row">{id}</th>
+                              {rows.map((row, index) => (
+                                <td key={index}>{num(row?.value)}</td>
+                              ))}
+                              <td>
+                                {num(eligible)}
+                                {eligible === undefined ? '' : ' s'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="muted">{t('polishZoneScope')}</p>
+                </section>
+              )}
             </>
           )}
           <section className="panel analytics-coverage">

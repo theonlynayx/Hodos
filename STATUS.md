@@ -43,3 +43,5 @@ The v0.12.4 feature branch adds territorial risk alongside the observation dashb
 The v0.12.5 feature branch adds Home, Project and Media dashboards with persisted project history, verified media recovery and a distinct synthetic verification role. Owner visual review is tracked in the [comparison register](docs/development/v012-visual-traceability.md#v0125-home-project-and-media).
 
 The v0.12.6 feature branch adds a scientific Model Lab and persistent application Settings. The [execution ledger](docs/development/v012-ledger.md#v0126-model-laboratory-and-application-settings) records the native Windows evidence, conditional gates and outstanding owner visual review.
+
+The v0.12.7 checkpoint adds coordinated visual polish, recovered historical metrics and an integrated native demonstration walkthrough. The [execution ledger](docs/development/v012-ledger.md#v0127-final-product-polish) records the conditional gates and outstanding visual and accessibility review.

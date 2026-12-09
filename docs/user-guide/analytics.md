@@ -1,5 +1,7 @@
 # Analytics
 
+Open **Source playback** to play and seek within the verified video. The adjacent heatmap summarizes eligible analyzed intervals. For frame-aligned detection and segmentation overlays, open the saved scene in Analysis Studio. The configured-zone table uses the analysis report's stored entry, exit, occupancy and eligible-duration values when available.
+
 Open **Analytics** from the Studio result inspector or choose a saved scene in the workspace. Search by the saved analysis label. The analysis toolbar always retains the selected analysis while you search. The dashboard identifies the source and the recorded camera mode. If the preview is unavailable, the analysis and its evidence remain inspectable.
 
 ## Video evidence

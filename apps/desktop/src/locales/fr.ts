@@ -1,6 +1,67 @@
 import type en from './en';
 
 export default {
+  polishDetectorDevelopment: 'Détecteur privilégié · mesures de développement enregistrées',
+  polishHistorical: 'Évaluations historiques appariées',
+  polishFirstArm: 'Premier groupe évalué',
+  polishSecondArm: 'Second groupe évalué',
+  polishPanel_composition: 'Détection YOLO11 · enrichissement des classes',
+  polishPanel_resolution: 'Masques d’instance YOLO11 · résolution d’entraînement',
+  polishPanel_representation: 'Masques YOLO11 · contours et rastérisation',
+  polishPanel_semanticDevelopment: 'SegFormer · développement KITTI',
+  polishPanel_semanticConfirmation: 'SegFormer · confirmation KITTI réservée',
+  polishPanel_trackingDevelopment: 'ByteTrack · développement MOT17-09',
+  polishPanel_trackingConfirmation: 'ByteTrack · confirmation MOT17-04 réservée',
+  polishProtocol_composition:
+    'Développement COCO, 857 images partagées. L’AP50–95 des boîtes utilise la surface en pixels d’origine. Le candidat enrichi n’a pas été retenu.',
+  polishProtocol_resolution:
+    'Mêmes 480 images COCO de développement et grille d’évaluation de 512 px. Les tailles utilisent la surface des boîtes d’origine. Le F1 de contour des personnes dépend des masques appariés.',
+  polishProtocol_representation:
+    'Même point de contrôle, mêmes annotations COCO de développement, boîtes et scores. Seule la représentation des masques varie. Le F1 de contour utilise les masques appariés de chaque groupe.',
+  polishProtocol_semanticDevelopment:
+    'Même jeu de développement et grille de 384 × 160. Le transfert pondéré comparé au modèle en place teste le transfert. Les deux transferts testent la pondération. La tolérance de contour est de deux pixels.',
+  polishProtocol_semanticConfirmation:
+    'Jeu KITTI réservé, grille de 384 × 160 et tolérance de contour de deux pixels. Examiner la hausse des trottoirs classés comme chaussée avec les gains d’IoU. Le modèle en place reste privilégié.',
+  polishProtocol_trackingDevelopment:
+    'Séquence fixe de développement MOT17-09. La configuration du suivi et la fréquence d’échantillonnage sont des comparaisons distinctes. La configuration d’exécution a été conservée.',
+  polishProtocol_trackingConfirmation:
+    'Séquence fixe réservée MOT17-04. Comparaison des deux cadences sur la cadence commune de notation des identités. Trois passages humains servent à la confirmation.',
+  polishFraction: 'Fraction',
+  polishMissingSegments: 'Indicateurs manquants par tronçon concerné',
+  polishFindSegment: 'Rechercher une voie ou un tronçon',
+  polishPrevious: 'Page précédente',
+  polishNext: 'Page suivante',
+  polishExportGeography: 'Exporter les preuves géographiques',
+  polishRecommendationDistribution: 'Répartition des recommandations',
+  polishWelcomeAlt: 'Piétons au carrefour de Shibuya, à Tokyo',
+  polishWelcomeStill: 'Image vidéo recadrée pour l’affichage',
+  polishCudaReady: 'Moteur local · CUDA vérifié',
+  polishCpuReady: 'Moteur local · CPU disponible',
+  polishNextActions: 'Éléments à examiner',
+  polishNoStudy: 'Définir un site d’étude',
+  polishNoConfirmed: 'Examiner la couverture des observations confirmées',
+  polishUnanalyzed: 'Examiner les médias sans analyse terminée',
+  polishPartialRoads: 'Examiner les tronçons partiellement évalués',
+  polishMissingDqi: 'Examiner les tronçons sans indice DQI',
+  polishPlayback: 'Lire la vidéo source',
+  polishPlaybackScope:
+    'La lecture suit la chronologie de l’enregistrement. La carte thermique et les trajectoires ci-dessus résument les intervalles analysés.',
+  polishZones: 'Zones configurées',
+  polishZoneScope:
+    'La durée admissible et les secondes de suivi concernent les intervalles enregistrés exploitables. Un usager peut entrer ou sortir plusieurs fois d’une zone.',
+  polishZoneEntry: 'Entrées',
+  polishZoneExit: 'Sorties',
+  polishZoneDwell: 'Occupation (s de suivi)',
+  polishVideoUnavailable: 'Impossible de lire la vidéo source.',
+  polishApplyNow: 'Application immédiate',
+  polishApplyFuture: 'Valeurs par défaut des prochaines analyses',
+  polishApplyProject: 'Valeurs par défaut des nouveaux projets et sites',
+  polishApplyRestart: 'La règle de réouverture s’applique au prochain démarrage.',
+  polishMetric_person_boundary_f1: 'F1 de contour des personnes (masques appariés)',
+  polishMetric_person_boundary_matches: 'Masques de personnes appariés',
+  polishMetric_sidewalk_boundary_f1: 'F1 de contour du trottoir',
+  polishMetric_sidewalk_to_road: 'Trottoir classé comme chaussée (fraction)',
+  polishMetric_road_to_sidewalk: 'Chaussée classée comme trottoir (fraction)',
   labTracking_development: 'Panel de développement du suivi',
   labTracking_confirmation: 'Panel réservé de confirmation du suivi',
   labMode_overview: 'Aperçu',

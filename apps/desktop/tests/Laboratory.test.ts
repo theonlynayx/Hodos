@@ -1,7 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createElement } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { comparisonCompatible, epochPoints } from '../src/ModelLab';
 import { defaults, readDefaults, regionalLocale, writeDefaults } from '../src/preferences';
 import type { ModelLabSummary } from '../src/engine';
+import { EpochSeries } from '../src/ScientificCharts';
 
 const base: ModelLabSummary['experiments'][number] = {
   id: 'baseline',
@@ -21,6 +24,43 @@ const base: ModelLabSummary['experiments'][number] = {
 };
 
 describe('registered scientific evidence', () => {
+  it('draws separate traces across missing epochs and exposes visibility controls', () => {
+    const toggle = vi.fn();
+    const { container } = render(
+      createElement(EpochSeries, {
+        title: 'Recorded performance',
+        timeUnit: 'Epoch',
+        unit: 'Fraction',
+        series: [
+          {
+            id: 'ap',
+            label: 'AP',
+            points: epochPoints([
+              [1, 0],
+              [2, 0.2],
+              [4, 0.4],
+            ]),
+          },
+          {
+            id: 'recall',
+            label: 'Recall',
+            points: epochPoints([
+              [1, 0.1],
+              [2, 0.2],
+            ]),
+          },
+        ],
+        hidden: ['recall'],
+        onToggle: toggle,
+      }),
+    );
+    const trace = container.querySelector('[data-chart-series=ap] path')?.getAttribute('d');
+    expect(trace?.match(/M/g)).toHaveLength(2);
+    expect(container.querySelectorAll('[data-chart-series=ap] circle')).toHaveLength(3);
+    expect(container.querySelector('[data-chart-series=recall]')).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Recall' }));
+    expect(toggle).toHaveBeenCalledWith('recall');
+  });
   it('blocks differing data, thresholds and training-only records', () => {
     expect(comparisonCompatible(base, { ...base, id: 'candidate' })).toBe(true);
     expect(

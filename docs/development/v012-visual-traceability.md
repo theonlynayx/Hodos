@@ -183,3 +183,16 @@ Additional captures are `settings-fr-light-1280x720.png` and `lab-ko-dark-1920x1
 `model-lab-reference-comparison.jpg` pairs the approved mockup and the native overview. The overview follows the reference's research summary, chart and prediction layout. Evaluation and comparison have their own modes. The preview uses a saved licensed photograph. The reference also shows a denser multi-series and model comparison overview.
 
 `settings-reference-comparison.jpg` pairs the approved mockup and the native General panel. Search, vertically stacked categories and settings cards follow the reference. Settings persist on change. Backup scheduling, synthetic hardware utilization and other unsupported controls are absent. Physical display scaling and owner visual review remain open.
+
+## v0.12.7 coordinated visual review
+
+The local `artifacts/polish-v0.12.7/visual-index.md` links all ten full-resolution captures and three-column sheets. Each sheet shows the approved reference, the latest relevant prior native baseline, then the actual rebuilt Windows app. The approved reference mockups use illustrative values. The native views use saved public media, cached geographic context and recorded scientific results from an isolated simulation copy. Prior baselines vary by milestone and some inspector details differ.
+
+| Capture numbers | Evidence inspected |
+| --- | --- |
+| 01–03 | Permanent attributed banner, project coverage and next actions, populated media browser. |
+| 04–05 | Saved Shibuya scene with overlays and a separate image-plane aggregate. The source playback is independently seekable. |
+| 06–08 | Segment assessment availability, offline labels from stored geographic context, explicit simulated placements, site-wide recommendation types and inspection evidence. |
+| 09–10 | Scientific training and comparison panels and working Settings. |
+
+The additional captures include empty Media, a marked synthetic recommendation fixture, observation-level risk, the historical comparison workspace, annotation keyboard editing and adjudication, and localized views. Native WebView emulation checked 1280 × 720, 1536 × 960, 1920 × 1080 and 2560 × 1440 with no horizontal document overflow in the selected states. The notes in `final-native.log` record the integrated journey. The corrected focused rerun in `annotations.log` records blind submissions, disagreement, adjudication, exports and reopening. The physical DPI and screen-reader checks remain open.

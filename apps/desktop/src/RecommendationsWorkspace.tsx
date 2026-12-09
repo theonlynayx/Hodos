@@ -2,6 +2,7 @@ import { regionalLocale } from './preferences';
 import { WorkspaceEmpty } from './WorkspaceUI';
 import { Action, Badge, SplitPane } from './Foundation';
 import { DashboardKpi } from './AnalysisDashboard';
+import { Bars } from './ScientificCharts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
@@ -438,7 +439,7 @@ export default function RecommendationsWorkspace({
         {ready && !shown.length && <p role="status">{t('recommendationNoMatch')}</p>}
       </section>
       {study && (
-        <section className="panel">
+        <section className="panel recommendation-distribution">
           <dl className="dashboard-kpis">
             <DashboardKpi label={t('recommendations')} value={number(records.length)} />
             {['further_study', 'inspection', 'candidate_intervention'].map((kind) => (
@@ -449,6 +450,17 @@ export default function RecommendationsWorkspace({
               />
             ))}
           </dl>
+          <Bars
+            title={t('polishRecommendationDistribution')}
+            unit=""
+            values={['further_study', 'inspection', 'candidate_intervention'].map(
+              (category, index) => ({
+                label: t('rec_' + category),
+                value: records.filter((row) => row.category === category).length,
+                color: ['var(--info)', 'var(--warning)', 'var(--accent)'][index],
+              }),
+            )}
+          />
         </section>
       )}
       {study && (
@@ -512,6 +524,11 @@ export default function RecommendationsWorkspace({
                         {t('rec_' + row.rule)} ·{' '}
                         {roads.get(row.segment_id)?.properties.osm_tags?.name ??
                           row.segment_id.slice(0, 8)}
+                        <Badge
+                          tone={row.category === 'candidate_intervention' ? 'success' : 'warning'}
+                        >
+                          {t('rec_' + row.category)}
+                        </Badge>
                       </Action>
                     ))}
                   {groups.map((item) => (

@@ -12,6 +12,7 @@ import './dashboard-layout.css';
 import './territorial-layout.css';
 import './library-layout.css';
 import './laboratory-layout.css';
+import './product-polish.css';
 
 applyTheme(getTheme());
 applyLanguage(getLanguage());

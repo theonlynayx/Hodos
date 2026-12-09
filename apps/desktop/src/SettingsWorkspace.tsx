@@ -260,11 +260,30 @@ export function SettingsWorkspace({
             className="panel"
             key={key}
             data-settings-category={key}
+            aria-label={t('setCategory_' + key)}
+            aria-describedby={
+              ['appearance', 'analysis', 'projects'].includes(key)
+                ? 'setting-scope-' + key
+                : undefined
+            }
             aria-current={key === active ? 'true' : undefined}
             onClick={() => setView(key)}
           >
-            <Icon size={20} />
-            {t('setCategory_' + key)}
+            <Icon size={18} />
+            <span>
+              {t('setCategory_' + key)}
+              {['appearance', 'analysis', 'projects'].includes(key) && (
+                <small id={'setting-scope-' + key}>
+                  {t(
+                    key === 'analysis'
+                      ? 'polishApplyFuture'
+                      : key === 'projects'
+                        ? 'polishApplyProject'
+                        : 'polishApplyNow',
+                  )}
+                </small>
+              )}
+            </span>
           </button>
         ))}
         {!found.length && <p>{t('labEmpty')}</p>}
@@ -333,6 +352,7 @@ export function SettingsWorkspace({
                   />
                 </Setting>
                 {failed && <p role="alert">{t('request_failed')}</p>}
+                <p className="muted">{t('polishApplyRestart')}</p>
               </section>
             </div>
           )}

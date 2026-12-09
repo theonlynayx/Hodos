@@ -1,6 +1,67 @@
 import type en from './en';
 
 export default {
+  polishDetectorDevelopment: '기본 탐지기 · 기록된 개발 평가 지표',
+  polishHistorical: '동일 조건의 과거 평가',
+  polishFirstArm: '첫 번째 평가군',
+  polishSecondArm: '두 번째 평가군',
+  polishPanel_composition: 'YOLO11 탐지 · 클래스 보강',
+  polishPanel_resolution: 'YOLO11 인스턴스 마스크 · 학습 해상도',
+  polishPanel_representation: 'YOLO11 마스크 · 윤곽선 및 래스터 재현',
+  polishPanel_semanticDevelopment: 'SegFormer · KITTI 개발 세트',
+  polishPanel_semanticConfirmation: 'SegFormer · KITTI 유보 확인 세트',
+  polishPanel_trackingDevelopment: 'ByteTrack · MOT17-09 개발 세트',
+  polishPanel_trackingConfirmation: 'ByteTrack · MOT17-04 유보 확인 세트',
+  polishProtocol_composition:
+    'COCO 개발용 공통 이미지 857장. 박스 AP50–95는 원본 픽셀 면적 구간을 사용합니다. 클래스 보강 후보는 채택되지 않았습니다.',
+  polishProtocol_resolution:
+    '동일한 COCO 개발 이미지 480장과 512 px 평가 격자입니다. 크기는 원본 박스 면적입니다. 사람 경계 F1은 일치한 마스크에 한해 계산됩니다.',
+  polishProtocol_representation:
+    '체크포인트, COCO 개발 라벨, 박스와 점수는 동일합니다. 마스크 표현만 다릅니다. 경계 F1은 각 평가군에서 일치한 마스크를 사용합니다.',
+  polishProtocol_semanticDevelopment:
+    '동일한 개발 세트와 384 × 160 격자입니다. 가중 전이 모델과 기존 모델의 비교는 전이를, 두 전이 모델의 비교는 클래스 가중치를 평가합니다. 경계 허용 오차는 격자 2픽셀입니다.',
+  polishProtocol_semanticConfirmation:
+    'KITTI 유보 세트, 384 × 160 격자와 경계 허용 오차 2픽셀입니다. IoU 향상과 함께 보도가 차도로 분류된 비율 증가를 확인하세요. 기존 모델이 기본값입니다.',
+  polishProtocol_trackingDevelopment:
+    '고정 카메라 MOT17-09 개발 세트입니다. 추적 설정과 샘플링 주기는 별도의 비교입니다. 기존 실행 설정을 유지했습니다.',
+  polishProtocol_trackingConfirmation:
+    '고정 카메라 MOT17-04 유보 세트입니다. 공통 ID 평가 주기에서 두 추적 주기를 비교합니다. 통행 확인에는 사람이 주석한 이벤트 3개를 사용합니다.',
+  polishFraction: '비율',
+  polishMissingSegments: '영향을 받은 구간별 누락 지표',
+  polishFindSegment: '도로 또는 구간 검색',
+  polishPrevious: '이전 페이지',
+  polishNext: '다음 페이지',
+  polishExportGeography: '지리 근거 내보내기',
+  polishRecommendationDistribution: '권고 분포',
+  polishWelcomeAlt: '도쿄 시부야 교차로를 건너는 보행자',
+  polishWelcomeStill: '표시용으로 잘라낸 동영상 프레임',
+  polishCudaReady: '로컬 엔진 · CUDA 확인됨',
+  polishCpuReady: '로컬 엔진 · CPU 사용 가능',
+  polishNextActions: '검토할 근거',
+  polishNoStudy: '조사 지점 정의',
+  polishNoConfirmed: '확인된 관측 범위 검토',
+  polishUnanalyzed: '완료된 분석이 없는 미디어 검토',
+  polishPartialRoads: '부분 평가된 구간 검토',
+  polishMissingDqi: 'DQI 근거가 없는 구간 검토',
+  polishPlayback: '원본 동영상 재생',
+  polishPlaybackScope:
+    '원본 재생은 녹화 시간축을 따릅니다. 위의 히트맵과 궤적은 분석된 구간의 요약입니다.',
+  polishZones: '설정된 구역',
+  polishZoneScope:
+    '노출 시간과 추적 초는 유효한 기록 구간에 적용됩니다. 같은 도로 이용자가 한 구역에 여러 번 진입하거나 이탈할 수 있습니다.',
+  polishZoneEntry: '진입',
+  polishZoneExit: '이탈',
+  polishZoneDwell: '점유 (추적 초)',
+  polishVideoUnavailable: '원본 동영상을 불러올 수 없습니다.',
+  polishApplyNow: '즉시 적용',
+  polishApplyFuture: '향후 분석에 적용되는 기본값',
+  polishApplyProject: '새 프로젝트 및 조사 지점 기본값',
+  polishApplyRestart: '다시 열기 정책은 다음 시작 시 적용됩니다.',
+  polishMetric_person_boundary_f1: '사람 경계 F1 (일치 마스크)',
+  polishMetric_person_boundary_matches: '일치한 사람 마스크',
+  polishMetric_sidewalk_boundary_f1: '보도 경계 F1',
+  polishMetric_sidewalk_to_road: '차도로 분류된 보도 (비율)',
+  polishMetric_road_to_sidewalk: '보도로 분류된 차도 (비율)',
   labTracking_development: '추적 개발 패널',
   labTracking_confirmation: '별도 추적 확인 패널',
   labMode_overview: '개요',

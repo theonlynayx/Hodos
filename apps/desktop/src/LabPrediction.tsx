@@ -5,6 +5,7 @@ import { readEngine } from './engine';
 import { projectRequest, type ProjectMedia, type ProjectState } from './ProjectWorkspace';
 import { isVideoMedia, useMediaPreview } from './MediaThumbnail';
 import type { AnalysisResult } from './analysis-types';
+import { studioClassColor } from './StudioSummary';
 
 export function LabPrediction({
   project,
@@ -34,9 +35,13 @@ export function LabPrediction({
           )
           .map((row) => [row.id, row]),
       );
-      const job = project.analyses.find(
+      const verified = project.analyses.filter(
         (row) => row.result_available && row.media_id && byId.has(row.media_id),
       );
+      const job =
+        verified.find((row) =>
+          /crosswalk|crossing|intersection/i.test(byId.get(row.media_id!)?.name ?? ''),
+        ) ?? verified[0];
       if (!job?.media_id || signal.aborted) return;
       const engine = await readEngine();
       const result = await engine?.analysisResult(job.id, signal);
@@ -57,7 +62,7 @@ export function LabPrediction({
           <svg viewBox={`0 0 ${frame.width} ${frame.height}`} role="img" aria-label={media.name}>
             <image href={preview} width={frame.width} height={frame.height} />
             {overlay &&
-              frame.detections.map(({ box }, index) => (
+              frame.detections.map(({ box, label }, index) => (
                 <rect
                   key={index}
                   x={box.x1}
@@ -65,7 +70,7 @@ export function LabPrediction({
                   width={box.x2 - box.x1}
                   height={box.y2 - box.y1}
                   fill="none"
-                  stroke="#20e7d2"
+                  stroke={studioClassColor(label)}
                   strokeWidth={2}
                   vectorEffect="non-scaling-stroke"
                 />

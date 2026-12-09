@@ -48,5 +48,6 @@
 *.jpeg
 *.heic
 *.webp
+!/apps/desktop/public/hodos-welcome.webp
 .DS_Store
 Thumbs.db

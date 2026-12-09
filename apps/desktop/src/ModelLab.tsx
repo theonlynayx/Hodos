@@ -3,9 +3,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Action, Badge, SplitPane } from './Foundation';
 import { DashboardKpi } from './AnalysisDashboard';
-import { Bars, Trend } from './ScientificCharts';
+import { Bars, EpochSeries } from './ScientificCharts';
 import { readEngine, type ModelLabSummary } from './engine';
 import { ViewTabs } from './WorkspaceUI';
+import { HistoricalComparisons } from './HistoricalComparisons';
 
 type Experiment = ModelLabSummary['experiments'][number];
 type Model = ModelLabSummary['models'][number];
@@ -285,10 +286,20 @@ function Training({ record }: { record: Experiment }) {
   const { t } = useTranslation();
   const series = Object.entries(record.training ?? {});
   const [metric, setMetric] = useState('');
+  const [hidden, setHidden] = useState<string[]>([]);
   const active =
     series.find(([key]) => key === metric) ??
     series.find(([key]) => key === 'metrics/mAP50-95(B)') ??
     series[0];
+  const selected = active?.[0] ?? '';
+  const paired = selected.match(/^(?:train|val)\/(.+_loss)$/);
+  const task = selected.match(/\(([BM])\)$/)?.[1];
+  const matched = series.filter(([key]) => {
+    if (paired) return key === 'train/' + paired[1] || key === 'val/' + paired[1];
+    if (task) return key.startsWith('metrics/') && key.endsWith('(' + task + ')');
+    if (selected.startsWith('lr/')) return key.startsWith('lr/');
+    return key === selected;
+  });
   return (
     <section className="panel" data-lab-training>
       <h2>{t('labTrainingCurves')}</h2>
@@ -304,11 +315,21 @@ function Training({ record }: { record: Experiment }) {
               ))}
             </select>
           </label>
-          <Trend
+          <EpochSeries
             title={t(metricNames[active[0]] ?? active[0], { defaultValue: active[0] })}
-            points={epochPoints(active[1])}
+            series={matched.map(([id, samples]) => ({
+              id,
+              label: t(metricNames[id] ?? id, { defaultValue: id }),
+              points: epochPoints(samples),
+            }))}
+            hidden={hidden}
+            onToggle={(id) =>
+              setHidden((current) =>
+                current.includes(id) ? current.filter((key) => key !== id) : [...current, id],
+              )
+            }
             timeUnit={t('labEpoch')}
-            unit={t('labRecordedValue')}
+            unit={t(task || selected.startsWith('val_') ? 'polishFraction' : 'labRecordedValue')}
           />
         </>
       ) : (
@@ -443,10 +464,12 @@ function Compare({ experiments }: { experiments: Experiment[] }) {
 export function ModelLab({
   annotations,
   diagnostics,
+  hardware,
   example,
 }: {
   annotations?: ReactNode;
   diagnostics?: ReactNode;
+  hardware?: ReactNode;
   example?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
@@ -480,6 +503,12 @@ export function ModelLab({
     b.created_at.localeCompare(a.created_at),
   );
   const roles = catalog?.operational ?? {};
+  const defaultDetector = models.find((row) => row.id === roles.detect);
+  const detectorEvidence = experiments.find((row) => row.id === defaultDetector?.experiment_id);
+  const previewTraining =
+    detectorEvidence && Object.keys(detectorEvidence.training ?? {}).length
+      ? detectorEvidence
+      : experiments.find((row) => Object.keys(row.training ?? {}).length > 0);
   const modelFacets = (row: Model) =>
     [
       row.architecture,
@@ -608,12 +637,29 @@ export function ModelLab({
                 <Badge>ByteTrack</Badge>
               </div>
               <p className="muted">{t('labOperationalScope')}</p>
+              {hardware}
+              {detectorEvidence && (
+                <>
+                  <div className="lab-role">
+                    <span>{t('polishDetectorDevelopment')}</span>
+                    <Action onClick={() => navigate('experiments', detectorEvidence.id)}>
+                      {t('labMode_experiments')}
+                    </Action>
+                  </div>
+                  <Values
+                    data={Object.fromEntries(
+                      [
+                        'metrics/mAP50(B)',
+                        'metrics/mAP50-95(B)',
+                        'metrics/precision(B)',
+                        'metrics/recall(B)',
+                      ].map((key) => [key, detectorEvidence.metrics[key]]),
+                    )}
+                  />
+                </>
+              )}
             </section>
-            {experiments.find((row) => Object.keys(row.training ?? {}).length > 0) && (
-              <Training
-                record={experiments.find((row) => Object.keys(row.training ?? {}).length > 0)!}
-              />
-            )}
+            {previewTraining && <Training record={previewTraining} />}
             {example}
             <section className="panel lab-recent">
               <h2>{t('labMode_experiments')}</h2>
@@ -634,9 +680,17 @@ export function ModelLab({
                 </div>
               ))}
             </section>
+            {!!catalog.refinement?.length && (
+              <section className="panel lab-overview-comparison">
+                <HistoricalComparisons panels={catalog.refinement} />
+              </section>
+            )}
           </div>
         ) : mode === 'comparison' ? (
-          <Compare experiments={experiments} />
+          <>
+            <HistoricalComparisons panels={catalog.refinement ?? []} />
+            <Compare experiments={experiments} />
+          </>
         ) : (
           <SplitPane
             className="lab-split"

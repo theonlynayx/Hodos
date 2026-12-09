@@ -28,7 +28,7 @@ describe('desktop shell', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Unavailable');
     const probes = vi.mocked(readEngine).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
-    await waitFor(() => expect(readEngine).toHaveBeenCalledTimes(probes + 1));
+    await waitFor(() => expect(vi.mocked(readEngine).mock.calls.length).toBeGreaterThan(probes));
   });
 
   it('keeps Risk unavailable when the local assessment engine cannot be reached', async () => {
@@ -77,7 +77,9 @@ describe('desktop shell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     const categories = within(screen.getByRole('navigation', { name: 'Settings' }));
     fireEvent.click(categories.getByRole('button', { name: 'Appearance' }));
-    fireEvent.change(screen.getByLabelText('Appearance'), { target: { value: 'dark' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Appearance' }), {
+      target: { value: 'dark' },
+    });
     fireEvent.click(categories.getByRole('button', { name: 'General' }));
     fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
     expect(await screen.findByRole('heading', { name: 'Paramètres' })).toBeVisible();

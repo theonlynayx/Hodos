@@ -1,0 +1,128 @@
+.hero-image img {
+  object-position: center 53%;
+}
+.hero-image a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.project-observation-meter,
+.project-observation-meter label {
+  display: grid;
+  gap: var(--space-1);
+}
+.project-observation-meter meter {
+  width: 100%;
+}
+.project-next-actions ul {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+.project-next-actions button,
+.territorial-road-list button,
+.recommendation-list button {
+  white-space: normal;
+  text-align: start;
+}
+.offline-map-label {
+  z-index: 1;
+  max-width: 175px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--panel);
+  color: var(--text);
+  font:
+    600 11px/1.3 system-ui,
+    sans-serif;
+  pointer-events: none;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.offline-map-label.school {
+  z-index: 2;
+  border-color: var(--accent);
+  font-size: 12px;
+}
+.geo-marker-target[data-provenance='simulated'] {
+  border-style: dashed;
+}
+.geo-marker-target:focus-visible {
+  outline-offset: 3px;
+  z-index: 3;
+}
+.geo-export-menu .analytics-controls,
+.territorial-road-list .studio-field {
+  margin-block-start: var(--space-2);
+}
+.recommendation-distribution {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr);
+  gap: var(--space-2);
+  align-items: center;
+}
+.recommendation-distribution .ui-chart {
+  margin: 0;
+}
+.chart-series-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: var(--detail-size);
+}
+.chart-series-controls input {
+  margin-inline-end: 3px;
+}
+.historical-comparison table th {
+  overflow-wrap: anywhere;
+}
+.lab-overview-comparison {
+  grid-column: 1 / -1;
+}
+.lab-overview .lab-values {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lab-overview-comparison > .panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.analytics-source-playback,
+.analytics-zones {
+  grid-column: 1 / -1;
+}
+.analytics-source-playback video {
+  display: block;
+  width: min(100%, 840px);
+  max-height: 58vh;
+  margin: 10px auto;
+  background: var(--panel-inset);
+}
+.laboratory-settings .settings-nav button small {
+  display: block;
+  color: var(--muted);
+  font-weight: normal;
+  line-height: 1.2;
+}
+.laboratory-settings input[type='checkbox'][data-setting] {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+.studio-review .studio-layer-controls {
+  gap: 4px 9px;
+  padding-block: 4px;
+}
+.studio-filmstrip button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.media-workspace .media-card:has(input:checked) {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+@media (max-width: 1040px) {
+  .recommendation-distribution {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

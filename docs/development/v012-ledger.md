@@ -165,3 +165,25 @@ This local checkpoint follows the owner's approval of the v0.12.5 visual directi
 Regression passed 164 tests (127 engine, 35 desktop and two Rust). Ruff, Pyright, Prettier, ESLint, TypeScript, Rust formatting and Clippy passed. The production frontend, retained Windows target and strict MkDocs built. Existing Vite chunk-size and sandbox Cargo hard-link warnings remain. The initial native harness called the API before engine readiness and was corrected. The first Settings comparison exposed inherited grid columns that compressed the controls. The revised layout uses a single content column with wider cards.
 
 Read-only checks matched the three active neural checkpoint hashes, original archive hashes and all 106 preserved analysis and media pairs. Saved analytics and the historical experimental SRRI and independent DQI match the existing timing and evidence records. No training or inference rerun was needed.
+
+## v0.12.7 final product polish
+
+The owner approved the overall direction of all ten existing workspaces. This checkpoint covers coordinated polish and retains owner sign-off for the new native evidence.
+
+| Gate | State | Evidence and limitations |
+| --- | --- | --- |
+| A · Global visual harmonization | CONDITIONAL PASS | Compared all ten workspaces and used shared chart, typography, badge and focus styles. A complete accessibility and component-consistency sweep remains open. |
+| B · Home and branding | PASS | Permanent licensed Shibuya banner with original credit, local engine capability summary and retained recent, pinned, reference and segregated synthetic history. |
+| C · Project and Media | CONDITIONAL PASS | Added actual coverage bars and contextual evidence actions. Native Media loaded the 106-item portfolio. Tags, notes and a timed browsing benchmark remain open. |
+| D · Analysis Studio | CONDITIONAL PASS | Compact overlay controls and clear selected frames. Native saved Shibuya playback restored recorded scene overlays. Larger preview and complete active and cancelled workflow retests remain open. |
+| E · Analytics | CONDITIONAL PASS | Verified source playback and seeking separately from saved aggregate visualizations. The zone table reads recorded report indicators. Synchronized dynamic overlays remain in Studio. |
+| F · Territorial Risk and cartography | CONDITIONAL PASS | Verified 370 segments, 48 partial, 322 unavailable, zero confirmed, the road list, offline names, geographic marker inspection, and simulated GeoJSON. Richer clustering and geographic symbol styling remain open. |
+| G · Recommendations | PASS | Actual distribution, category badges, grouped further-study records, inspection and whole-site screening. The marked synthetic project retained its separate provenance. |
+| H · Model Lab | CONDITIONAL PASS | Added compatible epoch series and seven historical panels across detection, instance segmentation, semantic segmentation and tracking. Native comparison checked the panels. Focused native synthetic annotation passed. The categorized failure gallery remains open. |
+| I · Settings | CONDITIONAL PASS | Refined category descriptions and field alignment and visited all categories natively. Full per-setting native effects matrix remains open. |
+| J · Interaction and accessibility | CONDITIONAL PASS | Keyboard annotation and focus checked. Representative English, French and Korean captures cover four emulated viewports. Physical monitor transitions, screen-reader testing and an actual Explorer drop remain open. |
+| K · Integrated demonstration | PASS | Reused isolated copies of all five projects and exercised saved scene, observation and territorial risk, geographic inspection, site-wide screening, export and saved scene reopening. See the [walkthrough](../user-guide/university-demonstration.md). |
+
+The [visual traceability register](v012-visual-traceability.md#v0127-coordinated-visual-review), [scientific inventory](v012-scientific-artifacts.md) and [outstanding issue register](v012-release-polish.md#v0127-outstanding-issues) retain the evidence and review priorities. No new training, inference or scientific scoring changes were needed. The archived media, weights, historic results, ByteTrack defaults, project schemas and rules are preserved.
+
+Regression passed 166 tests (128 engine, 36 desktop and two Rust). Formatting, lint, Pyright, TypeScript, the frontend production build, retained Windows build and strict MkDocs passed. Existing bundle-size and Cargo hard-link warnings remain. An early capture exposed an Analytics grid break and the playback row was moved beneath the chart group. The isolated native fixture rehearsal also corrected the new-project request and the annotation waiter's return value.

@@ -2,6 +2,9 @@
 
 ## v0.12 in development
 
+- Added a licensed permanent Home banner, evidence-led project next actions, offline geographic labels, site and recommendation distributions, and Analytics source playback and zone evidence.
+- Recovered historical object-size AP and boundary F1 in Model Lab and added matched YOLO11, SegFormer and ByteTrack historical panels and selectable training series.
+
 - Rebuilt Model Lab around the operational checkpoints and recorded training, evaluation, tracking, and annotation evidence. Added evidence-gated numerical comparison and a saved prediction preview.
 - Added searchable Settings, persistent workspace and analysis defaults, storage diagnostics, and controls for regional formats and project reopening.
 

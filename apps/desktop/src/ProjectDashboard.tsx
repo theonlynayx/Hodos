@@ -128,6 +128,22 @@ export function ProjectDashboard({
   const summary = project.overview;
   const confirmed = study?.segments.filter((row) => row.observations.length).length;
   const placed = study?.segments.filter((row) => row.simulated_observations?.length).length;
+  const partial = study?.segments.filter((row) => row.state === 'partial').length;
+  const unavailableDqi = study?.segments.filter((row) => row.dqi_bounds == null).length;
+  const alerts = [
+    [project.sites.length === 0, 'polishNoStudy', undefined, openMap],
+    [!!study?.segments.length && confirmed === 0, 'polishNoConfirmed', undefined, openMap],
+    [
+      summary?.media !== undefined &&
+        summary.analyzed_media !== undefined &&
+        summary.media > summary.analyzed_media,
+      'polishUnanalyzed',
+      (summary?.media ?? 0) - (summary?.analyzed_media ?? 0),
+      () => onWorkspace?.('media'),
+    ],
+    [Boolean(partial), 'polishPartialRoads', partial, () => onWorkspace?.('risk')],
+    [Boolean(unavailableDqi), 'polishMissingDqi', unavailableDqi, () => onWorkspace?.('risk')],
+  ] as const;
   const links = [
     ['projectSites', project.sites.length, openMap],
     ['media', summary?.media, () => onWorkspace?.('media')],
@@ -203,6 +219,21 @@ export function ProjectDashboard({
             <DashboardKpi label={t('recommendationCoverage_simulated')} value={show(placed)} />
           )}
         </dl>
+        {!!study?.segments.length && (
+          <div className="project-observation-meter">
+            <label>
+              {t('territoryConfirmed')} · {show(confirmed)} / {show(study.segments.length)}
+              <meter min={0} max={study.segments.length} value={confirmed ?? 0} />
+            </label>
+            {project.kind === 'simulation' && (
+              <label>
+                {t('recommendationCoverage_simulated')} · {show(placed)} /{' '}
+                {show(study.segments.length)}
+                <meter min={0} max={study.segments.length} value={placed ?? 0} />
+              </label>
+            )}
+          </div>
+        )}
       </section>
       <section className="panel project-progression">
         <h2>{t('libraryStudyProgression')}</h2>
@@ -215,6 +246,23 @@ export function ProjectDashboard({
           ))}
         </ol>
       </section>
+      {alerts.some(([show]) => show) && (
+        <section className="panel project-next-actions">
+          <h2>{t('polishNextActions')}</h2>
+          <ul>
+            {alerts
+              .filter(([show]) => show)
+              .map(([, label, count, follow]) => (
+                <li key={label}>
+                  <Action onClick={follow}>
+                    {t(label)}
+                    {count === undefined ? '' : ' · ' + show(count)}
+                  </Action>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
       <ProjectActivity project={project} limit={5} onResult={onResult} />
     </div>
   );

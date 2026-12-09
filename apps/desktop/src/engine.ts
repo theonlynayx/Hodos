@@ -54,6 +54,12 @@ export interface Capabilities {
 type ResearchMetrics = Record<string, number>;
 
 export interface ModelLabSummary {
+  refinement?: Array<{
+    id: string;
+    source: string;
+    family: 'detect' | 'instance' | 'semantic' | 'track';
+    rows: Record<string, ResearchMetrics>;
+  }>;
   datasets: Array<{
     id: string;
     name: string;

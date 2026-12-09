@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 type Point = { x: number; value: number | null; breakBefore?: boolean };
 type Datum = { label: string; value: number | null; color?: string };
 const plot = { left: 47, right: 458, top: 18, bottom: 124 };
+const seriesColors = ['var(--accent)', 'var(--info)', 'var(--warning)', 'var(--simulation)'];
 
 function useNumber() {
   const { i18n } = useTranslation();
@@ -17,6 +18,109 @@ export function Chart({ title, children }: { title: string; children: ReactNode 
       <figcaption>{title}</figcaption>
       {children}
     </figure>
+  );
+}
+
+export function EpochSeries({
+  title,
+  timeUnit,
+  unit,
+  series,
+  hidden,
+  onToggle,
+}: {
+  title: string;
+  timeUnit: string;
+  unit: string;
+  series: { id: string; label: string; points: Point[] }[];
+  hidden: string[];
+  onToggle: (id: string) => void;
+}) {
+  const number = useNumber();
+  const active = series.filter(({ id }) => !hidden.includes(id));
+  const points = series.flatMap((row) => row.points);
+  const start = Math.min(...points.map(({ x }) => x));
+  const end = Math.max(...points.map(({ x }) => x));
+  const max = Math.max(Number.EPSILON, ...points.map(({ value }) => value ?? 0));
+  const xPosition = (epoch: number) =>
+    plot.left + ((epoch - start) / (end - start || 1)) * (plot.right - plot.left);
+  const yPosition = (value: number) => plot.bottom - (value / max) * (plot.bottom - plot.top);
+  const color = (id: string) =>
+    seriesColors[series.findIndex((row) => row.id === id) % seriesColors.length];
+  return (
+    <Chart title={title}>
+      <p className="ui-chart-units">
+        {unit} · {timeUnit}
+      </p>
+      <div className="chart-series-controls">
+        {series.map(({ id, label }) => (
+          <label key={id}>
+            <input type="checkbox" checked={!hidden.includes(id)} onChange={() => onToggle(id)} />
+            <span style={{ color: color(id) }} aria-hidden="true">
+              ●
+            </span>{' '}
+            {label}
+          </label>
+        ))}
+      </div>
+      <svg viewBox="0 0 475 150" role="img" aria-label={title}>
+        {[0, max / 2, max].map((value) => (
+          <g key={value}>
+            <path d={`M${plot.left} ${yPosition(value)} H${plot.right}`} />
+            <text x={plot.left - 6} y={yPosition(value) + 4} textAnchor="end">
+              {number.format(value)}
+            </text>
+          </g>
+        ))}
+        {active.map(({ id, label, points }) => {
+          const lines: string[] = [];
+          let penUp = true;
+          for (const point of points) {
+            if (point.value === null) {
+              penUp = true;
+              continue;
+            }
+            lines.push(
+              `${penUp || point.breakBefore ? 'M' : 'L'}${xPosition(point.x)},${yPosition(point.value)}`,
+            );
+            penUp = false;
+          }
+          return (
+            <g key={id} data-chart-series={id}>
+              <path
+                d={lines.join(' ')}
+                style={{ stroke: color(id), fill: 'none', strokeWidth: 2 }}
+              />
+              {points.map(({ x, value }) =>
+                value === null ? null : (
+                  <circle
+                    key={x}
+                    cx={xPosition(x)}
+                    cy={yPosition(value)}
+                    r="3"
+                    style={{ fill: color(id) }}
+                  >
+                    <title>
+                      {label} · {timeUnit} {x} · {number.format(value)} {unit}
+                    </title>
+                  </circle>
+                ),
+              )}
+            </g>
+          );
+        })}
+        {[...new Set([start, end])].map((epoch) => (
+          <text
+            key={epoch}
+            x={xPosition(epoch)}
+            y="143"
+            textAnchor={epoch === start ? 'start' : 'end'}
+          >
+            {timeUnit} {epoch}
+          </text>
+        ))}
+      </svg>
+    </Chart>
   );
 }
 

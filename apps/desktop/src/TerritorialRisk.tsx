@@ -57,6 +57,8 @@ export default function TerritorialRisk({
     records: Recommendation[] | null;
   }>();
   const [failed, setFailed] = useState('');
+  const [segmentFilter, setSegmentFilter] = useState('');
+  const [segmentPage, setSegmentPage] = useState(0);
   const requestKey = `${site}/${snapshot}`;
   useEffect(() => {
     if (!site) return;
@@ -99,6 +101,26 @@ export default function TerritorialRisk({
       segment?.excluded_observations.includes(row.id),
   );
   const counts = study && territorialCounts(study.segments);
+  const segmentsById = new Map(study?.segments.map((row) => [row.segment_id, row]));
+  const missingByIndicator = new Map<string, number>();
+  for (const row of study?.segments ?? []) {
+    for (const key of new Set(row.missing_indicators)) {
+      missingByIndicator.set(key, (missingByIndicator.get(key) ?? 0) + 1);
+    }
+  }
+  const missing = [...missingByIndicator].sort(([, left], [, right]) => right - left);
+  const segmentRoads = (study?.roads.features ?? []).filter(
+    (row): row is typeof row & { id: string } => !!row.id && segmentsById.has(row.id),
+  );
+  const normalizedFilter = segmentFilter.trim().toLocaleLowerCase();
+  const matchingRoads = segmentRoads.filter((row) => {
+    const name = (row.properties.osm_tags as Record<string, string> | undefined)?.name;
+    return `${name ?? ''} ${row.id} ${row.properties.osm_way_id}`
+      .toLocaleLowerCase()
+      .includes(normalizedFilter);
+  });
+  const pageSize = 12;
+  const offset = Math.min(segmentPage, Math.max(0, Math.ceil(matchingRoads.length / pageSize) - 1));
   const simulation = study?.project_kind === 'simulation';
   const select = (id: string) => {
     onContext({ site, snapshot: study?.network?.id ?? '', segment: id });
@@ -145,7 +167,7 @@ export default function TerritorialRisk({
               onChange={(event) => select(event.target.value)}
             >
               <option value="">{t('geoChoose')}</option>
-              {study.roads.features.map((row) => {
+              {segmentRoads.map((row) => {
                 const tags = row.properties.osm_tags as Record<string, string> | undefined;
                 return (
                   <option key={row.id} value={row.id}>
@@ -234,6 +256,78 @@ export default function TerritorialRisk({
                         },
                       ]}
                     />
+                    {records && (
+                      <Bars
+                        title={t('polishRecommendationDistribution')}
+                        unit=""
+                        values={['further_study', 'inspection', 'candidate_intervention'].map(
+                          (category) => ({
+                            label: t('rec_' + category),
+                            value: records.filter((row) => row.category === category).length,
+                          }),
+                        )}
+                      />
+                    )}
+                    {missing.length > 0 && (
+                      <section>
+                        <h3>{t('polishMissingSegments')}</h3>
+                        <table className="analytics-table">
+                          <tbody>
+                            {missing.slice(0, 6).map(([key, count]) => (
+                              <tr key={key}>
+                                <th scope="row">
+                                  {t('riskIndicator_' + key, { defaultValue: key })}
+                                </th>
+                                <td>{show(count)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </section>
+                    )}
+                    {study.network && (
+                      <details className="territorial-road-list">
+                        <summary>
+                          {t('geoSegment')} · {show(segmentRoads.length)}
+                        </summary>
+                        <label className="studio-field">
+                          {t('polishFindSegment')}
+                          <input
+                            type="search"
+                            value={segmentFilter}
+                            onChange={(event) => {
+                              setSegmentFilter(event.target.value);
+                              setSegmentPage(0);
+                            }}
+                          />
+                        </label>
+                        {!matchingRoads.length && <p>{t('recommendationNoMatch')}</p>}
+                        {matchingRoads
+                          .slice(offset * pageSize, (offset + 1) * pageSize)
+                          .map((row) => (
+                            <div className="lab-role" key={row.id}>
+                              <Action onClick={() => select(row.id)}>
+                                {(row.properties.osm_tags as Record<string, string> | undefined)
+                                  ?.name ?? `OSM ${row.properties.osm_way_id}`}{' '}
+                                · {row.id.slice(0, 8)}
+                              </Action>
+                              {segmentsById.has(row.id) &&
+                                t('geoState_' + segmentsById.get(row.id)?.state)}
+                            </div>
+                          ))}
+                        <div className="ui-toolbar">
+                          <Action disabled={!offset} onClick={() => setSegmentPage(offset - 1)}>
+                            {t('polishPrevious')}
+                          </Action>
+                          <Action
+                            disabled={(offset + 1) * pageSize >= matchingRoads.length}
+                            onClick={() => setSegmentPage(offset + 1)}
+                          >
+                            {t('polishNext')}
+                          </Action>
+                        </div>
+                      </details>
+                    )}
                     <Action onClick={() => onRecommendations(contextFor(''))}>
                       {t('recommendations')}
                     </Action>

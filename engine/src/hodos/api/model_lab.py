@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, TypeAdapter, ValidationError
 from starlette.responses import FileResponse
 
+from hodos.api.refinement_evidence import RefinementPanel, refinement_panels
 from hodos.detection import available_models
 from hodos.research import DatasetRecord, ExperimentRecord, ModelRecord, Registry, within, workspace
 from hodos.semantic_data import SUPPORTED
@@ -83,6 +84,7 @@ class ModelLab(BaseModel):
     models: list[ModelView]
     experiments: list[ExperimentView]
     operational: dict[str, str]
+    refinement: list[RefinementPanel]
 
 
 def evidence_json(path: Path) -> dict | list:
@@ -244,6 +246,7 @@ def model_lab() -> ModelLab:
             if isinstance(row, ExperimentRecord)
         ],
         operational=operational,
+        refinement=refinement_panels(root),
     )
 
 

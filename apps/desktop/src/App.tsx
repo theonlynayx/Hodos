@@ -7,7 +7,6 @@ import { AnalysisStudio } from './AnalysisStudio';
 import { AnalyticsWorkspace } from './AnalyticsWorkspace';
 import { RiskWorkspace } from './RiskWorkspace';
 import { ModelLab } from './ModelLab';
-import { useMediaPreview } from './MediaThumbnail';
 import { SettingsWorkspace } from './SettingsWorkspace';
 import { LabPrediction } from './LabPrediction';
 import { AnnotationWorkspace } from './AnnotationWorkspace';
@@ -22,7 +21,6 @@ import {
   type ProjectState,
   type SegmentContext,
 } from './ProjectWorkspace';
-import { isVideoMedia } from './MediaThumbnail';
 import { useTranslation } from 'react-i18next';
 import { Badge, Banner, Breadcrumbs, IconAction } from './Foundation';
 import {
@@ -73,34 +71,6 @@ const items = [
 type Page = (typeof items)[number]['id'];
 
 const quickAccess = items.filter(({ id }) => !['home', 'project', 'settings'].includes(id));
-function ProjectHeroImage({ projectId }: { projectId: string }) {
-  const [asset, setAsset] = useState<ProjectMedia>();
-  useEffect(() => {
-    const controller = new AbortController();
-    void projectRequest<ProjectMedia[]>('current/media', controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted)
-          setAsset(
-            rows.find(
-              (row) =>
-                row.state === 'verified' &&
-                !isVideoMedia(row) &&
-                /crossing|intersection|road|street/i.test(row.name),
-            ),
-          );
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [projectId]);
-  const preview = useMediaPreview(asset);
-  return preview && asset ? (
-    <figure className="hero-image">
-      <img src={preview} alt="" />
-      <figcaption>{asset.name}</figcaption>
-    </figure>
-  ) : null;
-}
-
 function CapabilitiesList({ data }: { data: Capabilities }) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 1 });
@@ -466,13 +436,39 @@ export function App() {
                 <div className="hero-mark" aria-hidden="true">
                   <img src="/hodos-mark.svg" alt="" />
                 </div>
-                {projectState?.current && projectState.current.kind !== 'synthetic' && (
-                  <ProjectHeroImage key={scope} projectId={projectState.current.id} />
-                )}
+                <figure className="hero-image">
+                  <img src="/hodos-welcome.webp" alt={t('polishWelcomeAlt')} />
+                  <figcaption>
+                    <a
+                      href="https://commons.wikimedia.org/wiki/File:Shibuya_Crossing.ogv"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Shibuya Crossing · Emran Kassim
+                    </a>
+                    {' · '}
+                    <a
+                      href="https://creativecommons.org/licenses/by/2.0/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      CC BY 2.0
+                    </a>
+                    {' · '}
+                    {t('polishWelcomeStill')}
+                  </figcaption>
+                </figure>
                 <div className="hero-text">
                   <h1>Hodos</h1>
                   <p className="tagline">{t('tagline')}</p>
                   <p className="hero-description">{t('heroText')}</p>
+                  {state.status === 'connected' && state.capabilities && (
+                    <Badge tone={state.capabilities.gpu.status === 'verified' ? 'success' : 'info'}>
+                      {state.capabilities.gpu.status === 'verified'
+                        ? t('polishCudaReady')
+                        : t('polishCpuReady')}
+                    </Badge>
+                  )}
                 </div>
               </section>
               <div className="analytics-controls home-project-actions">
@@ -650,6 +646,23 @@ export function App() {
                   <AnnotationWorkspace key={scope} projectId={projectState?.current?.id ?? null} />
                 }
                 diagnostics={<Diagnostics state={state} refresh={refresh} />}
+                hardware={
+                  state.status === 'connected' &&
+                  state.capabilities && (
+                    <div className="lab-role">
+                      <span>
+                        {t(
+                          state.capabilities.gpu.status === 'verified'
+                            ? 'polishCudaReady'
+                            : 'polishCpuReady',
+                        )}
+                      </span>
+                      <strong>
+                        {state.capabilities.gpu.devices[0]?.name ?? state.capabilities.cpu_name}
+                      </strong>
+                    </div>
+                  )
+                }
                 example={
                   <LabPrediction
                     key={scope}
