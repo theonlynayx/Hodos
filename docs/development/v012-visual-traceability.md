@@ -120,3 +120,25 @@ Full-resolution Windows WebView2 captures and comparison sheets are in `artifact
 **Risk.** The native dashboard gives SRRI and independent DQI equal prominence and pairs the dimension cards with missing inputs. The reference includes an embedded risk map and ranked segments with illustrated thresholds. The native view links to the observed segment and its recommendation evidence in their respective workspaces. Scenario exploration appears below evidence, with separate bounds for each method. Missing inputs, the simulation banner and report controls are more prominent than in the reference.
 
 The captured viewports had no horizontal overflow. Scenario and in-depth evidence inspection still use vertical scrolling. The engine returned a busy response when the harness tried to switch projects immediately after opening Recommendations. The benchmark and locale checks passed in a fresh native session. Physical display scaling and screen-reader behavior remain unverified. Owner visual acceptance is open.
+
+## v0.12.4 Spatial Intelligence
+
+All files below are under `artifacts/territorial-v0.12.4/`. The primary native views use a disposable copy of the populated Jinju School Safety Simulation. The genuine study and the controlled synthetic test use separate projects.
+
+| Native view | Capture |
+| --- | --- |
+| Spatial Map and layers | `map-overview-en-dark-1536x960.png`, `map-layers-en-dark-1536x960.png` |
+| Selected observation and road | `map-observation-en-dark-1536x960.png`, `map-segment-en-dark-1536x960.png` |
+| Geographic records | `map-table-en-dark-1536x960.png` |
+| Territorial and segment Risk | `risk-site-en-dark-1536x960.png`, `risk-segment-en-dark-1536x960.png` |
+| Site-wide Recommendations and inspection | `recommendations-overview-en-dark-1536x960.png`, `recommendation-inspection-en-dark-1536x960.png` |
+| Independent synthetic intervention | `synthetic-intervention-1536x960.png` |
+| Genuine project and empty state | `map-genuine-fr-light-1280x720.png`, `risk-genuine-ko-dark-1920x1080.png`, `map-empty-en-dark-1536x960.png` |
+
+**Spatial Map.** `spatial-map-reference-comparison.jpg` pairs the reference and native map. Native styling uses the actual cached vector features, a prominent study boundary and simulation-specific marker colors. The layer manager overlays the map and geographic tables open below it. The reference shows denser road labels and a larger segment photograph. The current view places names and evidence in its inspector and tables.
+
+**Territorial Risk.** `territorial-risk-reference-comparison.jpg` pairs an interactive map and segment-availability distribution with the reference. The reference illustrates site scores and ranks. The native view shows measured coverage and availability at segment scale. The road-segment and observation views retain their separate assessment bounds.
+
+**Recommendations.** `recommendations-reference-comparison.jpg` pairs the native three-pane workspace with the reference. The list groups repeated requests for observations and includes the actual inspections. The inspector shows underlying evidence. Impact predictions, costs and schedules have no source in this project and are absent.
+
+Native verification recorded the transient project-switch busy response and subsequent successful switch, zero horizontal overflow in the captured viewports, and a portable archive restoration with 370 segments, 48 segments with simulated placement coverage, zero confirmed segments and 377 recommendation records. See `native-final.log`, `native-layout.log`, `native-synthetic.log`, `rules-demo.log` and `preservation.log`. Physical DPI and assistive-technology coverage remain open.

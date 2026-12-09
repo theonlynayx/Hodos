@@ -31,7 +31,7 @@ from hodos.project_archive import restore_archive, write_archive
 from hodos.project_reports import export_report
 from hodos.project_schema import VERSION, database, install
 from hodos.projects import Manifest, Metadata, Project, ProjectError, ProjectSessions
-from hodos.recommendations import assess_site, generate
+from hodos.recommendations import assess_site, evaluate_segment, generate
 
 PROJECT_NAME = "Road study"
 KEY = "a" * 32
@@ -41,6 +41,123 @@ CHECKSUM = sha256(CONTENT).hexdigest()
 
 def new_project(path):
     return Project.create(path, Metadata(name=PROJECT_NAME))
+
+
+@pytest.mark.parametrize(
+    ("sidewalk", "events", "shared", "motor", "pedestrian", "visibility", "rule_set"),
+    [
+        (
+            0.649,
+            1,
+            0.01,
+            10,
+            0.01,
+            2,
+            {
+                "sidewalk_continuity",
+                "path_obstruction",
+                "cohabitation",
+                "traffic_exposure",
+                "crossing_inspection",
+                "visibility_review",
+                "data_quality",
+            },
+        ),
+        (0.65, 0, 0, 9.999, 0, 0, {"data_quality"}),
+        (None, None, None, 0, 0, None, {"data_quality"}),
+    ],
+)
+@pytest.mark.parametrize("simulated", [False, True])
+def test_synthetic_recommendation_trigger_boundaries(
+    tmp_path, sidewalk, events, shared, motor, pedestrian, visibility, rule_set, simulated
+):
+    project = Project.create(
+        tmp_path / "synthetic",
+        Metadata(name="Synthetic recommendation verification"),
+        "simulation" if simulated else "research",
+    )
+    store = GeographyStore(tmp_path, project.db, kind=project.manifest.kind)
+    site = store.new_site(options())
+    network = network_for(site)
+    first, second = network.segments[:2]
+    data = example(motor=motor, pedestrian=pedestrian, sidewalk=sidewalk, coverage=0.5)
+    data.indicators.extend(
+        data.indicators[0].model_copy(update={"id": identifier, "value": value})
+        for identifier, value in (
+            ("possible_path_obstruction_events", events),
+            ("pedestrian_vehicle_cohabitation_time", shared),
+        )
+    )
+    report = assess(data, complete(visibility) if visibility is not None else AssessmentConfig())
+    observation = Observation(
+        id="a" * 32,
+        site_id=site.id,
+        snapshot_id=network.id,
+        segment_ids=[first.id],
+        method="simulated" if simulated else "manual",
+        point=site.coordinates,
+        reference="Synthetic verification only",
+        confirmed=not simulated,
+        location_quality="simulated" if simulated else "reviewed",
+        context="synthetic",
+        captured_at=None,
+        recorded_at=STAMP,
+        source_sha256=CHECKSUM,
+        media_seconds=5,
+        assessment=report,
+    )
+    with sqlite3.connect(":memory:") as db:
+        db.execute("CREATE TABLE analytics(id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+        db.execute(
+            "INSERT INTO analytics VALUES (?,?)",
+            (report.source_analytics_sha256, data.model_dump_json()),
+        )
+        _, rows = evaluate_segment(db, project, site, network, first, [observation])
+        _, absent = evaluate_segment(db, project, site, network, second, [observation])
+        assert {row.rule for row in rows} == rule_set
+        assert [row.rule for row in absent] == ["collect_observations"]
+        assert all(row.simulated == simulated for row in [*rows, *absent])
+        if visibility == 2:
+            candidate = next(row for row in rows if row.category == "candidate_intervention")
+            assert candidate.state == (
+                "uncertain_candidate" if simulated else "supported_candidate"
+            )
+            assert ("simulation_only" in candidate.limitations) == simulated
+            if not simulated:
+                incompatible = observation.model_copy(
+                    update={
+                        "id": "b" * 32,
+                        "source_sha256": "b" * 64,
+                        "context": "different method",
+                    }
+                )
+                coverage, records = evaluate_segment(
+                    db, project, site, network, first, [observation, incompatible]
+                )
+                assert coverage.state == "incomparable" and coverage.eligible_seconds is None
+                assert coverage.srri_bounds is None and not coverage.pooled
+                assert all(row.state != "supported_candidate" for row in records)
+
+
+@pytest.mark.parametrize("raises", [False, True])
+def test_project_switch_retains_active_project_until_operation_releases(tmp_path, raises):
+    sessions = ProjectSessions(tmp_path)
+    first = new_project(tmp_path / "first")
+    second = new_project(tmp_path / "second")
+    sessions.activate(first)
+    try:
+        with sessions.operation():
+            with pytest.raises(ProjectError, match="project_busy"):
+                sessions.activate(second)
+            assert sessions.require().path == first.path
+            if raises:
+                raise RuntimeError("request interrupted")
+    except RuntimeError:
+        assert raises
+    assert sessions.requests == 0
+    sessions.activate(second)
+    assert sessions.require().path == second.path
+    sessions.jobs.close()
 
 
 def test_simulation_mode_survives_restore_and_cannot_supply_research_evidence(tmp_path):

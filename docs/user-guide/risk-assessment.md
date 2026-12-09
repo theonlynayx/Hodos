@@ -1,5 +1,9 @@
 # Risk Assessment
 
+Use **Site overview** for segment-count coverage, the map and assessment availability. **Road segment** shows the selected geometry, linked observations, compatible pooled evidence when available, and separate SRRI and DQI bounds. **Observation** opens the saved scene assessment. **Scenarios** uses the observation-level weighting controls and displays the resulting bounds alongside the baseline.
+
+The site overview counts observations by segment and shows simulated placement coverage separately. It summarizes assessment availability without averaging partial scores into a site value. Geometry and attribution come from the chosen snapshot.
+
 Open **Risk Assessment** from Analysis Studio or select a saved scene on the dashboard. The default-method assessment loads for the selected scene. Use the job context to verify the source, camera type and counting line. If the analysis has a recorded geographic association, **Source and geographic evidence** links to the road segment and applicable stored recommendations.
 
 ## SRRI and DQI

@@ -9,3 +9,8 @@ The owner approved the v0.12.2 Studio visual direction. Track the following refi
 | Floating class legend | Use active class labels and colors from the saved result and keep the image unobstructed during editing. |
 | Icon-based result cards | Retain words and units alongside icons, and distinguish detections from tracks and passages. |
 | Workflow-stage presentation | Show actual configuration, execution and results state using the existing job lifecycle. |
+
+## Spatial review follow-up
+
+- Review marker density when observations are close together. Exact overlaps use one counted marker. Its action cycles through the individual observations, which are also available in the geographic table.
+- Review cartographic label density and inspector spacing against the approved references on physical Windows displays. The current map uses stored offline features and reports the snapshot's available details in the inspector.

@@ -1,0 +1,223 @@
+.spatial-workspace.geo-workspace,
+.recommendation-layout,
+.territorial-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.spatial-workspace.geo-workspace > *,
+.recommendation-layout > * {
+  grid-column: 1 / -1;
+}
+
+.spatial-split,
+.recommendation-split {
+  height: clamp(360px, calc(100vh - 310px), 950px);
+  border: 1px solid var(--line);
+  border-radius: var(--panel-radius);
+}
+
+.territorial-split {
+  height: clamp(350px, calc(100vh - 410px), 900px);
+}
+
+.recommendation-split {
+  height: clamp(360px, calc(100vh - 420px), 900px);
+}
+
+.spatial-workspace > :is(.geo-toolbar, [data-geo-create]),
+.recommendation-layout > :is(.recommendation-toolbar, [data-rec-site-report]),
+.territorial-workspace .dashboard-toolbar {
+  padding: var(--space-2);
+}
+
+.spatial-workspace .geo-toolbar .studio-field,
+.recommendation-toolbar .studio-field,
+.territorial-workspace .dashboard-toolbar .studio-field {
+  margin: 0;
+}
+
+.recommendation-layout > [data-rec-site-report] {
+  grid-row: auto;
+}
+
+.spatial-split .geo-inspector,
+.recommendation-inspector {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  max-height: none;
+  min-width: 0;
+}
+
+.spatial-canvas,
+.recommendation-map,
+.recommendation-map-split {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+
+.spatial-canvas > .geo-map-panel,
+.territorial-split .geo-map-panel,
+.recommendation-map .geo-map-panel,
+[data-page='map'] .spatial-canvas > .geo-map-panel {
+  height: 100%;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.spatial-split .geo-map,
+.recommendation-map .geo-map,
+.territorial-split .geo-map {
+  height: 100%;
+  min-height: 0;
+}
+
+.spatial-canvas .geo-attribution,
+.territorial-split .geo-attribution,
+.recommendation-map .geo-attribution {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  padding: 1px 5px;
+  font-size: var(--detail-size);
+}
+
+.spatial-canvas .map-legend,
+.territorial-split .map-legend,
+.recommendation-map .map-legend {
+  position: absolute;
+  bottom: 27px;
+  left: 8px;
+  z-index: 1;
+  width: fit-content;
+  max-width: min(390px, calc(100% - 22px));
+  border-radius: var(--control-radius);
+  padding: 5px 8px;
+  font-size: var(--detail-size);
+}
+
+.spatial-canvas .map-legend ul,
+.territorial-split .map-legend ul,
+.recommendation-map .map-legend ul {
+  gap: 1px 8px;
+}
+
+.spatial-layers {
+  position: absolute;
+  z-index: 2;
+  inset: 10px auto auto 10px;
+  width: min(215px, 35%);
+  max-height: 57%;
+  overflow: auto;
+  box-shadow: 0 4px 16px #0004;
+}
+
+.spatial-layers h2,
+.recommendation-list h2 {
+  margin-top: 0;
+}
+
+.spatial-layers input[type='range'] {
+  width: 100%;
+}
+
+.geo-viewport-actions {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 48px;
+  display: flex;
+  gap: 4px;
+}
+
+.geo-viewport-actions .geo-action {
+  background: var(--surface);
+}
+
+.geo-marker-target {
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.geo-marker-target:not(:empty) {
+  background: var(--surface);
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+  outline: 2px solid var(--line);
+}
+
+.geo-marker-target:focus-visible {
+  outline: 2px solid var(--focus);
+}
+
+.geo-source,
+.recommendation-inspector {
+  overflow-wrap: anywhere;
+}
+
+.spatial-workspace .geo-road-list .table-scroll {
+  max-height: 280px;
+}
+
+.recommendation-layout .recommendation-map {
+  padding: 0;
+}
+
+.recommendation-map > h2 {
+  position: absolute;
+  z-index: 1;
+  top: 9px;
+  left: 9px;
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--surface);
+  border-radius: var(--control-radius);
+}
+
+.recommendation-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.recommendation-list > button {
+  justify-content: start;
+  white-space: normal;
+  text-align: start;
+}
+
+.recommendation-list > button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+
+.territorial-scenarios
+  .risk-workspace
+  > :is(.risk-factors, .risk-missing, .risk-indicator-card, .risk-context) {
+  display: none;
+}
+
+@media (max-width: 740px) {
+  .spatial-split,
+  .recommendation-split,
+  .territorial-split {
+    height: auto;
+  }
+  .spatial-canvas,
+  .recommendation-map,
+  .territorial-split .geo-map-panel {
+    height: 425px;
+  }
+}

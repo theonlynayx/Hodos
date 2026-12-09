@@ -1,6 +1,9 @@
 import { projectRequest, type ProjectMedia, type SegmentContext } from './ProjectWorkspace';
-import { MediaThumbnail } from './MediaThumbnail';
-import { useEffect, useState } from 'react';
+import { isVideoMedia, MediaThumbnail } from './MediaThumbnail';
+import { Action, Badge, SplitPane } from './Foundation';
+import { ViewTabs } from './WorkspaceUI';
+import type { Recommendation } from './RecommendationsWorkspace';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalysisRequestError, readEngine } from './engine';
 import { StudyMap, type Collection, type Layer, type Position } from './StudyMap';
@@ -55,6 +58,8 @@ type Observation = {
   point: Position | null;
   reference: string;
   confirmed: boolean;
+  segment_ids: string[];
+  snapshot_id: string | null;
   location_quality: string;
   context: string | null;
   captured_at: string | null;
@@ -62,10 +67,11 @@ type Observation = {
     source_analysis_id: string;
     methodology: string;
     srri: { lower: number; upper: number };
+    dqi: { lower: number | null; upper: number | null; state: string };
     models: Record<string, { id: string; checkpoint_sha256: string }>;
   };
 };
-type Project = {
+export type GeographicStudy = {
   project_kind?: string;
   site: Site;
   network: {
@@ -84,6 +90,7 @@ type Project = {
   assessments: Collection;
   segments: Segment[];
 };
+type Project = GeographicStudy;
 type Fields = {
   label: string;
   country: string;
@@ -154,12 +161,18 @@ export default function SpatialWorkspace({
   onContextChange,
   onRecommend,
   onInspect,
+  onRisk,
+  onAnalytics,
+  onMedia,
 }: {
   initial?: SegmentContext;
   initialAnalysis?: string;
   onContextChange?: (selection: SegmentContext) => void;
   onRecommend?: (selection: SegmentContext) => void;
   onInspect?: (id: string) => void;
+  onRisk?: (context: SegmentContext, id?: string) => void;
+  onAnalytics?: (id: string) => void;
+  onMedia?: (media: ProjectMedia) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [sites, setSites] = useState<Site[]>([]);
@@ -185,8 +198,12 @@ export default function SpatialWorkspace({
   const [layer, setLayer] = useState<Layer>('srri');
   const [selected, setSelected] = useState(initial?.segment ?? '');
   const [roadSearch, setRoadSearch] = useState('');
-  const [observationId, setObservationId] = useState('');
-  const [observationMedia, setObservationMedia] = useState<ProjectMedia>();
+  const [observationId, setObservationId] = useState(initial?.observation ?? '');
+  const [media, setMedia] = useState<ProjectMedia[]>([]);
+  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
+  const [dataTab, setDataTab] = useState<'roads' | 'observations' | 'recommendations' | 'site'>(
+    'roads',
+  );
   const [joined, setJoined] = useState<string[]>([]);
   const [pick, setPick] = useState<'site' | 'observation' | null>(null);
   const [targetSite, setTargetSite] = useState('');
@@ -282,8 +299,22 @@ export default function SpatialWorkspace({
 
   function selectSegment(id: string) {
     setSelected(id);
+    setObservationId('');
     setComparison('');
     onContextChange?.({ site, snapshot: project?.network?.id ?? snapshot, segment: id });
+  }
+
+  function selectObservation(id: string) {
+    const row = project?.observations.find((item) => item.id === id);
+    const segment = row?.segment_ids.includes(selected) ? selected : (row?.segment_ids[0] ?? '');
+    setSelected(segment);
+    setObservationId(id);
+    onContextChange?.({
+      site,
+      snapshot: project?.network?.id ?? snapshot,
+      segment,
+      observation: id,
+    });
   }
 
   function chooseSite(key: string) {
@@ -454,57 +485,187 @@ export default function SpatialWorkspace({
       segment?.excluded_observations.includes(row.id),
   );
   const inspected = project?.observations.find((row) => row.id === observationId);
-  const sourceSha = inspected?.source_sha256;
   useEffect(() => {
-    if (!sourceSha) return;
     const controller = new AbortController();
     void projectRequest<ProjectMedia[]>('current/media', controller.signal)
       .then((items) => {
-        if (!controller.signal.aborted)
-          setObservationMedia(items.find(({ sha256 }) => sha256 === sourceSha));
+        if (!controller.signal.aborted) setMedia(items);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setObservationMedia(undefined);
-      });
+      .catch(() => undefined);
+    void projectRequest<Recommendation[]>('current/recommendations', controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) setRecommendations(items);
+      })
+      .catch(() => undefined);
     return () => controller.abort();
-  }, [sourceSha]);
+  }, []);
+  const observationMedia = media.find(({ sha256 }) => sha256 === inspected?.source_sha256);
   const located = !['unknown', 'metadata'].includes(observation.method);
   const simulation = project?.project_kind === 'simulation';
   const [showContext, setShowContext] = useState(true);
-  const [showObservations, setShowObservations] = useState(true);
+  const [showBoundary, setShowBoundary] = useState(true);
+  const [showRoads, setShowRoads] = useState(true);
+  const [showConfirmed, setShowConfirmed] = useState(true);
+  const [showSimulated, setShowSimulated] = useState(true);
+  const [showIllustrative, setShowIllustrative] = useState(true);
+  const [showRecommendations, setShowRecommendations] = useState(false);
+  const [showLayers, setShowLayers] = useState(true);
+  const [opacity, setOpacity] = useState(100);
+  const [expanded, setExpanded] = useState(false);
   const mapFeatures = project?.assessments ?? empty;
-  const visibleFeatures = showObservations
-    ? mapFeatures
-    : {
-        ...mapFeatures,
-        features: mapFeatures.features.filter((row) => row.properties.kind !== 'observation'),
-      };
+  const networkId = project?.network?.id;
+  const currentRecommendations = useMemo(
+    () => recommendations.filter((row) => row.site_id === site && row.snapshot_id === networkId),
+    [recommendations, site, networkId],
+  );
+  const pointType = mapFeatures.features.filter((row) => row.properties.kind === 'observation');
+  const roads = project?.roads;
+  const visibleFeatures = useMemo<Collection>(() => {
+    const markers = new Map(media.map((item) => [item.id, isVideoMedia(item) ? 'video' : 'photo']));
+    const collection: Collection = {
+      ...mapFeatures,
+      features: mapFeatures.features
+        .filter(({ properties: props }) => {
+          if (props.kind === 'observation') {
+            return props.method === 'simulated'
+              ? showSimulated
+              : props.confirmed
+                ? showConfirmed
+                : showIllustrative;
+          }
+          return showRoads;
+        })
+        .map((row) =>
+          row.properties.kind === 'observation'
+            ? {
+                ...row,
+                properties: {
+                  ...row.properties,
+                  marker: markers.get(String(row.properties.media_id)),
+                },
+              }
+            : row,
+        ),
+    };
+    if (showRecommendations) {
+      const segmentRows = new Map(roads?.features.map((row) => [row.id, row]));
+      const records = new Map(
+        currentRecommendations
+          .filter((row) => row.category !== 'further_study')
+          .map((row) => [row.segment_id, row]),
+      );
+      for (const [id, row] of records) {
+        const geometry = segmentRows.get(id)?.geometry;
+        if (geometry?.type !== 'LineString' || !geometry.coordinates.length) continue;
+        const point = geometry.coordinates[Math.floor(geometry.coordinates.length / 2)];
+        collection.features.push({
+          type: 'Feature',
+          id: row.id,
+          geometry: { type: 'Point', coordinates: point },
+          properties: {
+            kind: 'observation',
+            method: 'recommendation',
+            segment_id: id,
+            marker: 'recommendation',
+          },
+        });
+      }
+    }
+    return collection;
+  }, [
+    mapFeatures,
+    media,
+    roads,
+    currentRecommendations,
+    showSimulated,
+    showConfirmed,
+    showIllustrative,
+    showRoads,
+    showRecommendations,
+  ]);
+  const searchTerm = roadSearch.trim().toLocaleLowerCase(i18n.language);
+  const matches = (value: string) => value.toLocaleLowerCase(i18n.language).includes(searchTerm);
+  const selection = {
+    site,
+    snapshot: project?.network?.id ?? '',
+    segment: selected,
+    observation: observationId || undefined,
+  };
+  const layerControls = (
+    <section className="panel spatial-layers" data-spatial-layers>
+      <h2>{t('geoLayers')}</h2>
+      {[
+        [Boolean(project?.context), showContext, setShowContext, 'geoOfflineContext'],
+        [Boolean(project), showBoundary, setShowBoundary, 'territoryBoundary'],
+        [Boolean(project?.network), showRoads, setShowRoads, 'territoryRoadNetwork'],
+        [
+          pointType.some(
+            (row) => row.properties.confirmed && row.properties.method !== 'simulated',
+          ),
+          showConfirmed,
+          setShowConfirmed,
+          'territoryConfirmed',
+        ],
+        [
+          pointType.some((row) => row.properties.method === 'simulated'),
+          showSimulated,
+          setShowSimulated,
+          'geoMethod_simulated',
+        ],
+        [
+          pointType.some(
+            (row) => !row.properties.confirmed && row.properties.method !== 'simulated',
+          ),
+          showIllustrative,
+          setShowIllustrative,
+          'geoLegendIllustrativePoint',
+        ],
+        [
+          currentRecommendations.some((row) => row.category !== 'further_study'),
+          showRecommendations,
+          setShowRecommendations,
+          'recommendations',
+        ],
+      ].map(
+        ([available, checked, toggle, key]) =>
+          available && (
+            <label className="studio-check" key={String(key)}>
+              <input
+                type="checkbox"
+                checked={Boolean(checked)}
+                onChange={(event) => (toggle as (value: boolean) => void)(event.target.checked)}
+              />
+              {t(String(key))}
+            </label>
+          ),
+      )}
+      {project?.network && (
+        <label className="studio-field">
+          {t('territoryRoadOpacity')}
+          <input
+            type="range"
+            min={15}
+            max={100}
+            value={opacity}
+            onChange={(event) => setOpacity(Number(event.target.value))}
+          />
+        </label>
+      )}
+    </section>
+  );
 
   return (
     <div
-      className="analytics-workspace geo-workspace"
+      className="analytics-workspace geo-workspace spatial-workspace"
       data-geo-state={loading ? 'loading' : project ? 'ready' : 'empty'}
     >
       <section className="panel analytics-controls geo-toolbar">
-        <details className="map-layer-manager">
-          <summary>{t('geoLayers')}</summary>
-          <label className="studio-check">
-            <input
-              type="checkbox"
-              checked={showContext}
-              onChange={(event) => setShowContext(event.target.checked)}
-            />
-            {t('geoOfflineContext')}
-          </label>
-          <label className="studio-check">
-            <input
-              type="checkbox"
-              checked={showObservations}
-              onChange={(event) => setShowObservations(event.target.checked)}
-            />
-            {t('geoObservation')}
-          </label>
-        </details>
+        <Action aria-pressed={showLayers} onClick={() => setShowLayers((value) => !value)}>
+          {t('geoLayers')}
+        </Action>
+        <Action aria-pressed={expanded} onClick={() => setExpanded((value) => !value)}>
+          {t(expanded ? 'territoryRestoreMap' : 'territoryExpandMap')}
+        </Action>
         <label className="studio-field">
           {t('geoSite')}
           <select data-geo-site value={site} onChange={(event) => chooseSite(event.target.value)}>
@@ -758,593 +919,777 @@ export default function SpatialWorkspace({
         </form>
       </details>
       {pick && <p role="status">{t('geoPickHint')}</p>}
-      <StudyMap
-        site={project?.site}
-        area={project?.area ?? empty}
-        context={showContext ? (project?.context ?? undefined) : undefined}
-        roads={visibleFeatures}
-        simulated={simulation}
-        layer={layer}
-        selected={selected}
-        choosing={Boolean(pick)}
-        onPoint={(point) => {
-          if (pick) clientPoint(pick, point);
-        }}
-        onSegment={selectSegment}
-        onObservation={setObservationId}
+      <SplitPane
+        className="spatial-split"
+        label={t('territoryInspector')}
+        initial={74}
+        max={82}
+        hiddenPane={expanded ? 'second' : undefined}
+        first={
+          <div className="spatial-canvas" data-spatial-expanded={expanded}>
+            <StudyMap
+              site={project?.site}
+              area={showBoundary ? (project?.area ?? empty) : empty}
+              context={showContext ? (project?.context ?? undefined) : undefined}
+              roads={visibleFeatures}
+              simulated={simulation}
+              recommendationMarkers={showRecommendations}
+              roadOpacity={opacity / 100}
+              layer={layer}
+              selected={selected}
+              choosing={Boolean(pick)}
+              onPoint={(point) => {
+                if (pick) clientPoint(pick, point);
+              }}
+              onSegment={selectSegment}
+              onObservation={selectObservation}
+            />
+            {showLayers && !expanded && layerControls}
+          </div>
+        }
+        second={
+          <div className="geo-inspector">
+            {inspected && (
+              <section className="panel" data-geo-observation-inspector>
+                <h2>{t('geoObservationInspector')}</h2>
+                {observationMedia && (
+                  <div className="media-title">
+                    <MediaThumbnail item={observationMedia} />
+                    <span>{observationMedia.name}</span>
+                  </div>
+                )}
+                <p>
+                  <Badge
+                    tone={
+                      inspected.method === 'simulated'
+                        ? 'simulation'
+                        : inspected.confirmed
+                          ? 'success'
+                          : 'neutral'
+                    }
+                  >
+                    {t('geoMethod_' + inspected.method)}
+                  </Badge>{' '}
+                  · {inspected.reference}
+                </p>
+                <p>
+                  {inspected.context || t('unknown')} · {inspected.captured_at || t('unknown')}
+                </p>
+                {observationMedia && <p className="geo-source">{observationMedia.source}</p>}
+                <p>
+                  SRRI · {span([inspected.assessment.srri.lower, inspected.assessment.srri.upper])}
+                </p>
+                <p>
+                  DQI ·{' '}
+                  {inspected.assessment.dqi?.lower != null && inspected.assessment.dqi.upper != null
+                    ? span([inspected.assessment.dqi.lower, inspected.assessment.dqi.upper])
+                    : t('analyticsUnavailable')}
+                </p>
+                {selected && (
+                  <p>
+                    {t('geoSegment')} · {label(selected)}
+                  </p>
+                )}
+                <p>
+                  {t('geoLocation_' + inspected.location_quality, {
+                    defaultValue: inspected.location_quality,
+                  })}
+                </p>
+                <button
+                  type="button"
+                  className="geo-action"
+                  onClick={() => selectSegment(selected)}
+                >
+                  {t('geoCloseObservation')}
+                </button>
+                {onInspect && (
+                  <button
+                    type="button"
+                    className="geo-action"
+                    onClick={() => onInspect(inspected.assessment.source_analysis_id)}
+                  >
+                    {t('studio')}
+                  </button>
+                )}
+                {onMedia && observationMedia && (
+                  <Action onClick={() => onMedia(observationMedia)}>{t('media')}</Action>
+                )}
+                {onAnalytics && (
+                  <Action onClick={() => onAnalytics(inspected.assessment.source_analysis_id)}>
+                    {t('analytics')}
+                  </Action>
+                )}
+                {onRisk && (
+                  <Action
+                    onClick={() => onRisk(selection, inspected.assessment.source_analysis_id)}
+                  >
+                    {t('territoryMode_observation')}
+                  </Action>
+                )}
+              </section>
+            )}
+            {project && (
+              <>
+                <section className="panel" data-geo-summary>
+                  <h2>{project.site.label}</h2>
+                  <dl className="analytics-metrics geo-overview-metrics">
+                    {simulation && (
+                      <div>
+                        <dt>{t('recommendationCoverage_simulated')}</dt>
+                        <dd>
+                          {num(
+                            project.segments.filter((row) => row.simulated_observations?.length)
+                              .length,
+                          )}{' '}
+                          / {num(project.segments.length)}
+                        </dd>
+                      </div>
+                    )}
+                    <div>
+                      <dt>{t('geoSegment')}</dt>
+                      <dd>{num(project.segments.length)}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('geoLayer_coverage')}</dt>
+                      <dd>
+                        {project.segments.length
+                          ? new Intl.NumberFormat(i18n.language, {
+                              style: 'percent',
+                              maximumFractionDigits: 1,
+                            }).format(
+                              project.segments.filter(({ observations }) => observations.length > 0)
+                                .length / project.segments.length,
+                            )
+                          : t('unknown')}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="muted">{t('geoResearchBuffer')}</p>
+                  <p>
+                    {project.site.coordinates.map((value) => coordinate.format(value)).join(', ')} ·{' '}
+                    {project.site.metric_crs} · {num(project.site.radius_m)} m ·{' '}
+                    {num(project.site.area_m2)} m²
+                  </p>
+                  {project.site.geographic_demo && <p>{t('geoDemoSite')}</p>}
+                  {project.context && <p>{t('geoOfflineContext')}</p>}
+                  <details>
+                    <summary>{t('geoSource')}</summary>
+                    <p>
+                      {project.site.source} · {project.site.confirmed_at}
+                    </p>
+                    {project.context && (
+                      <p data-geo-context>
+                        {t('geoOfflineContext')} · {project.context.source} ·{' '}
+                        {project.context.acquired_at} · {project.context.raw_sha256}
+                      </p>
+                    )}
+                    {project.network && (
+                      <p>
+                        {t('geoNetwork')} · {project.network.source} · {project.network.acquired_at}{' '}
+                        · {project.network.osm_timestamp} · {project.network.raw_sha256}
+                      </p>
+                    )}
+                  </details>
+                  {layer === 'metadata' && project.crossings.length > 0 && (
+                    <details>
+                      <summary>
+                        {t('geoCrossingNodes')} · {project.crossings.length}
+                      </summary>
+                      {project.crossings.map(({ osm_node_id, osm_tags }) => (
+                        <p key={osm_node_id}>
+                          OSM {osm_node_id} ·{' '}
+                          {Object.entries(osm_tags)
+                            .map(([name, value]) => name + '=' + value)
+                            .join(' · ')}
+                        </p>
+                      ))}
+                    </details>
+                  )}
+                  {!project.network && <p>{t('geoNoRoads')}</p>}
+                  <div className="analytics-controls">
+                    {['area', 'roads', 'assessments', 'project', 'csv'].map((kind) => (
+                      <button
+                        type="button"
+                        className="geo-action"
+                        data-geo-export={kind}
+                        key={kind}
+                        disabled={busy}
+                        onClick={() => void download(kind)}
+                      >
+                        {t('geoExport_' + kind)}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+                {!!project.segments.length && (
+                  <section className="panel">
+                    <h2>{t('geoSegment')}</h2>
+                    <label className="studio-field">
+                      {t('geoSegment')}
+                      <select
+                        data-geo-segment
+                        value={selected}
+                        onChange={(event) => selectSegment(event.target.value)}
+                      >
+                        <option value="">{t('geoChoose')}</option>
+                        {project.segments.map((row) => (
+                          <option value={row.segment_id} key={row.segment_id}>
+                            {label(row.segment_id)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {segment && (
+                      <div data-geo-inspect>
+                        {onRisk && (
+                          <Action onClick={() => onRisk(selection)}>
+                            {t('territoryMode_segment')}
+                          </Action>
+                        )}
+                        {onRecommend && project.network && (
+                          <button
+                            type="button"
+                            className="geo-action"
+                            onClick={() =>
+                              onRecommend({
+                                site,
+                                snapshot: project.network!.id,
+                                segment: selected,
+                              })
+                            }
+                          >
+                            {t('recommendations')}
+                          </button>
+                        )}
+                        <p>
+                          {t('geoState_' + segment.state)} ·{' '}
+                          {num(road?.properties.length_m as number)} m
+                        </p>
+                        <p>
+                          SRRI {num(segment.srri)} · {t('riskBounds')} {span(segment.srri_bounds)} ·
+                          DQI {num(segment.dqi)} · {t('riskBounds')} {span(segment.dqi_bounds)}
+                        </p>
+                        <p>
+                          {t('analyticsEligible')} {num(segment.eligible_seconds)} ·{' '}
+                          {t('analyticsCoverage')}{' '}
+                          {num(segment.coverage == null ? null : segment.coverage * 100)} % ·{' '}
+                          {t('riskAvailableWeight')}{' '}
+                          {num(segment.completeness == null ? null : segment.completeness * 100)} %
+                        </p>
+                        {segment.reasons.map((key) => (
+                          <p key={key}>{t('geoReason_' + key)}</p>
+                        ))}
+                        {!!segment.missing_indicators.length && (
+                          <p>
+                            {t('riskMissing')} ·{' '}
+                            {segment.missing_indicators
+                              .map((key) =>
+                                t('riskIndicator_' + key, {
+                                  defaultValue: t('metric_' + key, { defaultValue: key }),
+                                }),
+                              )
+                              .join(', ')}
+                          </p>
+                        )}
+                        <details>
+                          <summary>{t('geoMetadata')}</summary>
+                          {Object.entries(
+                            (road?.properties.osm_tags ?? {}) as Record<string, string>,
+                          ).map(([key, value]) => (
+                            <p key={key}>
+                              {key} = {value}
+                            </p>
+                          ))}
+                          <p>{t('geoMetadataLimit')}</p>
+                        </details>
+                        {Object.entries(segment.pooled).map(([key, value]) => (
+                          <p key={key}>
+                            {t('riskIndicator_' + key)} · {num(value.value)} ·{' '}
+                            {num(value.numerator)} / {num(value.denominator)}
+                          </p>
+                        ))}
+                        {selectedObservations?.map((row) => (
+                          <details key={row.id}>
+                            <summary>
+                              {t('geoMethod_' + row.method)} · {row.assessment.source_analysis_id}
+                            </summary>
+                            <p>
+                              {row.reference} · {row.captured_at ?? t('analyticsUnavailable')} ·{' '}
+                              {row.context ?? t('analyticsUnavailable')}
+                            </p>
+                            <p>
+                              {row.assessment.methodology} · {t('riskBounds')}{' '}
+                              {num(row.assessment.srri.lower)}–{num(row.assessment.srri.upper)}
+                            </p>
+                            {Object.values(row.assessment.models).map((model) => (
+                              <p key={model.id}>
+                                {model.id} · {model.checkpoint_sha256}
+                              </p>
+                            ))}
+                          </details>
+                        ))}
+                        <div className="analytics-controls">
+                          <label className="studio-field">
+                            {t('geoCompareSite')}
+                            <select
+                              value={targetSite}
+                              onChange={(event) => {
+                                setTargetSite(event.target.value);
+                                setTarget(undefined);
+                                setTargetSegment('');
+                                setComparison('');
+                              }}
+                            >
+                              <option value="">{t('geoChoose')}</option>
+                              {sites.map((row) => (
+                                <option key={row.id} value={row.id}>
+                                  {row.label}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          {!!target?.segments.length && (
+                            <label className="studio-field">
+                              {t('geoCompareSegment')}
+                              <select
+                                value={targetSegment}
+                                onChange={(event) => {
+                                  setTargetSegment(event.target.value);
+                                  setComparison('');
+                                }}
+                              >
+                                <option value="">{t('geoChoose')}</option>
+                                {target.segments
+                                  .filter((row) => row.segment_id !== selected)
+                                  .map((row) => (
+                                    <option key={row.segment_id} value={row.segment_id}>
+                                      {String(
+                                        (
+                                          target.roads.features.find(
+                                            (item) => item.id === row.segment_id,
+                                          )?.properties.osm_tags as
+                                            | Record<string, string>
+                                            | undefined
+                                        )?.name ?? row.segment_id.slice(0, 10),
+                                      )}
+                                    </option>
+                                  ))}
+                              </select>
+                            </label>
+                          )}
+                          <button
+                            type="button"
+                            className="geo-action"
+                            disabled={busy || !targetSegment}
+                            onClick={() => void compare()}
+                          >
+                            {t('geoCompare')}
+                          </button>
+                        </div>
+                        {comparison && (
+                          <p data-geo-comparison={comparison}>{t('geoComparison_' + comparison)}</p>
+                        )}
+                      </div>
+                    )}
+                  </section>
+                )}
+                <details
+                  className="panel"
+                  data-geo-observation
+                  open={initialAnalysis ? true : undefined}
+                >
+                  <summary>{t('geoObservation')}</summary>
+                  <form
+                    className="analytics-controls"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void associate();
+                    }}
+                  >
+                    <label className="studio-field">
+                      {t('analyticsAnalysis')}
+                      <select
+                        data-geo-analysis
+                        value={observation.analysis}
+                        required
+                        onChange={(event) =>
+                          setObservation({
+                            ...observation,
+                            analysis: event.target.value,
+                            confirmed: false,
+                          })
+                        }
+                      >
+                        <option value="">{t('geoChoose')}</option>
+                        {jobs.map((row) => (
+                          <option key={row.id} value={row.id}>
+                            {row.media_name || row.id}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="studio-field">
+                      {t('geoMethod')}
+                      <select
+                        data-geo-method
+                        value={observation.method}
+                        onChange={(event) =>
+                          setObservation({
+                            ...observation,
+                            method: event.target.value,
+                            confirmed: false,
+                          })
+                        }
+                      >
+                        {(simulation
+                          ? ['unknown', 'simulated', 'illustrative']
+                          : ['unknown', 'manual', 'metadata', 'approximate', 'illustrative']
+                        ).map((key) => (
+                          <option key={key} value={key}>
+                            {t('geoMethod_' + key)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {located && (
+                      <>
+                        {(['lon', 'lat'] as const).map((axis) => (
+                          <label className="studio-field" key={axis}>
+                            {t('geo_' + axis)}
+                            <input
+                              data-geo-observation-point={axis}
+                              type="number"
+                              step="any"
+                              min={axis === 'lat' ? -85 : -180}
+                              max={axis === 'lat' ? 85 : 180}
+                              required
+                              value={observation[axis]}
+                              onChange={(event) =>
+                                setObservation({
+                                  ...observation,
+                                  [axis]: event.target.value,
+                                  confirmed: false,
+                                })
+                              }
+                            />
+                          </label>
+                        ))}
+                        <button
+                          type="button"
+                          className="geo-action"
+                          onClick={() => setPick('observation')}
+                        >
+                          {t('geoPickPoint')}
+                        </button>
+                      </>
+                    )}
+                    {onRecommend && observation.analysis && (
+                      <button
+                        type="button"
+                        className="geo-action"
+                        disabled={busy}
+                        onClick={() => void inspectPhoto()}
+                      >
+                        {t('geoInspectPhoto')}
+                      </button>
+                    )}
+                    {observation.method === 'metadata' &&
+                      gpsCandidate?.analysis === observation.analysis && (
+                        <output>
+                          {gpsCandidate.point.map((value) => coordinate.format(value)).join(', ')}
+                        </output>
+                      )}
+                    {!onRecommend && observation.method === 'metadata' && (
+                      <label className="studio-field">
+                        {t('geoInspectPhoto')}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) void inspectPhoto(file);
+                          }}
+                        />
+                      </label>
+                    )}
+                    <label className="studio-field">
+                      {t('geoSource')}
+                      <input
+                        data-geo-observation-source
+                        required
+                        maxLength={500}
+                        value={observation.reference}
+                        onChange={(event) =>
+                          setObservation({ ...observation, reference: event.target.value })
+                        }
+                      />
+                    </label>
+                    <label className="studio-field">
+                      {t('geoContext')}
+                      <input
+                        maxLength={500}
+                        value={observation.context}
+                        onChange={(event) =>
+                          setObservation({ ...observation, context: event.target.value })
+                        }
+                      />
+                    </label>
+                    {observation.method !== 'simulated' && (
+                      <label className="studio-field">
+                        {t('geoCapture')}
+                        <input
+                          type="datetime-local"
+                          value={observation.captured}
+                          onChange={(event) =>
+                            setObservation({ ...observation, captured: event.target.value })
+                          }
+                        />
+                      </label>
+                    )}
+                    <label className="studio-field">
+                      {t('geoAssessmentConfig')}
+                      <input
+                        type="file"
+                        accept=".json,application/json"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          if (file)
+                            void action(async () => {
+                              if (file.size > 2000000) throw new Error();
+                              const parsed = JSON.parse(await file.text());
+                              setConfig(parsed.configuration ?? parsed);
+                              setNotice('config_loaded');
+                            });
+                          else setConfig(undefined);
+                        }}
+                      />
+                    </label>
+                    {['manual', 'metadata'].includes(observation.method) && (
+                      <label className="studio-check">
+                        <input
+                          type="checkbox"
+                          checked={observation.confirmed}
+                          required={observation.method === 'manual'}
+                          onChange={(event) =>
+                            setObservation({ ...observation, confirmed: event.target.checked })
+                          }
+                        />
+                        {t('geoConfirmObservation')}
+                      </label>
+                    )}
+                    {selected && observation.method !== 'unknown' && (
+                      <button
+                        type="button"
+                        className="geo-action"
+                        onClick={() =>
+                          setJoined((items) =>
+                            items.includes(selected)
+                              ? items.filter((id) => id !== selected)
+                              : [...items, selected].slice(0, 8),
+                          )
+                        }
+                      >
+                        {t(joined.includes(selected) ? 'geoRemoveSegment' : 'geoAddSegment')}
+                      </button>
+                    )}
+                    <button
+                      data-geo-link
+                      type="submit"
+                      className="geo-action"
+                      disabled={busy || !jobs.length}
+                    >
+                      {t('geoSaveObservation')}
+                    </button>
+                  </form>
+                  {observation.method !== 'unknown' && (
+                    <p className="muted">
+                      {t('geoLinkedSegments')} ·{' '}
+                      {(joined.length ? joined : selected ? [selected] : []).map(label).join(', ')}
+                    </p>
+                  )}
+                  {project.observations.map((row) => (
+                    <p key={row.id} data-geo-observation-method={row.method}>
+                      <button
+                        type="button"
+                        className="geo-action"
+                        onClick={() => selectObservation(row.id)}
+                      >
+                        {t('geoMethod_' + row.method)} · {row.reference}
+                      </button>
+                    </p>
+                  ))}
+                </details>
+              </>
+            )}
+          </div>
+        }
       />
-      <div className="geo-inspector">
-        {inspected && (
-          <section className="panel" data-geo-observation-inspector>
-            <h2>{t('geoObservationInspector')}</h2>
-            {observationMedia && observationMedia.sha256 === sourceSha && (
-              <div className="media-title">
-                <MediaThumbnail item={observationMedia} />
-                <span>{observationMedia.name}</span>
+      {project && (
+        <details className="panel geo-road-list" data-spatial-data>
+          <summary>{t('territoryData')}</summary>
+          <ViewTabs
+            tabs={(['roads', 'observations', 'recommendations', 'site'] as const).map((value) => ({
+              value,
+              label: t('territoryData_' + value),
+            }))}
+            value={dataTab}
+            onChange={setDataTab}
+            label={t('territoryData')}
+            panel="geographic-data"
+          />
+          <div id="geographic-data" role="tabpanel" aria-labelledby={`geographic-data-${dataTab}`}>
+            {dataTab !== 'site' && (
+              <label className="studio-field">
+                {t('territorySearchData')}
+                <input
+                  data-spatial-search
+                  type="search"
+                  value={roadSearch}
+                  onChange={(event) => setRoadSearch(event.target.value)}
+                />
+              </label>
+            )}
+            {dataTab === 'roads' && (
+              <div className="table-scroll">
+                <table className="analytics-table">
+                  <thead>
+                    <tr>
+                      <th>{t('geoSegment')}</th>
+                      <th>SRRI</th>
+                      <th>DQI</th>
+                      <th>{t('geoLayer_coverage')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {project.segments
+                      .filter(({ segment_id }) => matches(label(segment_id) + ' ' + segment_id))
+                      .map((row) => (
+                        <tr key={row.segment_id} aria-selected={row.segment_id === selected}>
+                          <td>
+                            <button
+                              className="geo-action"
+                              type="button"
+                              onClick={() => selectSegment(row.segment_id)}
+                            >
+                              {label(row.segment_id)}
+                            </button>
+                          </td>
+                          <td>
+                            {row.srri == null && row.srri_bounds
+                              ? row.srri_bounds.map(num).join('–')
+                              : num(row.srri)}
+                          </td>
+                          <td>
+                            {row.dqi == null && row.dqi_bounds
+                              ? row.dqi_bounds.map(num).join('–')
+                              : num(row.dqi)}
+                          </td>
+                          <td>{t('geoState_' + row.state)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
               </div>
             )}
-            <p>
-              {t('geoMethod_' + inspected.method)} · {inspected.reference}
-            </p>
-            <p>
-              {inspected.context || t('unknown')} · {inspected.captured_at || t('unknown')}
-            </p>
-            <p>
-              {t('geoLocation_' + inspected.location_quality, {
-                defaultValue: inspected.location_quality,
-              })}
-            </p>
-            <button type="button" className="geo-action" onClick={() => setObservationId('')}>
-              {t('geoCloseObservation')}
-            </button>
-            {onInspect && (
-              <button
-                type="button"
-                className="geo-action"
-                onClick={() => onInspect(inspected.assessment.source_analysis_id)}
-              >
-                {t('studio')}
-              </button>
+            {dataTab === 'observations' && (
+              <div className="table-scroll">
+                <table className="analytics-table">
+                  <thead>
+                    <tr>
+                      <th>{t('geoObservation')}</th>
+                      <th>{t('geoMethod')}</th>
+                      <th>{t('geoSegment')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {project.observations
+                      .filter(
+                        (row) =>
+                          (!row.snapshot_id || row.snapshot_id === project.network?.id) &&
+                          matches(
+                            `${row.reference} ${media.find((asset) => asset.sha256 === row.source_sha256)?.name ?? ''}`,
+                          ),
+                      )
+                      .map((row) => (
+                        <tr key={row.id} aria-selected={row.id === observationId}>
+                          <td>
+                            <Action onClick={() => selectObservation(row.id)}>
+                              {media.find((asset) => asset.sha256 === row.source_sha256)?.name ??
+                                row.reference}
+                            </Action>
+                          </td>
+                          <td>{t('geoMethod_' + row.method)}</td>
+                          <td>
+                            {row.segment_ids.map(label).join(', ') || t('analyticsUnavailable')}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
             )}
-          </section>
-        )}
-        {project && (
-          <>
-            <section className="panel" data-geo-summary>
-              <h2>{project.site.label}</h2>
-              <dl className="analytics-metrics geo-overview-metrics">
+            {dataTab === 'recommendations' && (
+              <div className="table-scroll">
+                <table className="analytics-table">
+                  <thead>
+                    <tr>
+                      <th>{t('recommendations')}</th>
+                      <th>{t('geoSegment')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {currentRecommendations
+                      .filter((row) =>
+                        matches(
+                          `${t('rec_' + row.rule)} ${label(row.segment_id)} ${row.segment_id}`,
+                        ),
+                      )
+                      .map((row) => (
+                        <tr key={row.id} aria-selected={row.segment_id === selected}>
+                          <td>
+                            <Action onClick={() => selectSegment(row.segment_id)}>
+                              {t('rec_' + row.rule)}
+                            </Action>
+                          </td>
+                          <td>{label(row.segment_id)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {dataTab === 'site' && (
+              <dl className="analytics-metrics">
+                <div>
+                  <dt>{t('geoSite')}</dt>
+                  <dd>{project.site.label}</dd>
+                </div>
+                <div>
+                  <dt>{t('recommendationCoverage_total')}</dt>
+                  <dd>{num(project.segments.length)}</dd>
+                </div>
+                <div>
+                  <dt>{t('territoryConfirmed')}</dt>
+                  <dd>{num(project.segments.filter((row) => row.observations.length).length)}</dd>
+                </div>
                 {simulation && (
                   <div>
                     <dt>{t('recommendationCoverage_simulated')}</dt>
                     <dd>
                       {num(
                         project.segments.filter((row) => row.simulated_observations?.length).length,
-                      )}{' '}
-                      / {num(project.segments.length)}
+                      )}
                     </dd>
                   </div>
                 )}
                 <div>
-                  <dt>{t('geoSegment')}</dt>
-                  <dd>{num(project.segments.length)}</dd>
-                </div>
-                <div>
-                  <dt>{t('geoLayer_coverage')}</dt>
-                  <dd>
-                    {project.segments.length
-                      ? new Intl.NumberFormat(i18n.language, {
-                          style: 'percent',
-                          maximumFractionDigits: 1,
-                        }).format(
-                          project.segments.filter(({ observations }) => observations.length > 0)
-                            .length / project.segments.length,
-                        )
-                      : t('unknown')}
-                  </dd>
+                  <dt>{t('recommendations')}</dt>
+                  <dd>{num(currentRecommendations.length)}</dd>
                 </div>
               </dl>
-              <p className="muted">{t('geoResearchBuffer')}</p>
-              <p>
-                {project.site.coordinates.map((value) => coordinate.format(value)).join(', ')} ·{' '}
-                {project.site.metric_crs} · {num(project.site.radius_m)} m ·{' '}
-                {num(project.site.area_m2)} m²
-              </p>
-              {project.site.geographic_demo && <p>{t('geoDemoSite')}</p>}
-              {project.context && <p>{t('geoOfflineContext')}</p>}
-              <details>
-                <summary>{t('geoSource')}</summary>
-                <p>
-                  {project.site.source} · {project.site.confirmed_at}
-                </p>
-                {project.context && (
-                  <p data-geo-context>
-                    {t('geoOfflineContext')} · {project.context.source} ·{' '}
-                    {project.context.acquired_at} · {project.context.raw_sha256}
-                  </p>
-                )}
-                {project.network && (
-                  <p>
-                    {t('geoNetwork')} · {project.network.source} · {project.network.acquired_at} ·{' '}
-                    {project.network.osm_timestamp} · {project.network.raw_sha256}
-                  </p>
-                )}
-              </details>
-              {layer === 'metadata' && project.crossings.length > 0 && (
-                <details>
-                  <summary>
-                    {t('geoCrossingNodes')} · {project.crossings.length}
-                  </summary>
-                  {project.crossings.map(({ osm_node_id, osm_tags }) => (
-                    <p key={osm_node_id}>
-                      OSM {osm_node_id} ·{' '}
-                      {Object.entries(osm_tags)
-                        .map(([name, value]) => name + '=' + value)
-                        .join(' · ')}
-                    </p>
-                  ))}
-                </details>
-              )}
-              {!project.network && <p>{t('geoNoRoads')}</p>}
-              <div className="analytics-controls">
-                {['area', 'roads', 'assessments', 'project', 'csv'].map((kind) => (
-                  <button
-                    type="button"
-                    className="geo-action"
-                    data-geo-export={kind}
-                    key={kind}
-                    disabled={busy}
-                    onClick={() => void download(kind)}
-                  >
-                    {t('geoExport_' + kind)}
-                  </button>
-                ))}
-              </div>
-            </section>
-            {!!project.segments.length && (
-              <section className="panel">
-                <h2>{t('geoSegment')}</h2>
-                <label className="studio-field">
-                  {t('geoSegment')}
-                  <select
-                    data-geo-segment
-                    value={selected}
-                    onChange={(event) => selectSegment(event.target.value)}
-                  >
-                    <option value="">{t('geoChoose')}</option>
-                    {project.segments.map((row) => (
-                      <option value={row.segment_id} key={row.segment_id}>
-                        {label(row.segment_id)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {segment && (
-                  <div data-geo-inspect>
-                    {onRecommend && project.network && (
-                      <button
-                        type="button"
-                        className="geo-action"
-                        onClick={() =>
-                          onRecommend({ site, snapshot: project.network!.id, segment: selected })
-                        }
-                      >
-                        {t('recommendations')}
-                      </button>
-                    )}
-                    <p>
-                      {t('geoState_' + segment.state)} · {num(road?.properties.length_m as number)}{' '}
-                      m
-                    </p>
-                    <p>
-                      SRRI {num(segment.srri)} · {t('riskBounds')} {span(segment.srri_bounds)} · DQI{' '}
-                      {num(segment.dqi)} · {t('riskBounds')} {span(segment.dqi_bounds)}
-                    </p>
-                    <p>
-                      {t('analyticsEligible')} {num(segment.eligible_seconds)} ·{' '}
-                      {t('analyticsCoverage')}{' '}
-                      {num(segment.coverage == null ? null : segment.coverage * 100)} % ·{' '}
-                      {t('riskAvailableWeight')}{' '}
-                      {num(segment.completeness == null ? null : segment.completeness * 100)} %
-                    </p>
-                    {segment.reasons.map((key) => (
-                      <p key={key}>{t('geoReason_' + key)}</p>
-                    ))}
-                    {!!segment.missing_indicators.length && (
-                      <p>
-                        {t('riskMissing')} ·{' '}
-                        {segment.missing_indicators
-                          .map((key) =>
-                            t('riskIndicator_' + key, {
-                              defaultValue: t('metric_' + key, { defaultValue: key }),
-                            }),
-                          )
-                          .join(', ')}
-                      </p>
-                    )}
-                    <details>
-                      <summary>{t('geoMetadata')}</summary>
-                      {Object.entries(
-                        (road?.properties.osm_tags ?? {}) as Record<string, string>,
-                      ).map(([key, value]) => (
-                        <p key={key}>
-                          {key} = {value}
-                        </p>
-                      ))}
-                      <p>{t('geoMetadataLimit')}</p>
-                    </details>
-                    {Object.entries(segment.pooled).map(([key, value]) => (
-                      <p key={key}>
-                        {t('riskIndicator_' + key)} · {num(value.value)} · {num(value.numerator)} /{' '}
-                        {num(value.denominator)}
-                      </p>
-                    ))}
-                    {selectedObservations?.map((row) => (
-                      <details key={row.id}>
-                        <summary>
-                          {t('geoMethod_' + row.method)} · {row.assessment.source_analysis_id}
-                        </summary>
-                        <p>
-                          {row.reference} · {row.captured_at ?? t('analyticsUnavailable')} ·{' '}
-                          {row.context ?? t('analyticsUnavailable')}
-                        </p>
-                        <p>
-                          {row.assessment.methodology} · {t('riskBounds')}{' '}
-                          {num(row.assessment.srri.lower)}–{num(row.assessment.srri.upper)}
-                        </p>
-                        {Object.values(row.assessment.models).map((model) => (
-                          <p key={model.id}>
-                            {model.id} · {model.checkpoint_sha256}
-                          </p>
-                        ))}
-                      </details>
-                    ))}
-                    <div className="analytics-controls">
-                      <label className="studio-field">
-                        {t('geoCompareSite')}
-                        <select
-                          value={targetSite}
-                          onChange={(event) => {
-                            setTargetSite(event.target.value);
-                            setTarget(undefined);
-                            setTargetSegment('');
-                            setComparison('');
-                          }}
-                        >
-                          <option value="">{t('geoChoose')}</option>
-                          {sites.map((row) => (
-                            <option key={row.id} value={row.id}>
-                              {row.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      {!!target?.segments.length && (
-                        <label className="studio-field">
-                          {t('geoCompareSegment')}
-                          <select
-                            value={targetSegment}
-                            onChange={(event) => {
-                              setTargetSegment(event.target.value);
-                              setComparison('');
-                            }}
-                          >
-                            <option value="">{t('geoChoose')}</option>
-                            {target.segments
-                              .filter((row) => row.segment_id !== selected)
-                              .map((row) => (
-                                <option key={row.segment_id} value={row.segment_id}>
-                                  {String(
-                                    (
-                                      target.roads.features.find(
-                                        (item) => item.id === row.segment_id,
-                                      )?.properties.osm_tags as Record<string, string> | undefined
-                                    )?.name ?? row.segment_id.slice(0, 10),
-                                  )}
-                                </option>
-                              ))}
-                          </select>
-                        </label>
-                      )}
-                      <button
-                        type="button"
-                        className="geo-action"
-                        disabled={busy || !targetSegment}
-                        onClick={() => void compare()}
-                      >
-                        {t('geoCompare')}
-                      </button>
-                    </div>
-                    {comparison && (
-                      <p data-geo-comparison={comparison}>{t('geoComparison_' + comparison)}</p>
-                    )}
-                  </div>
-                )}
-              </section>
             )}
-            <details
-              className="panel"
-              data-geo-observation
-              open={initialAnalysis ? true : undefined}
-            >
-              <summary>{t('geoObservation')}</summary>
-              <form
-                className="analytics-controls"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void associate();
-                }}
-              >
-                <label className="studio-field">
-                  {t('analyticsAnalysis')}
-                  <select
-                    data-geo-analysis
-                    value={observation.analysis}
-                    required
-                    onChange={(event) =>
-                      setObservation({
-                        ...observation,
-                        analysis: event.target.value,
-                        confirmed: false,
-                      })
-                    }
-                  >
-                    <option value="">{t('geoChoose')}</option>
-                    {jobs.map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.media_name || row.id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="studio-field">
-                  {t('geoMethod')}
-                  <select
-                    data-geo-method
-                    value={observation.method}
-                    onChange={(event) =>
-                      setObservation({
-                        ...observation,
-                        method: event.target.value,
-                        confirmed: false,
-                      })
-                    }
-                  >
-                    {(simulation
-                      ? ['unknown', 'simulated', 'illustrative']
-                      : ['unknown', 'manual', 'metadata', 'approximate', 'illustrative']
-                    ).map((key) => (
-                      <option key={key} value={key}>
-                        {t('geoMethod_' + key)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {located && (
-                  <>
-                    {(['lon', 'lat'] as const).map((axis) => (
-                      <label className="studio-field" key={axis}>
-                        {t('geo_' + axis)}
-                        <input
-                          data-geo-observation-point={axis}
-                          type="number"
-                          step="any"
-                          min={axis === 'lat' ? -85 : -180}
-                          max={axis === 'lat' ? 85 : 180}
-                          required
-                          value={observation[axis]}
-                          onChange={(event) =>
-                            setObservation({
-                              ...observation,
-                              [axis]: event.target.value,
-                              confirmed: false,
-                            })
-                          }
-                        />
-                      </label>
-                    ))}
-                    <button
-                      type="button"
-                      className="geo-action"
-                      onClick={() => setPick('observation')}
-                    >
-                      {t('geoPickPoint')}
-                    </button>
-                  </>
-                )}
-                {onRecommend && observation.analysis && (
-                  <button
-                    type="button"
-                    className="geo-action"
-                    disabled={busy}
-                    onClick={() => void inspectPhoto()}
-                  >
-                    {t('geoInspectPhoto')}
-                  </button>
-                )}
-                {observation.method === 'metadata' &&
-                  gpsCandidate?.analysis === observation.analysis && (
-                    <output>
-                      {gpsCandidate.point.map((value) => coordinate.format(value)).join(', ')}
-                    </output>
-                  )}
-                {!onRecommend && observation.method === 'metadata' && (
-                  <label className="studio-field">
-                    {t('geoInspectPhoto')}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (file) void inspectPhoto(file);
-                      }}
-                    />
-                  </label>
-                )}
-                <label className="studio-field">
-                  {t('geoSource')}
-                  <input
-                    data-geo-observation-source
-                    required
-                    maxLength={500}
-                    value={observation.reference}
-                    onChange={(event) =>
-                      setObservation({ ...observation, reference: event.target.value })
-                    }
-                  />
-                </label>
-                <label className="studio-field">
-                  {t('geoContext')}
-                  <input
-                    maxLength={500}
-                    value={observation.context}
-                    onChange={(event) =>
-                      setObservation({ ...observation, context: event.target.value })
-                    }
-                  />
-                </label>
-                {observation.method !== 'simulated' && (
-                  <label className="studio-field">
-                    {t('geoCapture')}
-                    <input
-                      type="datetime-local"
-                      value={observation.captured}
-                      onChange={(event) =>
-                        setObservation({ ...observation, captured: event.target.value })
-                      }
-                    />
-                  </label>
-                )}
-                <label className="studio-field">
-                  {t('geoAssessmentConfig')}
-                  <input
-                    type="file"
-                    accept=".json,application/json"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file)
-                        void action(async () => {
-                          if (file.size > 2000000) throw new Error();
-                          const parsed = JSON.parse(await file.text());
-                          setConfig(parsed.configuration ?? parsed);
-                          setNotice('config_loaded');
-                        });
-                      else setConfig(undefined);
-                    }}
-                  />
-                </label>
-                {['manual', 'metadata'].includes(observation.method) && (
-                  <label className="studio-check">
-                    <input
-                      type="checkbox"
-                      checked={observation.confirmed}
-                      required={observation.method === 'manual'}
-                      onChange={(event) =>
-                        setObservation({ ...observation, confirmed: event.target.checked })
-                      }
-                    />
-                    {t('geoConfirmObservation')}
-                  </label>
-                )}
-                {selected && observation.method !== 'unknown' && (
-                  <button
-                    type="button"
-                    className="geo-action"
-                    onClick={() =>
-                      setJoined((items) =>
-                        items.includes(selected)
-                          ? items.filter((id) => id !== selected)
-                          : [...items, selected].slice(0, 8),
-                      )
-                    }
-                  >
-                    {t(joined.includes(selected) ? 'geoRemoveSegment' : 'geoAddSegment')}
-                  </button>
-                )}
-                <button
-                  data-geo-link
-                  type="submit"
-                  className="geo-action"
-                  disabled={busy || !jobs.length}
-                >
-                  {t('geoSaveObservation')}
-                </button>
-              </form>
-              {observation.method !== 'unknown' && (
-                <p className="muted">
-                  {t('geoLinkedSegments')} ·{' '}
-                  {(joined.length ? joined : selected ? [selected] : []).map(label).join(', ')}
-                </p>
-              )}
-              {project.observations.map((row) => (
-                <p key={row.id} data-geo-observation-method={row.method}>
-                  <button
-                    type="button"
-                    className="geo-action"
-                    onClick={() => setObservationId(row.id)}
-                  >
-                    {t('geoMethod_' + row.method)} · {row.reference}
-                  </button>
-                </p>
-              ))}
-            </details>
-          </>
-        )}
-      </div>
-      {project && project.segments.length > 0 && (
-        <section className="panel geo-road-list">
-          <label className="studio-field">
-            {t('geoSegment')}
-            <input
-              type="search"
-              value={roadSearch}
-              onChange={(event) => setRoadSearch(event.target.value)}
-            />
-          </label>
-          <div className="table-scroll">
-            <table className="analytics-table">
-              <thead>
-                <tr>
-                  <th>{t('geoSegment')}</th>
-                  <th>SRRI</th>
-                  <th>DQI</th>
-                  <th>{t('geoLayer_coverage')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {project.segments
-                  .filter(({ segment_id }) =>
-                    label(segment_id)
-                      .toLocaleLowerCase(i18n.language)
-                      .includes(roadSearch.trim().toLocaleLowerCase(i18n.language)),
-                  )
-                  .map((row) => (
-                    <tr key={row.segment_id} aria-selected={row.segment_id === selected}>
-                      <td>
-                        <button
-                          className="geo-action"
-                          type="button"
-                          onClick={() => selectSegment(row.segment_id)}
-                        >
-                          {label(row.segment_id)}
-                        </button>
-                      </td>
-                      <td>
-                        {row.srri == null && row.srri_bounds
-                          ? row.srri_bounds.map(num).join('–')
-                          : num(row.srri)}
-                      </td>
-                      <td>
-                        {row.dqi == null && row.dqi_bounds
-                          ? row.dqi_bounds.map(num).join('–')
-                          : num(row.dqi)}
-                      </td>
-                      <td>{t('geoState_' + row.state)}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
           </div>
-        </section>
+        </details>
       )}
     </div>
   );

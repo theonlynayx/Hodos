@@ -9,6 +9,7 @@ import './tokens.css';
 import './foundation.css';
 import './studio-layout.css';
 import './dashboard-layout.css';
+import './territorial-layout.css';
 
 applyTheme(getTheme());
 applyLanguage(getLanguage());

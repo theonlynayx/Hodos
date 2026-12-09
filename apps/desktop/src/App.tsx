@@ -12,6 +12,7 @@ import {
   body,
   chooseProjectPath,
   MediaWorkspace,
+  projectError as projectErrorCode,
   projectRequest,
   ProjectWorkspace,
   sceneLabel,
@@ -50,6 +51,8 @@ import type { Capabilities } from './engine';
 
 const SpatialWorkspace = lazy(() => import('./SpatialWorkspace'));
 const RecommendationsWorkspace = lazy(() => import('./RecommendationsWorkspace'));
+const TerritorialRisk = lazy(() => import('./TerritorialRisk'));
+const riskModes = ['site', 'segment', 'observation', 'scenarios'] as const;
 
 const items = [
   { id: 'home', icon: House },
@@ -224,6 +227,7 @@ export function App() {
   const [projectState, setProjectState] = useState<ProjectState | null>(null);
   const [selectedMedia, setSelectedMedia] = useState<ProjectMedia>();
   const [roadContext, setRoadContext] = useState<SegmentContext>();
+  const [riskMode, setRiskMode] = useState<(typeof riskModes)[number]>('observation');
   const [historyId, setHistoryId] = useState<string>();
   const [sceneId, setSceneId] = useState<string>();
   const [locationAnalysis, setLocationAnalysis] = useState<string>();
@@ -254,6 +258,7 @@ export function App() {
       setSceneId(undefined);
       setLocationAnalysis(undefined);
       setRoadContext(undefined);
+      setRiskMode(data.current?.sites?.length ? 'site' : 'observation');
     }
     setProjectState(data);
   }
@@ -275,8 +280,10 @@ export function App() {
         ),
       );
       setPage('project');
-    } catch {
-      setProjectError('project_open_failed');
+    } catch (error) {
+      setProjectError(
+        projectErrorCode(error) === 'project_busy' ? 'project_busy' : 'project_open_failed',
+      );
     }
   }
   async function pickOnHome(kind: 'folder' | 'manifest' | 'archive') {
@@ -705,6 +712,7 @@ export function App() {
                 onReview={(id, target) => {
                   setSceneId(id);
                   setHistoryId(id);
+                  if (target === 'risk') setRiskMode('observation');
                   setPage(target);
                 }}
               />
@@ -729,22 +737,61 @@ export function App() {
           {page === 'risk' && (
             <>
               {heading}
-              <RiskWorkspace
-                key={scope}
-                initialJob={sceneId}
-                onSceneChange={setSceneId}
-                sites={projectState?.current?.sites}
-                onNavigate={(target, id, segment) => {
-                  setSceneId(id);
-                  if (target === 'studio') {
-                    setSelectedMedia(undefined);
-                    setHistoryId(id);
-                  }
-                  if (target === 'map') setLocationAnalysis(id);
-                  if (segment || target === 'map') setRoadContext(segment);
-                  setPage(target);
-                }}
+              <ViewTabs
+                tabs={riskModes.map((value) => ({ value, label: t('territoryMode_' + value) }))}
+                value={riskMode}
+                onChange={setRiskMode}
+                label={t('risk')}
+                panel="risk-mode"
               />
+              <div
+                id="risk-mode"
+                role="tabpanel"
+                aria-labelledby={`risk-mode-${riskMode}`}
+                className={riskMode === 'scenarios' ? 'territorial-scenarios' : undefined}
+              >
+                {riskMode === 'site' || riskMode === 'segment' ? (
+                  <Suspense fallback={<WorkspaceNotice>{t('geoLoading')}</WorkspaceNotice>}>
+                    <TerritorialRisk
+                      key={scope}
+                      state={projectState}
+                      context={roadContext}
+                      mode={riskMode}
+                      onMode={setRiskMode}
+                      onContext={setRoadContext}
+                      onMap={(context) => {
+                        setRoadContext(context);
+                        setPage('map');
+                      }}
+                      onRecommendations={(context) => {
+                        setRoadContext(context);
+                        setPage('recommendations');
+                      }}
+                      onObservation={(id) => {
+                        setSceneId(id);
+                        setRiskMode('observation');
+                      }}
+                    />
+                  </Suspense>
+                ) : (
+                  <RiskWorkspace
+                    key={scope}
+                    initialJob={sceneId}
+                    onSceneChange={setSceneId}
+                    sites={projectState?.current?.sites}
+                    onNavigate={(target, id, segment) => {
+                      setSceneId(id);
+                      if (target === 'studio') {
+                        setSelectedMedia(undefined);
+                        setHistoryId(id);
+                      }
+                      if (target === 'map') setLocationAnalysis(id);
+                      if (segment || target === 'map') setRoadContext(segment);
+                      setPage(target);
+                    }}
+                  />
+                )}
+              </div>
             </>
           )}
           {page === 'map' && (
@@ -763,6 +810,20 @@ export function App() {
                     setPage('studio');
                   }}
                   onContextChange={setRoadContext}
+                  onRisk={(context, id) => {
+                    setRoadContext(context);
+                    setSceneId(id);
+                    setRiskMode(id ? 'observation' : 'segment');
+                    setPage('risk');
+                  }}
+                  onAnalytics={(id) => {
+                    setSceneId(id);
+                    setPage('analytics');
+                  }}
+                  onMedia={(media) => {
+                    setSelectedMedia(media);
+                    setPage('media');
+                  }}
                   onRecommend={
                     projectState?.current
                       ? (selection) => {
@@ -800,6 +861,7 @@ export function App() {
                 onProject={() => setPage('project')}
                 key={scope}
                 state={projectState}
+                initialMedia={selectedMedia?.id}
                 onMap={() => setPage('map')}
                 onAnalyze={(media) => {
                   setSelectedMedia(media);
@@ -829,6 +891,18 @@ export function App() {
                   onMap={(selection) => {
                     setRoadContext(selection);
                     setPage('map');
+                  }}
+                  onContext={setRoadContext}
+                  onRisk={(selection) => {
+                    setRoadContext(selection);
+                    setRiskMode('segment');
+                    setPage('risk');
+                  }}
+                  onObservation={(selection, id) => {
+                    setRoadContext(selection);
+                    setSceneId(id);
+                    setRiskMode('observation');
+                    setPage('risk');
                   }}
                 />
               </Suspense>

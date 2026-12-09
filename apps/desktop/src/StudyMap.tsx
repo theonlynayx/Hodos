@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Map as LibreMap,
+  Marker,
   NavigationControl,
   ScaleControl,
   setWorkerUrl,
@@ -36,6 +37,7 @@ type Props = {
   choosing: boolean;
   simulated?: boolean;
   recommendationMarkers?: boolean;
+  roadOpacity?: number;
   onPoint?: (point: Position) => void;
   onSegment: (key: string) => void;
   onObservation?: (key: string) => void;
@@ -80,10 +82,21 @@ export function roadColor(layer: Layer, row: Record<string, unknown>) {
   const available = row[layer];
   if (layer === 'unobserved') return row.state === 'unobserved' ? '#526481' : '#b5c5d5';
   if (layer === 'metadata') return row.osm_sidewalk_reported ? palette.observed : palette.missing;
-  if (typeof available === 'number')
-    return available > (layer === 'srri' || layer === 'dqi' ? 50 : 0.5)
-      ? palette.upper
-      : palette.lower;
+  if (typeof available === 'number') {
+    const fraction = Math.min(
+      1,
+      Math.max(0, available / (layer === 'srri' || layer === 'dqi' ? 100 : 1)),
+    );
+    const start = [95, 188, 186];
+    const end = [41, 90, 179];
+    return `rgb(${start.map((value, index) => Math.round(value + fraction * (end[index] - value))).join(',')})`;
+  }
+  const assessment = row.assessment as
+    | { simulated?: boolean; srri_bounds?: unknown; dqi_bounds?: unknown }
+    | undefined;
+  if (layer === 'srri' || layer === 'dqi') {
+    if (!assessment?.[`${layer}_bounds`]) return palette.missing;
+  }
   if (row.state === 'partial' || row.state === 'complete')
     return (row.assessment as { simulated?: boolean } | undefined)?.simulated
       ? palette.simulated
@@ -115,12 +128,11 @@ function MapLegend({
             ['geoLegendUnknown', palette.missing],
           ]
         : [
-            ['geoLegendLowerBand', palette.lower],
-            ['geoLegendUpperBand', palette.upper],
+            ['territoryLegendLow', '#5fbcba'],
+            ['territoryLegendHigh', '#295ab3'],
             ['geoLegendPartial', palette.incomplete],
             ['geoLegendUnknown', palette.missing],
           ];
-  const threshold = layer === 'srri' || layer === 'dqi' ? '50' : '0.5';
   return (
     <div className="map-legend" aria-label={t('geoLegendTitle')}>
       <strong>{t(`geoLayer_${layer}`)}</strong>
@@ -148,7 +160,7 @@ function MapLegend({
         {[...values, ['geoLegendSelected', palette.selected]].map(([label, color]) => (
           <li key={label}>
             <span className="legend-line" style={{ backgroundColor: color }} aria-hidden="true" />
-            {t(label, { threshold })}
+            {t(label, { max: layer === 'srri' || layer === 'dqi' ? '100' : '1' })}
           </li>
         ))}
         <li>
@@ -194,6 +206,9 @@ function rendered(collection: Collection, layer: Layer, selected: string): Colle
           ...feature.properties,
           color: feature.id === selected ? palette.selected : roadColor(layer, feature.properties),
           highlight: feature.id === selected,
+          major: ['motorway', 'trunk', 'primary', 'secondary'].includes(
+            String((feature.properties.osm_tags as Record<string, unknown> | undefined)?.highway),
+          ),
         },
       })),
   };
@@ -298,7 +313,14 @@ export function StudyMap(props: Props) {
               layout: { 'line-cap': 'round', 'line-join': 'round' },
               paint: {
                 'line-color': '#ffffff',
-                'line-width': ['case', ['==', ['get', 'highlight'], true], 9, 6],
+                'line-width': [
+                  'case',
+                  ['==', ['get', 'highlight'], true],
+                  8,
+                  ['get', 'major'],
+                  5,
+                  3.5,
+                ],
               },
             },
             {
@@ -309,7 +331,34 @@ export function StudyMap(props: Props) {
               layout: { 'line-cap': 'round', 'line-join': 'round' },
               paint: {
                 'line-color': ['get', 'color'],
-                'line-width': ['case', ['==', ['get', 'highlight'], true], 6, 3.5],
+                'line-width': [
+                  'case',
+                  ['==', ['get', 'highlight'], true],
+                  5,
+                  ['get', 'major'],
+                  3.5,
+                  2,
+                ],
+              },
+            },
+            {
+              id: 'observation-symbol',
+              type: 'symbol',
+              source: 'roads',
+              filter: kind('observation'),
+              layout: {
+                'icon-image': [
+                  'match',
+                  ['get', 'marker'],
+                  'photo',
+                  'photo',
+                  'video',
+                  'video',
+                  'recommendation',
+                  'recommendation',
+                  'observation-dot',
+                ],
+                'icon-allow-overlap': true,
               },
             },
             {
@@ -362,9 +411,39 @@ export function StudyMap(props: Props) {
       });
       const current = map;
       instance.current = current;
-      current.addControl(new NavigationControl({ showCompass: false }));
+      current.addControl(new NavigationControl());
       current.addControl(new ScaleControl({ unit: 'metric' }));
-      current.on('load', () => setReady(true));
+      current.on('load', () => {
+        current.moveLayer('observation-symbol');
+        for (const marker of ['photo', 'video', 'recommendation', 'observation-dot']) {
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = 28;
+          const context = canvas.getContext('2d');
+          if (!context) continue;
+          context.scale(2, 2);
+          context.lineWidth = 1.3;
+          context.strokeStyle = context.fillStyle = '#142239';
+          if (marker === 'photo') {
+            context.strokeRect(3, 4, 8, 6);
+            context.beginPath();
+            context.arc(7, 7, 1.4, 0, Math.PI * 2);
+            context.stroke();
+          } else if (marker === 'video') {
+            context.beginPath();
+            context.moveTo(5, 3);
+            context.lineTo(11, 7);
+            context.lineTo(5, 11);
+            context.fill();
+          } else if (marker === 'recommendation') {
+            context.fillRect(6.3, 3, 1.4, 5);
+            context.fillRect(6.3, 9.5, 1.4, 1.4);
+          } else {
+            context.fillRect(6, 6, 2, 2);
+          }
+          current.addImage(marker, context.getImageData(0, 0, 28, 28), { pixelRatio: 2 });
+        }
+        setReady(true);
+      });
       current.on('error', () => {
         if (!current.isStyleLoaded()) setFallback(true);
       });
@@ -376,6 +455,10 @@ export function StudyMap(props: Props) {
           return;
         }
         const hit = current.queryRenderedFeatures(event.point, { layers: ['observation'] })[0];
+        if (hit?.properties.segment_id && hit.properties.method === 'recommendation') {
+          state.current.onSegment(String(hit.properties.segment_id));
+          return;
+        }
         const observationId = hit?.properties.observation_id ?? hit?.id;
         if (observationId && state.current.onObservation) {
           state.current.onObservation(String(observationId));
@@ -401,6 +484,70 @@ export function StudyMap(props: Props) {
       rendered(props.roads, props.layer, props.selected),
     );
   }, [ready, props.context, props.area, props.roads, props.layer, props.selected]);
+  useEffect(() => {
+    const map = instance.current;
+    if (!ready || !map) return;
+    for (const layer of ['road-lines', 'road-outline']) {
+      map.setPaintProperty(layer, 'line-opacity', props.roadOpacity ?? 1);
+    }
+  }, [ready, props.roadOpacity]);
+  const { roads: markerRoads, choosing: placementMode } = props;
+  useEffect(() => {
+    const map = instance.current;
+    if (!ready || !map || !state.current.onObservation || placementMode) return;
+    const markerCoordinates = new Map<string, Collection['features']>();
+    for (const row of markerRoads.features) {
+      if (
+        row.geometry.type !== 'Point' ||
+        row.properties.kind !== 'observation' ||
+        !['photo', 'video'].includes(String(row.properties.marker))
+      )
+        continue;
+      const key = row.geometry.coordinates.join(',');
+      const group = markerCoordinates.get(key) ?? [];
+      group.push(row);
+      markerCoordinates.set(key, group);
+    }
+    const markers: Marker[] = [];
+    for (const group of markerCoordinates.values()) {
+      const first = group[0];
+      if (first.geometry.type !== 'Point') continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'geo-marker-target';
+      const kind = first.properties.marker === 'video' ? 'studio_video' : 'studio_image';
+      const provenance =
+        first.properties.method === 'simulated'
+          ? t('geoMethod_simulated')
+          : t(
+              first.properties.confirmed ? 'geoLegendConfirmedPoint' : 'geoLegendIllustrativePoint',
+            );
+      let active = 0;
+      function activateMarker(event: MouseEvent) {
+        event.stopPropagation();
+        const row = group[active];
+        const id = row.properties.observation_id ?? row.id;
+        if (id) state.current.onObservation?.(String(id));
+        active = (active + 1) % group.length;
+      }
+      const label =
+        group.length > 1 ? t('territoryStackedMarkers', { count: group.length }) : t(kind);
+      const matchingProvenance = group.every(
+        ({ properties }) =>
+          properties.method === first.properties.method &&
+          properties.confirmed === first.properties.confirmed,
+      );
+      button.title = matchingProvenance ? `${label} · ${provenance}` : label;
+      button.setAttribute('aria-label', button.title);
+      button.dataset.geoMarker = String(first.properties.marker);
+      if (group.length > 1) button.textContent = String(group.length);
+      button.addEventListener('click', activateMarker);
+      markers.push(
+        new Marker({ element: button }).setLngLat(first.geometry.coordinates).addTo(map),
+      );
+    }
+    return () => markers.forEach((marker) => marker.remove());
+  }, [ready, markerRoads, placementMode, t]);
   useEffect(() => {
     const map = instance.current;
     if (!ready || !map) return;
@@ -430,6 +577,12 @@ export function StudyMap(props: Props) {
       instance.current.fitBounds(props.site.bbox, { padding: 38, animate: false, maxZoom: 19 });
     }
   }, [ready, props.site]);
+  useEffect(() => {
+    if (!element.current || typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(() => instance.current?.resize());
+    observer.observe(element.current);
+    return () => observer.disconnect();
+  }, []);
 
   const [west, south, east, north] = props.site?.bbox ?? [124, 33, 132, 39];
   const centerX = (west + east) / 2;
@@ -445,7 +598,7 @@ export function StudyMap(props: Props) {
   ];
 
   return (
-    <section className="geo-map-panel">
+    <section className="geo-map-panel" data-selected-segment={props.selected}>
       <div
         data-geo-map={fallback ? 'svg' : ready ? 'maplibre' : 'loading'}
         className={'geo-map' + (props.choosing ? ' geo-picking' : '')}
@@ -453,6 +606,32 @@ export function StudyMap(props: Props) {
         hidden={fallback}
         aria-label={t('geoMap')}
       />
+      {props.site && (
+        <div className="geo-viewport-actions">
+          <button
+            type="button"
+            className="geo-action"
+            onClick={() => {
+              if (fallback) setFallbackZoom(1);
+              else if (props.site)
+                instance.current?.fitBounds(props.site.bbox, { padding: 38, animate: false });
+            }}
+          >
+            {t('territoryFit')}
+          </button>
+          {!fallback && (
+            <button
+              type="button"
+              className="geo-action"
+              onClick={() => {
+                if (props.site) instance.current?.setCenter(props.site.coordinates);
+              }}
+            >
+              {t('territoryCenter')}
+            </button>
+          )}
+        </div>
+      )}
       {fallback && (
         <>
           <svg
@@ -537,7 +716,13 @@ export function StudyMap(props: Props) {
                   stroke="white"
                   strokeWidth={2}
                   onClick={() => {
-                    if (!props.choosing && properties.kind === 'observation' && id)
+                    if (
+                      !props.choosing &&
+                      properties.method === 'recommendation' &&
+                      properties.segment_id
+                    )
+                      props.onSegment(String(properties.segment_id));
+                    else if (!props.choosing && properties.kind === 'observation' && id)
                       props.onObservation?.(id);
                   }}
                 />

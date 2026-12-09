@@ -1,6 +1,39 @@
 import type en from './en';
 
 export default {
+  territoryStackedMarkers: '{{count}} observations à ce point. Activez pour les parcourir.',
+  territoryMode_site: 'Vue du site',
+  territoryMode_segment: 'Tronçon routier',
+  territoryMode_observation: 'Observation',
+  territoryMode_scenarios: 'Scénarios',
+  territoryNoSite:
+    'Ajoutez un site d’étude dans la carte spatiale pour examiner les données territoriales.',
+  territoryNoNetwork: 'Ce site d’étude ne possède aucun réseau routier enregistré.',
+  territoryAssociated: 'Tronçons avec observations liées',
+  territoryConfirmed: 'Observations confirmées par tronçon',
+  territoryInspector: 'Inspecteur des données géographiques',
+  territoryDistribution: 'Disponibilité des évaluations par tronçon',
+  territoryScope:
+    'La couverture est comptée par tronçon. Le SRRI et le DQI sont présentés à leur échelle d’évaluation.',
+  territoryRemoved: 'Ce tronçon est indisponible dans le réseau sélectionné.',
+  territoryBoundary: 'Périmètre d’étude',
+  territoryRoadNetwork: 'Réseau routier',
+  territoryRoadOpacity: 'Opacité du réseau routier',
+  territoryExpandMap: 'Agrandir la carte',
+  territoryRestoreMap: 'Rétablir l’inspecteur',
+  territoryFit: 'Cadrer le site',
+  territoryCenter: 'Centrer sur le site',
+  territoryLegendLow: 'Début de l’échelle (0)',
+  territoryLegendHigh: 'Fin de l’échelle ({{max}})',
+  territoryData: 'Données géographiques',
+  territoryData_roads: 'Tronçons routiers',
+  territoryData_observations: 'Observations',
+  territoryData_recommendations: 'Recommandations',
+  territoryData_site: 'Synthèse du site',
+  territorySearchData: 'Rechercher des données',
+  territoryEvidenceState: 'État des données probantes',
+  territorySelectRecommendation:
+    'Sélectionnez une recommandation ou un tronçon pour examiner ses données probantes.',
   dashboardHeatmap: 'Carte de chaleur',
   dashboardCell: 'Cellule {{x}}, {{y}}',
   dashboardTrackFilterScope:

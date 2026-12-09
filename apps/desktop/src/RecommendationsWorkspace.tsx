@@ -1,4 +1,6 @@
 import { WorkspaceEmpty } from './WorkspaceUI';
+import { Action, Badge, SplitPane } from './Foundation';
+import { DashboardKpi } from './AnalysisDashboard';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
@@ -29,7 +31,7 @@ type GeographicStudy = Omit<OverviewGeography, 'roads'> & {
     >;
   };
 };
-type Recommendation = {
+export type Recommendation = {
   id: string;
   rule: string;
   version: string;
@@ -50,7 +52,13 @@ type Recommendation = {
     observation: string;
   }>;
   assessments: string[];
-  observations: Array<{ id: string; reference: string; method: string; media_sha256?: string }>;
+  observations: Array<{
+    id: string;
+    reference: string;
+    method: string;
+    media_sha256?: string;
+    analysis: string;
+  }>;
   srri: { segment_state: string; value: number | null; bounds: [number, number] | null };
   dqi_components: Record<
     string,
@@ -58,6 +66,7 @@ type Recommendation = {
   >;
   geography: { source: string; attribution: string; osm_way_id: number };
   limitations: string[];
+  simulated?: boolean;
 };
 type SiteReport = {
   site_id: string;
@@ -76,11 +85,17 @@ export default function RecommendationsWorkspace({
   selection,
   onProject,
   onMap,
+  onRisk,
+  onObservation,
+  onContext,
 }: {
   state: ProjectState | null;
   selection?: SegmentContext;
   onProject: () => void;
   onMap: (context: SegmentContext) => void;
+  onRisk?: (context: SegmentContext) => void;
+  onObservation?: (context: SegmentContext, id: string) => void;
+  onContext?: (context: SegmentContext) => void;
 }) {
   const { t, i18n } = useTranslation();
   const sites = state?.current?.sites ?? [];
@@ -89,6 +104,9 @@ export default function RecommendationsWorkspace({
   const [study, setStudy] = useState<GeographicStudy | null>(null);
   const [segment, setSegment] = useState(selection?.segment ?? '');
   const [category, setCategory] = useState('');
+  const [availability, setAvailability] = useState('');
+  const [search, setSearch] = useState('');
+  const [recommendation, setRecommendation] = useState(selection?.recommendation ?? '');
   const [results, setResults] = useState<Recommendation[]>([]);
   const [siteReport, setSiteReport] = useState<SiteReport | null>(null);
   const [group, setGroup] = useState('');
@@ -133,14 +151,14 @@ export default function RecommendationsWorkspace({
   }, [activeSite, snapshot]);
 
   useEffect(() => {
-    if (siteReport || !segment || !activeSnapshot) return;
+    if (!activeSnapshot) return;
     const controller = new AbortController();
     projectRequest<Recommendation[]>('current/recommendations', controller.signal)
       .then((rows) => {
         if (!controller.signal.aborted)
           setResults(
             rows.filter(
-              (item) => item.segment_id === segment && item.snapshot_id === activeSnapshot,
+              (item) => item.site_id === activeSite && item.snapshot_id === activeSnapshot,
             ),
           );
       })
@@ -148,19 +166,20 @@ export default function RecommendationsWorkspace({
         if (!controller.signal.aborted) setError(projectError(err));
       });
     return () => controller.abort();
-  }, [segment, activeSnapshot, siteReport]);
+  }, [activeSite, activeSnapshot]);
 
   async function generate() {
     setError('');
     setBusy(true);
     try {
-      setResults(
-        await projectRequest<Recommendation[]>(
-          'current/recommendations',
-          new AbortController().signal,
-          body({ site: activeSite, snapshot: activeSnapshot, segment }),
-        ),
+      const rows = await projectRequest<Recommendation[]>(
+        'current/recommendations',
+        new AbortController().signal,
+        body({ site: activeSite, snapshot: activeSnapshot, segment }),
       );
+      setResults((previous) => [
+        ...new Map([...previous, ...rows].map((row) => [row.id, row])).values(),
+      ]);
       setReady(true);
     } catch (error) {
       setError(projectError(error));
@@ -194,6 +213,7 @@ export default function RecommendationsWorkspace({
     setResults([]);
     setSiteReport(null);
     setGroup('');
+    setRecommendation('');
     setReady(false);
     setError('');
   }
@@ -210,16 +230,49 @@ export default function RecommendationsWorkspace({
         {t('project_required')}
       </WorkspaceEmpty>
     );
-  const groups = (siteReport?.groups ?? []).filter(
-    (item) => !category || item.category === category,
-  );
+  const records = siteReport?.recommendations ?? results;
+  const roads = new Map(study?.roads.features.map((row) => [row.id, row]));
+  const term = search.trim().toLocaleLowerCase(i18n.language);
+  const filtered = records.filter((row) => {
+    const road = roads.get(row.segment_id);
+    return (
+      (!category || row.category === category) &&
+      (!availability || row.state === availability) &&
+      `${t('rec_' + row.rule)} ${row.rule} ${row.segment_id} ${road?.properties.osm_tags?.name ?? ''}`
+        .toLocaleLowerCase(i18n.language)
+        .includes(term)
+    );
+  });
+  const grouped = new Map<string, SiteReport['groups'][number]>();
+  for (const row of filtered.filter((item) => item.category === 'further_study')) {
+    const key = [row.category, row.rule, row.state].join('/');
+    const entry = grouped.get(key) ?? {
+      category: row.category,
+      rule: row.rule,
+      state: row.state,
+      segment_ids: [],
+    };
+    if (!entry.segment_ids.includes(row.segment_id)) entry.segment_ids.push(row.segment_id);
+    grouped.set(key, entry);
+  }
+  const groups = [...grouped.values()];
   const groupKey = (item: SiteReport['groups'][number]) =>
     [item.category, item.rule, item.state].join('/');
   const selectedGroup = groups.find((item) => groupKey(item) === group);
   const filteredSegments = selectedGroup ? new Set(selectedGroup.segment_ids) : null;
-  const shown = (
-    siteReport ? siteReport.recommendations.filter((item) => item.segment_id === segment) : results
-  ).filter((item) => !category || item.category === category);
+  const segmentRecords = filtered.filter((row) => row.segment_id === segment);
+  const chosen = segmentRecords.find((row) => row.id === recommendation);
+  const shown = chosen ? [chosen] : segmentRecords;
+  function selectSegment(id: string, record?: string) {
+    setSegment(id);
+    setRecommendation(record ?? '');
+    onContext?.({
+      site: activeSite,
+      snapshot: activeSnapshot,
+      segment: id,
+      recommendation: record,
+    });
+  }
   return (
     <div
       className="analytics-workspace project-workspace recommendation-layout"
@@ -273,9 +326,8 @@ export default function RecommendationsWorkspace({
               disabled={busy}
               value={segment}
               onChange={(e) => {
-                setSegment(e.target.value);
+                selectSegment(e.target.value);
                 setReady(false);
-                setResults([]);
               }}
             >
               <option value="">{t('recommendationSelectSegment')}</option>
@@ -385,52 +437,287 @@ export default function RecommendationsWorkspace({
         {ready && !shown.length && <p role="status">{t('recommendationNoMatch')}</p>}
       </section>
       {study && (
-        <section className="panel recommendation-map">
-          <h2>{t('map')}</h2>
-          <StudyMap
-            site={{ id: activeSite, ...study.site }}
-            area={study.area}
-            context={study.context ?? undefined}
-            roads={{
-              type: 'FeatureCollection',
-              features: [
-                ...(study.assessments ?? study.roads).features.filter(
-                  (row) => row.properties.kind !== 'observation',
-                ),
-                ...study.roads.features.flatMap((road) => {
-                  if (
-                    road.geometry.type !== 'LineString' ||
-                    !siteReport?.recommendations.some(
-                      (row) => row.segment_id === road.id && row.category !== 'further_study',
-                    )
-                  )
-                    return [];
-                  return [
-                    {
-                      type: 'Feature' as const,
-                      id: `rec-${road.id}`,
-                      geometry: {
-                        type: 'Point' as const,
-                        coordinates:
-                          road.geometry.coordinates[
-                            Math.floor(road.geometry.coordinates.length / 2)
-                          ],
-                      },
-                      properties: { kind: 'observation', method: 'recommendation' },
-                    },
-                  ];
-                }),
-              ],
-            }}
-            layer="coverage"
-            selected={segment}
-            choosing={false}
-            onSegment={setSegment}
-            onObservation={(id) => setSegment(id.slice(4))}
-            recommendationMarkers={Boolean(siteReport)}
-            simulated={state.current.kind === 'simulation'}
-          />
+        <section className="panel">
+          <dl className="dashboard-kpis">
+            <DashboardKpi label={t('recommendations')} value={number(records.length)} />
+            {['further_study', 'inspection', 'candidate_intervention'].map((kind) => (
+              <DashboardKpi
+                key={kind}
+                label={t('rec_' + kind)}
+                value={number(records.filter((row) => row.category === kind).length)}
+              />
+            ))}
+          </dl>
         </section>
+      )}
+      {study && (
+        <SplitPane
+          className="recommendation-split"
+          label={t('territoryInspector')}
+          initial={70}
+          max={82}
+          first={
+            <SplitPane
+              className="recommendation-map-split"
+              label={t('recommendations')}
+              initial={31}
+              min={24}
+              max={43}
+              first={
+                <section className="panel recommendation-list">
+                  <h2>{t('recommendations')}</h2>
+                  <label className="studio-field">
+                    {t('territorySearchData')}
+                    <input
+                      type="search"
+                      data-rec-search
+                      value={search}
+                      onChange={(event) => {
+                        setSearch(event.target.value);
+                        setGroup('');
+                      }}
+                    />
+                  </label>
+                  <label className="studio-field">
+                    {t('territoryEvidenceState')}
+                    <select
+                      data-rec-availability
+                      value={availability}
+                      onChange={(event) => {
+                        setAvailability(event.target.value);
+                        setGroup('');
+                      }}
+                    >
+                      <option value="">{t('recommendationAll')}</option>
+                      {[...new Set(records.map((row) => row.state))].map((key) => (
+                        <option key={key} value={key}>
+                          {t('rec_' + key)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {filtered
+                    .filter((item) => item.category !== 'further_study')
+                    .map((row) => (
+                      <Action
+                        key={row.id}
+                        data-rec-item={row.rule}
+                        aria-pressed={row.id === recommendation}
+                        onClick={() => {
+                          setGroup('');
+                          selectSegment(row.segment_id, row.id);
+                        }}
+                      >
+                        {t('rec_' + row.rule)} ·{' '}
+                        {roads.get(row.segment_id)?.properties.osm_tags?.name ??
+                          row.segment_id.slice(0, 8)}
+                      </Action>
+                    ))}
+                  {groups.map((item) => (
+                    <Action
+                      key={groupKey(item)}
+                      aria-pressed={group === groupKey(item)}
+                      onClick={() => {
+                        setGroup(group === groupKey(item) ? '' : groupKey(item));
+                        if (group !== groupKey(item))
+                          selectSegment(
+                            item.segment_ids.includes(segment) ? segment : item.segment_ids[0],
+                          );
+                      }}
+                    >
+                      {t('rec_' + item.rule)} · {number(item.segment_ids.length)}
+                    </Action>
+                  ))}
+                  {!filtered.length && <p>{t('recommendationNoMatch')}</p>}
+                </section>
+              }
+              second={
+                <section className="panel recommendation-map">
+                  <h2>{t('map')}</h2>
+                  <StudyMap
+                    site={{ id: activeSite, ...study.site }}
+                    area={study.area}
+                    context={study.context ?? undefined}
+                    roads={{
+                      type: 'FeatureCollection',
+                      features: [
+                        ...(study.assessments ?? study.roads).features.filter(
+                          (row) => row.properties.kind !== 'observation',
+                        ),
+                        ...study.roads.features.flatMap((road) => {
+                          if (
+                            road.geometry.type !== 'LineString' ||
+                            !filtered.some(
+                              (row) =>
+                                row.segment_id === road.id && row.category !== 'further_study',
+                            )
+                          )
+                            return [];
+                          return [
+                            {
+                              type: 'Feature' as const,
+                              id: `rec-${road.id}`,
+                              geometry: {
+                                type: 'Point' as const,
+                                coordinates:
+                                  road.geometry.coordinates[
+                                    Math.floor(road.geometry.coordinates.length / 2)
+                                  ],
+                              },
+                              properties: {
+                                kind: 'observation',
+                                method: 'recommendation',
+                                marker: 'recommendation',
+                              },
+                            },
+                          ];
+                        }),
+                      ],
+                    }}
+                    layer="coverage"
+                    selected={segment}
+                    choosing={false}
+                    onSegment={selectSegment}
+                    onObservation={(id) => {
+                      const segmentId = id.slice(4);
+                      const record = filtered.find(
+                        (row) => row.segment_id === segmentId && row.category !== 'further_study',
+                      );
+                      selectSegment(segmentId, record?.id);
+                    }}
+                    recommendationMarkers={filtered.some((row) => row.category !== 'further_study')}
+                    simulated={state.current.kind === 'simulation'}
+                  />
+                </section>
+              }
+            />
+          }
+          second={
+            <div className="recommendation-inspector">
+              {!shown.length && <p className="panel">{t('territorySelectRecommendation')}</p>}
+              {shown.map((row) => (
+                <section key={row.id} className="panel" data-rec-rule={row.rule}>
+                  <h2>
+                    {t(`rec_${row.rule}`)} · {t(`rec_${row.state}`)}
+                  </h2>
+                  <p>
+                    {t(`rec_${row.category}`)} · {row.rule}
+                  </p>
+                  {row.simulated && <Badge tone="simulation">{t('geoMethod_simulated')}</Badge>}
+                  <p>{roads.get(row.segment_id)?.properties.osm_tags?.name ?? row.segment_id}</p>
+                  <p>{t(`rec_${row.action}`)}</p>
+                  <p className="muted">{t(`rec_${row.trigger}`)}</p>
+                  {onRisk && (
+                    <Action
+                      onClick={() =>
+                        onRisk({
+                          site: row.site_id,
+                          snapshot: row.snapshot_id,
+                          segment: row.segment_id,
+                          recommendation: row.id,
+                        })
+                      }
+                    >
+                      {t('territoryMode_segment')}
+                    </Action>
+                  )}
+                  {row.observations.slice(0, 3).map((item) => {
+                    const asset = media.find(({ sha256 }) => sha256 === item.media_sha256);
+                    return asset ? (
+                      <div className="recommendation-evidence-thumb" key={item.id}>
+                        <MediaThumbnail item={asset} />
+                        <span title={asset.name}>{asset.name}</span>
+                      </div>
+                    ) : null;
+                  })}
+                  {!!row.missing.length && (
+                    <p>
+                      {t('recommendationMissing')} ·{' '}
+                      {row.missing
+                        .map((key) =>
+                          t(`geoReason_${key}`, {
+                            defaultValue: t(`riskIndicator_${key}`, { defaultValue: key }),
+                          }),
+                        )
+                        .join(', ')}
+                    </p>
+                  )}
+                  <details>
+                    <summary>{t('recommendationEvidence')}</summary>
+                    <p>
+                      SRRI ·{' '}
+                      {t(`geoState_${row.srri.segment_state}`, {
+                        defaultValue: row.srri.segment_state,
+                      })}{' '}
+                      · {row.srri.bounds?.map(number).join(' – ') ?? t('unknown')}
+                    </p>
+                    <p>
+                      {t('recommendationSources')} · {row.assessments.join(', ') || t('unknown')}
+                    </p>
+                    <ul>
+                      {row.indicators.map((item, index) => (
+                        <li key={item.observation + item.id + index}>
+                          {t(`analyticsIndicator_${item.id}`, { defaultValue: item.id })} ·{' '}
+                          {number(item.value ?? item.raw)} {item.unit} ·{' '}
+                          {t(`evidence_${item.state}`, { defaultValue: item.state })}
+                        </li>
+                      ))}
+                    </ul>
+                    <ul>
+                      {row.observations.map((item) => (
+                        <li key={item.id}>
+                          {t('geoMethod_' + item.method)} · {item.reference}
+                          {onObservation && item.analysis && (
+                            <Action
+                              onClick={() =>
+                                onObservation(
+                                  {
+                                    site: row.site_id,
+                                    snapshot: row.snapshot_id,
+                                    segment: row.segment_id,
+                                    recommendation: row.id,
+                                    observation: item.id,
+                                  },
+                                  item.analysis,
+                                )
+                              }
+                            >
+                              {t('territoryMode_observation')}
+                            </Action>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {Object.keys(row.dqi_components).length > 0 && (
+                      <p>{t('recommendationQuality')}</p>
+                    )}
+                    <ul>
+                      {Object.entries(row.dqi_components).flatMap(([assessment, components]) =>
+                        Object.entries(components).map(([key, value]) => (
+                          <li key={assessment + key}>
+                            {t(`riskQuality_${key}`, { defaultValue: key })} · {number(value.score)}
+                          </li>
+                        )),
+                      )}
+                    </ul>
+                    <p>
+                      {row.geography.attribution} · {row.geography.source} · OSM{' '}
+                      {row.geography.osm_way_id}
+                    </p>
+                    <ul>
+                      {row.limitations.map((key) => (
+                        <li key={key}>{t(`rec_${key}`)}</li>
+                      ))}
+                    </ul>
+                    <p className="muted">
+                      {row.version} · <code>{row.id}</code>
+                    </p>
+                  </details>
+                </section>
+              ))}
+            </div>
+          }
+        />
       )}
       {siteReport && (
         <section className="panel" data-rec-site-report>
@@ -449,122 +736,7 @@ export default function RecommendationsWorkspace({
               </div>
             ))}
           </dl>
-          <h3>{t('recommendationSiteGroups')}</h3>
-          {groups.length ? (
-            <ul className="recommendation-groups" aria-label={t('recommendationFilterSegments')}>
-              {groups.map((item) => (
-                <li key={groupKey(item)}>
-                  <button
-                    type="button"
-                    className="geo-action"
-                    aria-pressed={group === groupKey(item)}
-                    onClick={() => {
-                      if (group === groupKey(item)) {
-                        setGroup('');
-                        return;
-                      }
-                      setGroup(groupKey(item));
-                      setSegment((current) =>
-                        item.segment_ids.includes(current) ? current : (item.segment_ids[0] ?? ''),
-                      );
-                    }}
-                  >
-                    {t(`rec_${item.rule}`)} · {t(`rec_${item.state}`)} ·{' '}
-                    {number(item.segment_ids.length)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>{t('recommendationNoMatch')}</p>
-          )}
         </section>
-      )}
-      {shown.length > 0 && (
-        <div className="recommendation-inspector">
-          {shown.map((row) => (
-            <section key={row.id} className="panel" data-rec-rule={row.rule}>
-              <h2>
-                {t(`rec_${row.rule}`)} · {t(`rec_${row.state}`)}
-              </h2>
-              <p>{t(`rec_${row.category}`)}</p>
-              <p>{t(`rec_${row.action}`)}</p>
-              <p className="muted">{t(`rec_${row.trigger}`)}</p>
-              {row.observations.slice(0, 3).map((item) => {
-                const asset = media.find(({ sha256 }) => sha256 === item.media_sha256);
-                return asset ? (
-                  <div className="recommendation-evidence-thumb" key={item.id}>
-                    <MediaThumbnail item={asset} />
-                    <span title={asset.name}>{asset.name}</span>
-                  </div>
-                ) : null;
-              })}
-              {!!row.missing.length && (
-                <p>
-                  {t('recommendationMissing')} ·{' '}
-                  {row.missing
-                    .map((key) =>
-                      t(`geoReason_${key}`, {
-                        defaultValue: t(`riskIndicator_${key}`, { defaultValue: key }),
-                      }),
-                    )
-                    .join(', ')}
-                </p>
-              )}
-              <details>
-                <summary>{t('recommendationEvidence')}</summary>
-                <p>
-                  SRRI ·{' '}
-                  {t(`geoState_${row.srri.segment_state}`, {
-                    defaultValue: row.srri.segment_state,
-                  })}{' '}
-                  · {row.srri.bounds?.map(number).join(' – ') ?? t('unknown')}
-                </p>
-                <p>
-                  {t('recommendationSources')} · {row.assessments.join(', ') || t('unknown')}
-                </p>
-                <ul>
-                  {row.indicators.map((item, index) => (
-                    <li key={item.observation + item.id + index}>
-                      {t(`analyticsIndicator_${item.id}`, { defaultValue: item.id })} ·{' '}
-                      {number(item.value ?? item.raw)} {item.unit} ·{' '}
-                      {t(`evidence_${item.state}`, { defaultValue: item.state })}
-                    </li>
-                  ))}
-                </ul>
-                <ul>
-                  {row.observations.map((item) => (
-                    <li key={item.id}>
-                      {item.reference} · <code>{item.id}</code>
-                    </li>
-                  ))}
-                </ul>
-                {Object.keys(row.dqi_components).length > 0 && <p>{t('recommendationQuality')}</p>}
-                <ul>
-                  {Object.entries(row.dqi_components).flatMap(([assessment, components]) =>
-                    Object.entries(components).map(([key, value]) => (
-                      <li key={assessment + key}>
-                        {t(`riskQuality_${key}`, { defaultValue: key })} · {number(value.score)}
-                      </li>
-                    )),
-                  )}
-                </ul>
-                <p>
-                  {row.geography.attribution} · {row.geography.source} · OSM{' '}
-                  {row.geography.osm_way_id}
-                </p>
-                <ul>
-                  {row.limitations.map((key) => (
-                    <li key={key}>{t(`rec_${key}`)}</li>
-                  ))}
-                </ul>
-                <p className="muted">
-                  {row.version} · <code>{row.id}</code>
-                </p>
-              </details>
-            </section>
-          ))}
-        </div>
       )}
     </div>
   );

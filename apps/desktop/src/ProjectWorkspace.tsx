@@ -82,7 +82,13 @@ export function sceneLabel(job: AnalysisJob, language: string) {
   return [job.media_name || job.id.slice(0, 12), time].filter(Boolean).join(' · ');
 }
 
-export type SegmentContext = { site: string; snapshot: string; segment: string };
+export type SegmentContext = {
+  site: string;
+  snapshot: string;
+  segment: string;
+  observation?: string;
+  recommendation?: string;
+};
 
 export async function chooseProjectPaths(
   kind: 'folder' | 'manifest' | 'archive' | 'media',
@@ -659,11 +665,13 @@ export function ProjectWorkspace({
 
 export function MediaWorkspace({
   state,
+  initialMedia,
   onAnalyze,
   onMap,
   onProject,
 }: {
   state: ProjectState | null;
+  initialMedia?: string;
   onAnalyze: (media: ProjectMedia) => void;
   onProject: () => void;
   onMap: () => void;
@@ -677,7 +685,7 @@ export function MediaWorkspace({
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(initialMedia ?? '');
   const [query, setQuery] = useState('');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [kind, setKind] = useState('all');
