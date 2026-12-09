@@ -1,4 +1,41 @@
 export default {
+  dashboardHeatmap: 'Heatmap',
+  dashboardCell: 'Cell {{x}}, {{y}}',
+  dashboardTrackFilterScope:
+    'Class and track filters apply to trajectories. The heatmap keeps the complete stored grid.',
+  dashboardStationaryRequired:
+    'Select a stationary analysis with eligible tracks to inspect image-plane occupancy.',
+  dashboardOccupancy: 'Mean occupancy by eligible interval',
+  dashboardExport: 'Export report',
+  dashboardCoverage_objects: 'Object observations',
+  dashboardCoverage_passages: 'Eligible passage time',
+  dashboardCoverage_semantic_available: 'Usable semantic coverage',
+  dashboardTechnical: 'Technical coverage and exports',
+  dashboardNeedLine: 'Configure a counting line in a compatible stationary scene.',
+  dashboardNeedEvidence:
+    'Inspect the evidence and limitations for this indicator before adjusting the analysis.',
+  dashboardDirection: 'Direction',
+  dashboardScenarioGuide:
+    'Change a weighting or evidence assumption, then calculate to create a separate assessment.',
+  dashboardResetMethod: 'Reset to default methodology',
+  dashboardDqiScope:
+    'DQI summarizes available evidence and its limitations. Experimental model validation requires independent evidence.',
+  dashboardNoMissing: 'All required indicators have usable evidence.',
+  dashboardContribution: 'Known weighted contributions',
+  dashboardDefaultMethod: 'Default methodology',
+  dashboardAlternative: 'Alternative assessment',
+  dashboardCurrent: 'Current assessment',
+  dashboardSourceEvidence: 'Source and geographic evidence',
+  dashboardOriginalMedia: 'Original media in Analysis Studio',
+  dashboardAssumption_traffic_weight:
+    'Increases the traffic dimension weight and redistributes the other dimension weights.',
+  dashboardAssumption_pedestrian_weight:
+    'Increases pedestrian-flow weighting within traffic exposure.',
+  dashboardAssumption_normalization: 'Raises the motor-flow normalization reference.',
+  dashboardAssumption_stricter_coverage:
+    'Raises the minimum observation coverage for analytics inputs.',
+  dashboardAssumption_missing_low: 'Places missing evidence at its lower scenario bound.',
+  dashboardAssumption_missing_high: 'Places missing evidence at its upper scenario bound.',
   studioResultTab: 'Results',
   studioActualSize: 'Actual size',
   studioClassTotals: 'Detections by class',

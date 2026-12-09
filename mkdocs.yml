@@ -33,6 +33,7 @@ nav:
       - Engineering journal: development/journal.md
       - v0.12 execution ledger: development/v012-ledger.md
       - v0.12 visual traceability: development/v012-visual-traceability.md
+      - v0.12 release-candidate polish: development/v012-release-polish.md
       - Design system: design/design-system.md
       - Urban Road Safety Demonstration: development/v012-urban-demonstration.md
       - Jinju School Safety Simulation: development/v012-jinju-simulation.md
@@ -104,5 +105,7 @@ nav:
   - User guide:
       - Overview: user-guide/index.md
       - Analysis Studio: user-guide/analysis-studio.md
+      - Analytics: user-guide/analytics.md
+      - Risk Assessment: user-guide/risk-assessment.md
       - Annotation instructions: user-guide/annotations.md
       - Jinju field session: user-guide/jinju-field-session.md

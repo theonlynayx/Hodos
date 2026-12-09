@@ -1,6 +1,38 @@
 import type en from './en';
 
 export default {
+  dashboardHeatmap: '히트맵',
+  dashboardCell: '셀 {{x}}, {{y}}',
+  dashboardTrackFilterScope:
+    '클래스와 트랙 필터는 궤적에 적용됩니다. 히트맵은 저장된 전체 격자를 유지합니다.',
+  dashboardStationaryRequired:
+    '이미지 평면 점유를 보려면 적격 트랙이 있는 고정 카메라 분석을 선택하세요.',
+  dashboardOccupancy: '적격 구간의 평균 점유',
+  dashboardExport: '보고서 내보내기',
+  dashboardCoverage_objects: '객체 관측',
+  dashboardCoverage_passages: '적격 통과 시간',
+  dashboardCoverage_semantic_available: '사용 가능한 의미 분할 범위',
+  dashboardTechnical: '기술적 관측 범위 및 내보내기',
+  dashboardNeedLine: '호환되는 고정 카메라 장면에 계수선을 설정하세요.',
+  dashboardNeedEvidence: '분석을 조정하기 전에 이 지표의 근거와 한계를 확인하세요.',
+  dashboardDirection: '방향',
+  dashboardScenarioGuide: '가중치나 근거 가정을 바꾼 뒤 계산하면 별도 평가가 생성됩니다.',
+  dashboardResetMethod: '기본 방법으로 초기화',
+  dashboardDqiScope:
+    'DQI는 가용 근거와 그 한계를 요약합니다. 실험 모델 검증에는 독립 근거가 필요합니다.',
+  dashboardNoMissing: '모든 필수 지표에 사용 가능한 근거가 있습니다.',
+  dashboardContribution: '알려진 가중 기여값',
+  dashboardDefaultMethod: '기본 평가 방법',
+  dashboardAlternative: '대안 평가',
+  dashboardCurrent: '현재 평가',
+  dashboardSourceEvidence: '출처 및 지리적 근거',
+  dashboardOriginalMedia: '분석 스튜디오에서 원본 미디어 보기',
+  dashboardAssumption_traffic_weight: '교통 노출의 비중을 높이고 다른 차원의 비중을 재분배합니다.',
+  dashboardAssumption_pedestrian_weight: '교통 노출에서 보행 흐름의 가중치를 높입니다.',
+  dashboardAssumption_normalization: '차량 흐름 정규화 기준을 높입니다.',
+  dashboardAssumption_stricter_coverage: '분석 입력의 최소 관측 범위를 높입니다.',
+  dashboardAssumption_missing_low: '누락 근거에 하한 시나리오를 적용합니다.',
+  dashboardAssumption_missing_high: '누락 근거에 상한 시나리오를 적용합니다.',
   studioResultTab: '결과',
   studioActualSize: '실제 크기',
   studioClassTotals: '클래스별 탐지',

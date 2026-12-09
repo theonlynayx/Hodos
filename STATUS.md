@@ -35,3 +35,5 @@ Phase P passed the [acceptance checks](docs/validation/phase-p.md). Nine pilot, 
 The separate product-experience branch passed the [scoped native audit remediation gates](docs/validation/product-experience.md) in preparation for v0.11.4-dev. The latest accepted release remains v0.11.0-dev.
 
 The v0.12 redesign is in development on its own feature branch. The [execution ledger](docs/development/v012-ledger.md) tracks the verified shell, project picker, media previews and CUDA-to-assessment workflow and the remaining acceptance work.
+
+The v0.12.3 Analytics and Risk Assessment checkpoint has native Windows evidence and 147 passing automated tests. The [workspace comparisons](docs/development/v012-visual-traceability.md#v0123-analytics-and-risk-assessment) record the remaining visual differences for owner review.

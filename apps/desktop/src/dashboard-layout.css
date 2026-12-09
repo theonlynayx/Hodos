@@ -1,0 +1,377 @@
+.dashboard-toolbar,
+.dashboard-picker,
+.dashboard-context,
+.analytics-spatial-controls,
+.dashboard-heat-legend,
+.dashboard-panel-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.dashboard-toolbar {
+  grid-column: 1 / -1;
+  padding: var(--space-2);
+}
+.dashboard-picker {
+  flex: 1;
+  min-width: min(100%, 320px);
+}
+.dashboard-picker select {
+  flex: 2 1 180px;
+}
+.dashboard-search {
+  display: flex;
+  flex: 1 1 135px;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+}
+.dashboard-picker .dashboard-search svg {
+  flex: 0 0 15px;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+.dashboard-search input {
+  width: 100%;
+  flex: 1 1 0;
+}
+.dashboard-picker :is(input, select),
+.dashboard-toolbar select,
+.analytics-spatial-controls select,
+.dashboard-coverage select,
+.analytics-evidence select,
+.risk-indicator-card select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control-height);
+  padding: 3px 6px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--control-radius);
+  background: var(--panel-inset);
+  color: var(--text);
+}
+.dashboard-bin {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: var(--detail-size);
+}
+.dashboard-context {
+  min-width: 0;
+  margin-bottom: 6px;
+}
+.dashboard-context span:not(.ui-badge) {
+  color: var(--muted);
+  font-size: var(--detail-size);
+}
+.dashboard-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+  gap: 6px;
+  margin: 0;
+}
+.dashboard-kpi {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--panel-inset);
+}
+.dashboard-kpi dt {
+  color: var(--muted);
+  font-size: var(--detail-size);
+}
+.dashboard-kpi dd {
+  margin: 2px 0;
+  font-size: clamp(16px, 1.5vw, 26px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard-kpi small {
+  margin-inline-start: 4px;
+  color: var(--muted);
+  font-size: var(--detail-size);
+}
+.analytics-dashboard {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(220px, 0.8fr);
+}
+.analytics-dashboard > .analytics-overview,
+.analytics-dashboard > .analytics-coverage {
+  grid-column: 1 / -1;
+}
+.analytics-dashboard > .analytics-table-card {
+  grid-column: 1 / 3;
+}
+.analytics-dashboard > .analytics-evidence {
+  grid-column: 3;
+  grid-row: 5;
+}
+.analytics-dashboard > .analytics-table-card {
+  grid-row: 5;
+}
+.analytics-sidebar {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.analytics-spatial-controls {
+  font-size: var(--detail-size);
+  margin-bottom: 6px;
+}
+.analytics-spatial-controls label {
+  min-width: 0;
+}
+.analytics-spatial-controls select {
+  max-width: min(140px, 100%);
+}
+.analytics-spatial [data-analytics-heatmap] {
+  display: block;
+  width: 100%;
+  height: clamp(190px, 32vh, 380px);
+  border-radius: var(--control-radius);
+  background: var(--panel-inset);
+}
+.dashboard-heat-legend {
+  margin-block: 7px;
+  font-size: var(--detail-size);
+}
+.dashboard-heat-scale {
+  min-width: 45px;
+  flex: 1;
+  height: 8px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #192448, #293d83, #216ca1, #20a89d, #f4bf43);
+}
+.dashboard-heat-legend input {
+  width: 75px;
+  vertical-align: middle;
+  accent-color: var(--accent);
+}
+.analytics-spatial > .muted,
+.analytics-time .ui-chart p {
+  font-size: var(--detail-size);
+}
+.analytics-time .ui-chart + .ui-chart {
+  margin-top: 9px;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.analytics-time .ui-chart rect[role='button'] {
+  cursor: pointer;
+}
+.analytics-time .ui-chart rect[role='button']:focus-visible,
+.analytics-time .ui-chart rect[role='button']:hover {
+  stroke: var(--focus);
+}
+.dashboard-coverage {
+  font-size: var(--detail-size);
+}
+.dashboard-coverage .ui-chart {
+  margin-top: 5px;
+}
+.dashboard-coverage .ui-chart-legend {
+  max-height: 70px;
+  overflow: auto;
+}
+.dashboard-coverage dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin: 6px 0 0;
+}
+.dashboard-coverage dd {
+  margin: 0;
+  font-weight: 700;
+}
+.analytics-dashboard .analytics-photo-view {
+  width: fit-content;
+}
+.analytics-dashboard .analytics-photo-view > .analytics-photo-mask {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  opacity: 0.4;
+  image-rendering: pixelated;
+}
+.analytics-photo-view polygon {
+  fill: var(--accent);
+  opacity: 0.26;
+}
+.dashboard-reason {
+  color: var(--warning);
+}
+.analytics-evidence select,
+.risk-indicator-card select {
+  width: 100%;
+}
+.analytics-evidence,
+.risk-indicator-card {
+  overflow-wrap: anywhere;
+}
+.risk-workspace {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+.risk-workspace > :not([data-risk-summary], [data-risk-quality]) {
+  grid-column: 1 / -1;
+}
+.risk-workspace > :is([data-risk-summary], [data-risk-quality]) {
+  grid-column: span 6;
+}
+.risk-workspace > .risk-factors {
+  grid-column: 1 / 9;
+}
+.risk-workspace > .risk-missing {
+  grid-column: 9 / -1;
+}
+.risk-workspace > .risk-context {
+  grid-column: 1 / 7;
+}
+.risk-workspace > .risk-indicator-card {
+  grid-column: 7 / -1;
+}
+.risk-quality-detail {
+  margin-top: var(--space-2);
+}
+.risk-workspace > [data-risk-sensitivity] {
+  grid-column: 1 / -1;
+}
+.risk-workspace .risk-scope {
+  font-size: var(--detail-size);
+  margin: 0;
+}
+.risk-workspace .risk-observation-context {
+  padding-block: 5px;
+}
+.risk-observation-context .dashboard-context {
+  display: inline-flex;
+  margin: 0 6px 0 0;
+}
+.risk-workspace > form {
+  padding: var(--space-2);
+}
+.risk-workspace > form > .analytics-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.risk-workspace > form .studio-field {
+  margin: 0;
+}
+.risk-workspace > form > details,
+.risk-workspace > form > .ui-action {
+  display: inline-block;
+  margin: 5px 8px 0 0;
+}
+.risk-workspace > form > details[open] {
+  display: block;
+  padding: 7px;
+  background: var(--panel-inset);
+}
+.risk-workspace > form > details .analytics-controls {
+  margin-block: 5px;
+}
+.risk-workspace > form .ui-menu {
+  display: inline-block;
+}
+.risk-workspace [data-risk-summary] .risk-range-available {
+  stroke: var(--warning);
+}
+.risk-workspace [data-risk-quality] .risk-range-available {
+  stroke: var(--success);
+}
+.risk-workspace .risk-score-readout strong {
+  font-size: clamp(24px, 2.8vw, 38px);
+}
+.risk-workspace .risk-dimension {
+  padding: 7px;
+  border-block-start: 3px solid var(--line);
+}
+.risk-dimension .risk-range {
+  margin: 1px 0;
+}
+.risk-dimension span {
+  font-size: var(--detail-size);
+}
+.risk-workspace .risk-factor-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.risk-factors .ui-chart {
+  margin-top: 8px;
+}
+.risk-missing ul {
+  padding: 0;
+  list-style: none;
+}
+.risk-missing li {
+  display: grid;
+  border-bottom: 1px solid var(--line);
+}
+.risk-missing li > .ui-action {
+  justify-content: start;
+  white-space: normal;
+  text-align: start;
+}
+.risk-missing li > span {
+  font-size: var(--detail-size);
+  padding: 0 8px 4px;
+}
+.risk-scenario-bounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-block: 7px;
+}
+.risk-scenario-bounds > figure {
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  padding: 8px;
+}
+[data-risk-sensitivity] .analytics-bar[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.risk-association {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  border-top: 1px solid var(--line);
+  margin-top: 7px;
+  padding-top: 7px;
+}
+@media (max-width: 1050px) {
+  .analytics-dashboard {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .analytics-dashboard > :is(.analytics-evidence, .analytics-table-card) {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .analytics-dashboard > .analytics-sidebar {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .risk-workspace > :is(.risk-factors, .risk-context, .risk-indicator-card, .risk-missing) {
+    grid-column: span 6;
+  }
+  .risk-workspace .risk-factor-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 740px) {
+  .analytics-dashboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .analytics-dashboard > *,
+  .risk-workspace > * {
+    grid-column: 1 / -1 !important;
+  }
+  .analytics-dashboard > .analytics-sidebar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

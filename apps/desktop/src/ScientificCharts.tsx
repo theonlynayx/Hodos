@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-type Point = { x: number; value: number | null };
+type Point = { x: number; value: number | null; breakBefore?: boolean };
 type Datum = { label: string; value: number | null; color?: string };
 const plot = { left: 47, right: 458, top: 18, bottom: 124 };
 
@@ -51,11 +51,8 @@ export function Trend({
     plot.bottom - ((value - minimum) / (maximum - minimum)) * (plot.bottom - plot.top);
   const segments: Array<[number, number][]> = [[]];
   points.forEach((point) => {
-    if (point.value === null) {
-      if (segments.at(-1)?.length) segments.push([]);
-    } else {
-      segments.at(-1)?.push([x(point.x), y(point.value)]);
-    }
+    if ((point.value === null || point.breakBefore) && segments.at(-1)?.length) segments.push([]);
+    if (point.value !== null) segments.at(-1)?.push([x(point.x), y(point.value)]);
   });
   return (
     <Chart title={title}>

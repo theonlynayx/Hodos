@@ -8,6 +8,7 @@ import './reference-layout.css';
 import './tokens.css';
 import './foundation.css';
 import './studio-layout.css';
+import './dashboard-layout.css';
 
 applyTheme(getTheme());
 applyLanguage(getLanguage());

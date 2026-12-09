@@ -1,111 +1,14 @@
-import { projectRequest, sceneLabel, type ProjectMedia } from './ProjectWorkspace';
+import { projectRequest, type ProjectMedia } from './ProjectWorkspace';
 import { useMediaPreview } from './MediaThumbnail';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
 import type { AnalysisJob, DetectionFrame } from './analysis-types';
 import { DonutPlot } from './ScientificCharts';
-
-type Point = [number, number];
-type Indicator = {
-  id: string;
-  definition: string;
-  unit: string;
-  value: number | null;
-  state: string;
-  numerator: number | null;
-  denominator: number | null;
-  eligible_seconds: number;
-  coverage: number | null;
-  evidence: string[];
-  limitations: string[];
-};
-type Report = {
-  source: { sha256: string; width: number; height: number; kind: string } | null;
-  source_analysis_id: string;
-  methodology: string;
-  camera_mode: string;
-  coverage: Record<string, number | null>;
-  indicators: Indicator[];
-  models: Record<string, { id: string; checkpoint_sha256: string }>;
-  bins: Array<{
-    start_seconds: number;
-    passages: number;
-    eligible_seconds: number;
-    object_seconds: number;
-    object_coverage_seconds: number;
-  }>;
-  heatmap: number[][];
-  trajectories: Array<{ track_id: number; start: Point; end: Point }>;
-  geometry: {
-    regions: Array<{ id: string; points: Point[] }>;
-    lines: Array<{ id: string; start: Point; end: Point }>;
-  };
-  regions: Record<string, { group_seconds?: number }>;
-};
-
-function PassageTimeline({ bins }: { bins: Report['bins'] }) {
-  const { t, i18n } = useTranslation();
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
-  const firstBins = bins.slice(0, 180);
-  const valid = firstBins.filter((row) => row.eligible_seconds > 0);
-  if (!valid.length) return <p className="muted">{t('timelineUnavailable')}</p>;
-  const peak = Math.max(1, ...valid.map((row) => row.passages));
-  const plot = { left: 39, right: 368, top: 20, bottom: 172 };
-  const slot = (plot.right - plot.left) / firstBins.length;
-  const plotHeight = plot.bottom - plot.top;
-  const axisTime = firstBins.at(-1)?.start_seconds ?? 0;
-  return (
-    <figure className="passage-chart">
-      <figcaption>{t('timelineChartTitle')}</figcaption>
-      <p className="muted">
-        {t('timelineChartGuide', { count: firstBins.length, total: bins.length })}
-      </p>
-      <svg role="img" aria-label={t('timelineChartTitle')} viewBox="0 0 382 204">
-        {[0, 0.5, 1].map((tick) => (
-          <g key={tick}>
-            <line
-              x1={plot.left}
-              x2={plot.right}
-              y1={plot.bottom - tick * plotHeight}
-              y2={plot.bottom - tick * plotHeight}
-              className="chart-grid"
-            />
-            <text x={plot.left - 7} y={plot.bottom + 4 - tick * plotHeight} textAnchor="end">
-              {number.format(peak * tick)}
-            </text>
-          </g>
-        ))}
-        {firstBins.map((row, index) => {
-          const x = plot.left + index * slot;
-          const label =
-            row.eligible_seconds > 0 ? number.format(row.passages) : t('analyticsUnavailable');
-          const h = row.eligible_seconds > 0 ? Math.max(2, (row.passages / peak) * plotHeight) : 4;
-          return (
-            <rect
-              key={row.start_seconds}
-              x={x + slot * 0.13}
-              y={plot.bottom - h}
-              width={slot * 0.74}
-              height={h}
-              className={row.eligible_seconds ? 'chart-bar' : 'chart-gap'}
-            >
-              <title>
-                {number.format(row.start_seconds)} s · {label}
-              </title>
-            </rect>
-          );
-        })}
-        <text x={plot.left} y={192}>
-          {number.format(firstBins[0].start_seconds)} s
-        </text>
-        <text x={plot.right} y={192} textAnchor="end">
-          {number.format(axisTime)} s
-        </text>
-      </svg>
-    </figure>
-  );
-}
+import { Action, ActionMenu } from './Foundation';
+import { AnalysisContext, AnalysisPicker, DashboardKpi } from './AnalysisDashboard';
+import { AnalyticsCoverage, AnalyticsImagePlane, AnalyticsTime } from './AnalyticsVisuals';
+import { eligiblePassageTotal, type AnalyticsReport as Report } from './analytics-evidence';
 
 const compositionColors: Record<string, string> = {
   person: '#16c6b7',
@@ -161,19 +64,25 @@ function Composition({ report }: { report: Report }) {
 export function AnalyticsWorkspace({
   initialJob,
   onSceneChange,
-}: { initialJob?: string; onSceneChange?: (id: string) => void } = {}) {
+  onStudio,
+}: {
+  initialJob?: string;
+  onSceneChange?: (id: string) => void;
+  onStudio?: (id: string) => void;
+} = {}) {
   const { t, i18n } = useTranslation();
   const [jobs, setJobs] = useState<AnalysisJob[]>([]);
   const initialScene = useRef(initialJob);
   const [job, setJob] = useState('');
   const [bin, setBin] = useState(5);
   const [selected, setSelected] = useState('');
-  const [track, setTrack] = useState('');
+  const [selectedBin, setSelectedBin] = useState<number>();
+  const [direction, setDirection] = useState('');
+  const [passageClass, setPassageClass] = useState('');
   const [report, setReport] = useState<Report>();
   const [sourceMedia, setSourceMedia] = useState<ProjectMedia>();
   const photo = report?.source?.kind === 'image';
-  const sourceHash =
-    photo || report?.camera_mode === 'stationary' ? report?.source?.sha256 : undefined;
+  const sourceHash = report?.source?.sha256;
   const [still, setStill] = useState<{ job: string; frame: DetectionFrame }>();
   const view = useMediaPreview(
     sourceMedia?.sha256 === sourceHash ? sourceMedia : undefined,
@@ -250,7 +159,9 @@ export function AnalyticsWorkspace({
           if (!controller.signal.aborted) {
             setReport(data);
             setSelected(data.indicators[0]?.id ?? '');
-            setTrack('');
+            setSelectedBin(undefined);
+            setDirection('');
+            setPassageClass('');
             setStatus('ready');
           }
         } catch {
@@ -258,7 +169,7 @@ export function AnalyticsWorkspace({
         }
       })();
     return () => controller.abort();
-  }, [job, bin]);
+  }, [job, bin, refresh]);
 
   async function download(csv: boolean) {
     if (!report) return;
@@ -300,7 +211,14 @@ export function AnalyticsWorkspace({
       row.object_coverage_seconds ? row.object_seconds / row.object_coverage_seconds : 0,
     ),
   );
-  const heatMax = Math.max(1, ...(report?.heatmap.flat() ?? []));
+  const activeJob = jobs.find(({ id }) => id === job);
+  const passageValue = report ? eligiblePassageTotal(report.bins) : null;
+  const observedTracks = report?.indicators.find((entry) => entry.id === 'unique_tracks')?.value;
+  const eligibleTime = report?.bins.some((row) => row.eligible_seconds > 0)
+    ? report.bins.reduce((sum, row) => sum + row.eligible_seconds, 0)
+    : null;
+  const selectedInterval = report?.bins.find((row) => row.start_seconds === selectedBin);
+  const photoFrame = still?.job === job ? still.frame : undefined;
   function label(id: string) {
     const [key, ...detail] = id.split('.');
     return [
@@ -313,51 +231,57 @@ export function AnalyticsWorkspace({
 
   return (
     <div className="analytics-workspace analytics-dashboard" data-analytics={status}>
-      <section className="panel analytics-controls">
-        <label className="studio-field">
-          {t('analyticsAnalysis')}
-          <select
-            data-analytics-job
-            value={job}
-            onChange={(e) => {
-              if (e.target.value === job) return;
-              setReport(undefined);
-              setJob(e.target.value);
-              onSceneChange?.(e.target.value);
-              setStatus('loading');
-            }}
-          >
-            {!jobs.length && <option value="">{t('analyticsUnavailable')}</option>}
-            {jobs.map((row) => (
-              <option key={row.id} value={row.id} title={row.id}>
-                {sceneLabel(row, i18n.language)} · {t(`labState_${row.status}`)} ·{' '}
-                {t('studio_' + row.configuration.kind, { defaultValue: row.configuration.kind })}
-              </option>
-            ))}
-          </select>
-        </label>
+      <section className="panel dashboard-toolbar">
+        <AnalysisPicker
+          jobs={jobs}
+          value={job}
+          attribute="data-analytics-job"
+          onChange={(id) => {
+            if (id === job) return;
+            setReport(undefined);
+            setJob(id);
+            onSceneChange?.(id);
+            setStatus('loading');
+          }}
+        />
         {!photo && (
-          <label className="studio-field">
+          <label className="dashboard-bin">
             {t('analyticsBin')}
             <select
+              aria-label={t('analyticsBin')}
+              data-analytics-bin
               value={bin}
-              onChange={(e) => {
+              onChange={(event) => {
                 setReport(undefined);
-                setBin(Number(e.target.value));
+                setBin(Number(event.target.value));
                 setStatus('loading');
               }}
             >
-              {[1, 2, 5, 10, 30, 60].map((n) => (
-                <option key={n} value={n}>
-                  {n} s
+              {[1, 2, 5, 10, 30, 60].map((value) => (
+                <option key={value} value={value}>
+                  {value} s
                 </option>
               ))}
             </select>
           </label>
         )}
-        <button type="button" onClick={() => setRefresh((value) => value + 1)}>
+        <Action variant="ghost" onClick={() => setRefresh((value) => value + 1)}>
           {t('analyticsRefresh')}
-        </button>
+        </Action>
+        {onStudio && job && (
+          <Action variant="ghost" onClick={() => onStudio(job)}>
+            {t('studio')}
+          </Action>
+        )}
+        {report && (
+          <ActionMenu
+            label={t('dashboardExport')}
+            items={[
+              { label: 'JSON', onSelect: () => void download(false) },
+              { label: 'CSV', onSelect: () => void download(true) },
+            ]}
+          />
+        )}
       </section>
       {status === 'error' && <p role="alert">{t('analyticsError')}</p>}
       {!report && status === 'empty' && <p>{t('analyticsNoScenes')}</p>}
@@ -365,27 +289,35 @@ export function AnalyticsWorkspace({
       {report && (
         <>
           <section className="panel analytics-overview">
-            <h2>{t('analyticsSceneOverview')}</h2>
-            <dl className="analytics-metrics">
-              {(photo
-                ? ['sampled_frames', 'processed_frames']
-                : [
-                    'sampled_frames',
-                    'processed_frames',
-                    'objects_seconds',
-                    'semantic_available_seconds',
-                  ]
-              ).map((key) => (
-                <div key={key}>
-                  <dt>{t('coverage_' + key)}</dt>
-                  <dd>{num(report.coverage[key])}</dd>
-                </div>
-              ))}
-              {photo && still?.job === job && (
-                <div>
-                  <dt>{t('analyticsPhotoObjects')}</dt>
-                  <dd>{num(still.frame.detections.length)}</dd>
-                </div>
+            <AnalysisContext job={activeJob} source={report.source} camera={report.camera_mode} />
+            <dl className="dashboard-kpis">
+              <DashboardKpi
+                label={t('coverage_sampled_frames')}
+                value={num(report.coverage.sampled_frames)}
+              />
+              <DashboardKpi
+                label={t('coverage_processed_frames')}
+                value={num(report.coverage.processed_frames)}
+              />
+              <DashboardKpi
+                label={t('studioDetectionTotal')}
+                value={num(photo ? photoFrame?.detections.length : activeJob?.progress.detections)}
+              />
+              {!photo && (
+                <>
+                  <DashboardKpi label={t('studioTrackTotal')} value={num(observedTracks)} />
+                  <DashboardKpi label={t('studioPassages')} value={num(passageValue)} />
+                  <DashboardKpi
+                    label={t('analyticsEligible')}
+                    value={num(eligibleTime)}
+                    unit={eligibleTime === null ? undefined : 's'}
+                  />
+                  <DashboardKpi
+                    label={t('coverage_objects_seconds')}
+                    value={num(report.coverage.objects_seconds)}
+                    unit="s"
+                  />
+                </>
               )}
             </dl>
           </section>
@@ -395,11 +327,27 @@ export function AnalyticsWorkspace({
               {view && (
                 <div className="analytics-photo-view">
                   <img src={view} alt={t('studioPreview')} />
+                  {photoFrame?.semantic && (
+                    <img
+                      className="analytics-photo-mask"
+                      alt=""
+                      aria-hidden="true"
+                      src={`data:image/png;base64,${photoFrame.semantic.data}`}
+                    />
+                  )}
                   {still?.job === job && (
                     <svg
                       viewBox={`0 0 ${still.frame.width} ${still.frame.height}`}
                       aria-hidden="true"
                     >
+                      {still.frame.detections.flatMap(({ mask }, index) =>
+                        (mask ?? []).map((ring, part) => (
+                          <polygon
+                            key={`${index}/${part}`}
+                            points={ring.map(([x, y]) => `${x},${y}`).join(' ')}
+                          />
+                        )),
+                      )}
                       {still.frame.detections.map(({ box }, index) => (
                         <rect
                           key={index}
@@ -452,129 +400,42 @@ export function AnalyticsWorkspace({
           )}
           {!photo && (
             <>
-              <section className="panel analytics-spatial">
-                <h2>{t('analyticsTrajectories')}</h2>
-                <p>{t('analyticsImagePlane')}</p>
-                {report.heatmap.length > 0 && (
-                  <p>{t('analyticsHeatScale', { max: num(heatMax) })}</p>
-                )}
-                <label className="studio-field">
-                  {t('analyticsTrack')}
-                  <select value={track} onChange={(event) => setTrack(event.target.value)}>
-                    <option value="">{t('analyticsAllTracks')}</option>
-                    {[...new Set(report.trajectories.map((row) => row.track_id))].map((id) => (
-                      <option key={id} value={id}>
-                        #{id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {report.trajectories.length || report.heatmap.length ? (
-                  <svg
-                    data-analytics-heatmap
-                    role="img"
-                    aria-label={t('analyticsImagePlane')}
-                    viewBox="0 0 640 360"
-                  >
-                    {view && (
-                      <image
-                        href={view}
-                        width="640"
-                        height="360"
-                        preserveAspectRatio="none"
-                        opacity="0.62"
-                      />
-                    )}
-                    {report.heatmap.flatMap((row, y) =>
-                      row.map((weight, x) => (
-                        <rect
-                          key={y * 16 + x}
-                          x={x * 40}
-                          y={y * 30}
-                          width={40}
-                          height={30}
-                          fill="orange"
-                          opacity={weight / heatMax}
-                        >
-                          <title>{num(weight)} s</title>
-                        </rect>
-                      )),
-                    )}
-                    {report.geometry.regions.map(({ id, points }) => (
-                      <polygon
-                        key={id}
-                        points={points.map(([x, y]) => x * 640 + ',' + y * 360).join(' ')}
-                        fill="lightseagreen"
-                        fillOpacity={0.16}
-                        stroke="lightseagreen"
-                      >
-                        <title>
-                          {id} · {num(report.regions[id]?.group_seconds)} s
-                        </title>
-                      </polygon>
-                    ))}
-                    {report.geometry.lines.map(({ id, start, end }) => (
-                      <line
-                        key={id}
-                        x1={start[0] * 640}
-                        x2={end[0] * 640}
-                        y1={start[1] * 360}
-                        y2={end[1] * 360}
-                        stroke="orange"
-                      />
-                    ))}
-                    {report.trajectories
-                      .filter((row) => !track || String(row.track_id) === track)
-                      .map((row, idx) => (
-                        <line
-                          key={idx}
-                          x1={row.start[0] * 640}
-                          x2={row.end[0] * 640}
-                          y1={row.start[1] * 360}
-                          y2={row.end[1] * 360}
-                          stroke="currentColor"
-                          strokeOpacity={track ? 1 : 0.45}
-                        >
-                          <title>#{row.track_id}</title>
-                        </line>
-                      ))}
-                  </svg>
-                ) : (
-                  <p>{t('analyticsUnavailable')}</p>
-                )}
-              </section>
-              <section className="panel analytics-time">
-                {report.bins.length > 0 ? (
-                  <PassageTimeline bins={report.bins} />
-                ) : (
-                  <p>{t('timelineUnavailable')}</p>
-                )}
-              </section>
-              <Composition report={report} />
+              <AnalyticsImagePlane key={job} report={report} background={view} />
+              <AnalyticsTime report={report} bin={bin} onSelectBin={setSelectedBin} />
+              <div className="analytics-sidebar">
+                <Composition report={report} />
+                <AnalyticsCoverage key={job} report={report} />
+              </div>
             </>
           )}
           <section className="panel analytics-coverage">
-            <h2>{t('analyticsCoverage')}</h2>
-            <p>
-              {report.source?.width} × {report.source?.height} ·{' '}
-              {t('camera_' + report.camera_mode, { defaultValue: report.camera_mode })}
-            </p>
-            <dl className="analytics-metrics">
-              {Object.entries(report.coverage)
-                .filter(([name]) => !photo || !name.includes('_seconds'))
-                .map(([name, value]) => (
-                  <div key={name}>
-                    <dt>{t('coverage_' + name)}</dt>
-                    <dd>{num(value)}</dd>
-                  </div>
-                ))}
-            </dl>
-            <button type="button" onClick={() => void download(false)} data-analytics-export="json">
-              JSON
-            </button>{' '}
-            <button type="button" onClick={() => void download(true)} data-analytics-export="csv">
-              CSV
-            </button>
+            <details>
+              <summary>{t('dashboardTechnical')}</summary>
+              <p>
+                {report.source?.width} × {report.source?.height} ·{' '}
+                {t('camera_' + report.camera_mode, { defaultValue: report.camera_mode })}
+              </p>
+              <dl className="analytics-metrics">
+                {Object.entries(report.coverage)
+                  .filter(([name]) => !photo || !name.includes('_seconds'))
+                  .map(([name, value]) => (
+                    <div key={name}>
+                      <dt>{t('coverage_' + name)}</dt>
+                      <dd>{num(value)}</dd>
+                    </div>
+                  ))}
+              </dl>
+              <button
+                type="button"
+                onClick={() => void download(false)}
+                data-analytics-export="json"
+              >
+                JSON
+              </button>{' '}
+              <button type="button" onClick={() => void download(true)} data-analytics-export="csv">
+                CSV
+              </button>
+            </details>
           </section>
           <section className="panel analytics-evidence">
             <h2>{t('analyticsIndicators')}</h2>
@@ -633,6 +494,18 @@ export function AnalyticsWorkspace({
                     </div>
                   )}
                 </dl>
+                {item.value === null && (
+                  <p className="dashboard-reason">
+                    {item.limitations.includes('configured_line_required')
+                      ? t('dashboardNeedLine')
+                      : t('dashboardNeedEvidence')}
+                    {onStudio && job && (
+                      <Action variant="ghost" onClick={() => onStudio(job)}>
+                        {t('studio')}
+                      </Action>
+                    )}
+                  </p>
+                )}
                 <details>
                   <summary>{t('analyticsEvidence')}</summary>
                   <p>{report.methodology}</p>
@@ -659,10 +532,69 @@ export function AnalyticsWorkspace({
           </section>
           <section className="panel analytics-table-card">
             <h2>{t('analyticsTraffic')}</h2>
+            {selectedInterval && (
+              <p role="status" data-selected-bin={selectedInterval.start_seconds}>
+                {num(selectedInterval.start_seconds)} s · {t('studioPassages')}{' '}
+                {num(selectedInterval.eligible_seconds ? selectedInterval.passages : null)} ·{' '}
+                {t('analyticsEligible')} {num(selectedInterval.eligible_seconds)} s
+              </p>
+            )}
+            {!photo && (
+              <div className="analytics-spatial-controls">
+                <label>
+                  {t('dashboardDirection')}{' '}
+                  <select
+                    data-analytics-direction
+                    value={direction}
+                    onChange={(event) => setDirection(event.target.value)}
+                  >
+                    <option value="">{t('mediaAll')}</option>
+                    {['negative_to_positive', 'positive_to_negative'].map((value) => (
+                      <option key={value} value={value}>
+                        {t('studioDirection_' + value)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t('labClass')}{' '}
+                  <select
+                    data-analytics-passage-class
+                    value={passageClass}
+                    onChange={(event) => setPassageClass(event.target.value)}
+                  >
+                    <option value="">{t('mediaAll')}</option>
+                    {[
+                      ...new Set(
+                        report.indicators
+                          .filter((row) => row.id.startsWith('passages.'))
+                          .map((row) => row.id.split('.').at(-1)!),
+                      ),
+                    ].map((value) => (
+                      <option key={value} value={value}>
+                        {t('class_' + value, { defaultValue: value })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
             {report.indicators
-              .filter(({ id }) =>
-                /^(directional|composition|road_surface|sidewalk_surface)/.test(id),
-              )
+              .filter(({ id }) => {
+                const parts = id.split('.');
+                if (photo) return /^(road_surface|sidewalk_surface)/.test(id);
+                if (parts[0] === 'passages')
+                  return (
+                    Boolean(passageClass) &&
+                    parts.at(-1) === passageClass &&
+                    (!direction || parts.includes(direction))
+                  );
+                if (parts[0] === 'directional' || parts[0] === 'flow')
+                  return !passageClass && (!direction || parts.includes(direction));
+                return /^(composition|road_surface|sidewalk_surface|region_entry|region_exit|region_dwell)/.test(
+                  id,
+                );
+              })
               .map((row) => (
                 <button
                   className="analytics-bar"
@@ -670,7 +602,12 @@ export function AnalyticsWorkspace({
                   key={row.id}
                   onClick={() => setSelected(row.id)}
                 >
-                  {label(row.id)} <strong>{num(row.value)}</strong>
+                  {label(row.id)}{' '}
+                  <strong>
+                    {num(row.value)}
+                    {row.value != null &&
+                      ` · ${t('analyticsUnit_' + row.unit, { defaultValue: row.unit })}`}
+                  </strong>
                   {row.value != null && (
                     <meter
                       min={0}
@@ -680,47 +617,50 @@ export function AnalyticsWorkspace({
                   )}
                 </button>
               ))}
-            {!!report.bins.length && (
-              <div className="timeline-scroll">
-                <table className="analytics-table" data-analytics-timeline>
-                  <caption>{t('analyticsTimeline')}</caption>
-                  <thead>
-                    <tr>
-                      {['time', 'passages', 'occupancy', 'eligible'].map((key) => (
-                        <th key={key}>{t('analyticsColumn_' + key)}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.bins.map((row) => (
-                      <tr key={row.start_seconds}>
-                        <td>{num(row.start_seconds)}</td>
-                        <td>
-                          {num(row.eligible_seconds ? row.passages : null)}{' '}
-                          {row.eligible_seconds > 0 && (
-                            <meter min={0} max={passagesMax} value={row.passages} />
-                          )}
-                        </td>
-                        <td>
-                          {num(
-                            row.object_coverage_seconds
-                              ? row.object_seconds / row.object_coverage_seconds
-                              : null,
-                          )}
-                          {row.object_coverage_seconds > 0 && (
-                            <meter
-                              min={0}
-                              max={occupancyMax}
-                              value={row.object_seconds / row.object_coverage_seconds}
-                            />
-                          )}
-                        </td>
-                        <td>{num(row.eligible_seconds)}</td>
+            {!photo && !!report.bins.length && (
+              <details>
+                <summary>{t('analyticsTimeline')}</summary>
+                <div className="timeline-scroll">
+                  <table className="analytics-table" data-analytics-timeline>
+                    <caption>{t('analyticsTimeline')}</caption>
+                    <thead>
+                      <tr>
+                        {['time', 'passages', 'occupancy', 'eligible'].map((key) => (
+                          <th key={key}>{t('analyticsColumn_' + key)}</th>
+                        ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {report.bins.map((row) => (
+                        <tr key={row.start_seconds}>
+                          <td>{num(row.start_seconds)}</td>
+                          <td>
+                            {num(row.eligible_seconds ? row.passages : null)}{' '}
+                            {row.eligible_seconds > 0 && (
+                              <meter min={0} max={passagesMax} value={row.passages} />
+                            )}
+                          </td>
+                          <td>
+                            {num(
+                              row.object_coverage_seconds
+                                ? row.object_seconds / row.object_coverage_seconds
+                                : null,
+                            )}
+                            {row.object_coverage_seconds > 0 && (
+                              <meter
+                                min={0}
+                                max={occupancyMax}
+                                value={row.object_seconds / row.object_coverage_seconds}
+                              />
+                            )}
+                          </td>
+                          <td>{num(row.eligible_seconds)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </details>
             )}
           </section>
         </>

@@ -101,3 +101,22 @@ The native job bar is a separate strip. The approved illustration embeds workflo
 | Configuration, saved history, and counting geometry | `configuration-1536x960.png`, `history-1536x960.png`, `tracking-geometry-1920x1080.png` |
 | Active and reopened CUDA run | `active-cuda-1536x960.png`, `cuda-reopened-results-1536x960.png` |
 | French light and Korean dark | `studio-fr-light-1280x720.png`, `studio-ko-dark-1920x1080.png` |
+
+## v0.12.3 Analytics and Risk Assessment
+
+Full-resolution Windows WebView2 captures and comparison sheets are in `artifacts/dashboard-v0.12.3/`. The illustrated mockups set the visual direction. The native screenshots show actual saved results and the documented measurement limitations.
+
+| Workspace and state | Local evidence |
+| --- | --- |
+| Analytics reference and public stationary scene reused in the simulation | `analytics-reference-comparison.jpg`, `analytics-en-dark-1536x960.png` |
+| Photo and mobile-camera analytics | `analytics-photo-en-dark-1536x960.png`, `analytics-mobile-en-dark-1536x960.png` |
+| Risk reference and partial simulated-project assessment | `risk-reference-comparison.jpg`, `risk-en-dark-1536x960.png` |
+| Alternative methodology and scenario comparison | `risk-scenarios-en-dark-1920x1080.png` |
+| French light benchmark and Korean dark Risk | `analytics-fr-light-1280x720.png`, `risk-ko-dark-1920x1080.png` |
+| Native interaction, persistence and integrity | `native.log`, `native-locales.log`, `persisted-dashboard-checks.log`, `preservation.log` |
+
+**Analytics.** The main view uses the original verified still from the saved analysis and the unchanged heatmap cells. The approved reference displays a broader scene composition, media playback and additional chart panels above the fold. Playback is available in Studio. The native Analytics view presents time charts alongside the still, puts coverage under road-user composition and leaves raw observations and technical exports in secondary sections. Recorded zero passages stay visibly distinct from missing exposure. Photo and mobile layouts adapt to available evidence.
+
+**Risk.** The native dashboard gives SRRI and independent DQI equal prominence and pairs the dimension cards with missing inputs. The reference includes an embedded risk map and ranked segments with illustrated thresholds. The native view links to the observed segment and its recommendation evidence in their respective workspaces. Scenario exploration appears below evidence, with separate bounds for each method. Missing inputs, the simulation banner and report controls are more prominent than in the reference.
+
+The captured viewports had no horizontal overflow. Scenario and in-depth evidence inspection still use vertical scrolling. The engine returned a busy response when the harness tried to switch projects immediately after opening Recommendations. The benchmark and locale checks passed in a fresh native session. Physical display scaling and screen-reader behavior remain unverified. Owner visual acceptance is open.

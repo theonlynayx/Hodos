@@ -1,0 +1,11 @@
+# v0.12 release-candidate polish
+
+The owner approved the v0.12.2 Studio visual direction. Track the following refinements for stabilization after the workspace redesigns.
+
+| Analysis Studio refinement | Review target |
+| --- | --- |
+| Larger central preview | Verify the preview dominates at 1280 × 720 while preserving filmstrip, progress and inspector access. |
+| Compact overlay toolbar | Keep the working overlay controls keyboard accessible and reduce chrome above the image. |
+| Floating class legend | Use active class labels and colors from the saved result and keep the image unobstructed during editing. |
+| Icon-based result cards | Retain words and units alongside icons, and distinguish detections from tracks and passages. |
+| Workflow-stage presentation | Show actual configuration, execution and results state using the existing job lifecycle. |

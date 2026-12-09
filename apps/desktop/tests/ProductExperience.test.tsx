@@ -278,7 +278,7 @@ it('charts eligible passage counts while preserving missing intervals as gaps', 
     }),
   } as unknown as Awaited<ReturnType<typeof readEngine>>);
   const { container } = render(<AnalyticsWorkspace />);
-  const figure = await screen.findByRole('img', { name: 'Measured passages over time' });
+  const figure = await screen.findByRole('group', { name: 'Measured passages over time' });
   expect(figure.querySelectorAll('.chart-bar')).toHaveLength(2);
   expect(figure.querySelectorAll('.chart-gap')).toHaveLength(1);
   const rows = container.querySelectorAll<HTMLTableRowElement>(

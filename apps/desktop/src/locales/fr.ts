@@ -1,6 +1,43 @@
 import type en from './en';
 
 export default {
+  dashboardHeatmap: 'Carte de chaleur',
+  dashboardCell: 'Cellule {{x}}, {{y}}',
+  dashboardTrackFilterScope:
+    'Les filtres de classe et de piste agissent sur les trajectoires. La carte conserve toute la grille enregistrée.',
+  dashboardStationaryRequired:
+    'Sélectionnez une analyse de caméra fixe avec des pistes admissibles pour examiner l’occupation dans le plan image.',
+  dashboardOccupancy: 'Occupation moyenne par intervalle admissible',
+  dashboardExport: 'Exporter le rapport',
+  dashboardCoverage_objects: 'Observations des objets',
+  dashboardCoverage_passages: 'Temps admissible pour les passages',
+  dashboardCoverage_semantic_available: 'Couverture sémantique exploitable',
+  dashboardTechnical: 'Couverture technique et exports',
+  dashboardNeedLine: 'Configurez une ligne de comptage dans une scène stationnaire compatible.',
+  dashboardNeedEvidence:
+    'Examinez les preuves et les limites de cet indicateur avant de modifier l’analyse.',
+  dashboardDirection: 'Direction',
+  dashboardScenarioGuide:
+    'Modifiez une pondération ou une hypothèse, puis calculez une évaluation distincte.',
+  dashboardResetMethod: 'Rétablir la méthode par défaut',
+  dashboardDqiScope:
+    'Le DQI résume les preuves disponibles et leurs limites. La validation des modèles expérimentaux exige des preuves indépendantes.',
+  dashboardNoMissing: 'Toutes les données requises sont exploitables.',
+  dashboardContribution: 'Contributions pondérées connues',
+  dashboardDefaultMethod: 'Méthode par défaut',
+  dashboardAlternative: 'Évaluation alternative',
+  dashboardCurrent: 'Évaluation actuelle',
+  dashboardSourceEvidence: 'Sources et preuves géographiques',
+  dashboardOriginalMedia: 'Média original dans le studio',
+  dashboardAssumption_traffic_weight:
+    'Augmente le poids de l’exposition au trafic et redistribue les autres poids.',
+  dashboardAssumption_pedestrian_weight:
+    'Augmente le poids du flux piéton au sein de l’exposition au trafic.',
+  dashboardAssumption_normalization: 'Relève la référence de normalisation du flux motorisé.',
+  dashboardAssumption_stricter_coverage:
+    'Relève la couverture minimale pour les entrées analytiques.',
+  dashboardAssumption_missing_low: 'Place les données manquantes à leur borne inférieure.',
+  dashboardAssumption_missing_high: 'Place les données manquantes à leur borne supérieure.',
   studioResultTab: 'Résultats',
   studioActualSize: 'Taille réelle',
   studioClassTotals: 'Détections par classe',

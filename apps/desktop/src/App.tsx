@@ -713,13 +713,38 @@ export function App() {
           {page === 'analytics' && (
             <>
               {heading}
-              <AnalyticsWorkspace key={scope} initialJob={sceneId} onSceneChange={setSceneId} />
+              <AnalyticsWorkspace
+                key={scope}
+                initialJob={sceneId}
+                onSceneChange={setSceneId}
+                onStudio={(id) => {
+                  setSelectedMedia(undefined);
+                  setHistoryId(id);
+                  setSceneId(id);
+                  setPage('studio');
+                }}
+              />
             </>
           )}
           {page === 'risk' && (
             <>
               {heading}
-              <RiskWorkspace key={scope} initialJob={sceneId} onSceneChange={setSceneId} />
+              <RiskWorkspace
+                key={scope}
+                initialJob={sceneId}
+                onSceneChange={setSceneId}
+                sites={projectState?.current?.sites}
+                onNavigate={(target, id, segment) => {
+                  setSceneId(id);
+                  if (target === 'studio') {
+                    setSelectedMedia(undefined);
+                    setHistoryId(id);
+                  }
+                  if (target === 'map') setLocationAnalysis(id);
+                  if (segment || target === 'map') setRoadContext(segment);
+                  setPage(target);
+                }}
+              />
             </>
           )}
           {page === 'map' && (

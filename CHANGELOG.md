@@ -16,6 +16,8 @@
 
 ## Unreleased product experience
 
+- Add scientific dashboards for Analytics and Risk with eligible observation windows, source-aligned heatmaps and independent SRRI and DQI evidence.
+
 - Rebuild Analysis Studio around verified media, a resizable viewer and contextual configuration, results and history. Exclude Cargo build output from the Vite watcher.
 
 - Add the v0.12.1 shared design foundation, scientific chart primitives, and native development-only component showcase.

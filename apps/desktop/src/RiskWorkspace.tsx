@@ -1,10 +1,15 @@
-import { sceneLabel } from './ProjectWorkspace';
+import { sceneLabel, type ProjectSite, type SegmentContext } from './ProjectWorkspace';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readEngine } from './engine';
 import type { AnalysisJob } from './analysis-types';
+import { Action, ActionMenu, Badge } from './Foundation';
+import { AnalysisContext, AnalysisPicker } from './AnalysisDashboard';
+import { Contributions, ScenarioInterval } from './ScientificCharts';
+import { RiskSourceLinks, type EvidenceTarget } from './RiskSourceLinks';
 
 const dims = ['T', 'I', 'E', 'C'] as const;
+const dimensionColors = { T: '#e7b449', I: '#f48b69', E: '#67c8a6', C: '#8aabff' };
 type Dimension = (typeof dims)[number];
 type Config = {
   dimension_weights: Record<Dimension, number>;
@@ -45,6 +50,7 @@ type Row = {
 };
 type Scenario = {
   id: string;
+  configuration: Config;
   srri: Score;
   dqi: Score;
   delta_if_complete: number | null;
@@ -58,6 +64,9 @@ type Report = {
   id: string;
   source_analysis_id: string;
   methodology: string;
+  configuration: Config;
+  camera_mode: string;
+  counting_line: string | null;
   srri: Score;
   dqi: Score;
   dimensions: Record<Dimension, Score>;
@@ -77,7 +86,14 @@ type Report = {
 export function RiskWorkspace({
   initialJob,
   onSceneChange,
-}: { initialJob?: string; onSceneChange?: (id: string) => void } = {}) {
+  sites,
+  onNavigate,
+}: {
+  initialJob?: string;
+  onSceneChange?: (id: string) => void;
+  sites?: ProjectSite[];
+  onNavigate?: (target: EvidenceTarget, id: string, segment?: SegmentContext) => void;
+} = {}) {
   const { t, i18n } = useTranslation();
   const [jobs, setJobs] = useState<AnalysisJob[]>([]);
   const initialScene = useRef(initialJob);
@@ -88,6 +104,8 @@ export function RiskWorkspace({
   const [method, setMethod] = useState<Method>();
   const [config, setConfig] = useState<Config>();
   const [report, setReport] = useState<Report>();
+  const [baseline, setBaseline] = useState<Report>();
+  const assessmentRequest = useRef<AbortController | undefined>(undefined);
   const [selection, setSelection] = useState('');
   const [scenario, setScenario] = useState('');
   const [status, setStatus] = useState('loading');
@@ -141,6 +159,29 @@ export function RiskWorkspace({
     return () => controller.abort();
   }, []);
 
+  useEffect(() => {
+    if (!job || !method) return;
+    const controller = new AbortController();
+    assessmentRequest.current?.abort();
+    assessmentRequest.current = controller;
+    const payload = { configuration: method.configuration, comparison_ids: [] };
+    void readEngine()
+      .then((engine) => engine?.assess<Report>(job, payload, controller.signal))
+      .then((result) => {
+        if (!result || controller.signal.aborted) return;
+        setActive({ job, ...payload });
+        setReport(result);
+        setBaseline(result);
+        setSelection(result.contributions[0]?.id ?? '');
+        setScenario(result.sensitivity[0]?.id ?? '');
+        setStatus('ready');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus('error');
+      });
+    return () => assessmentRequest.current?.abort();
+  }, [job, method]);
+
   async function run() {
     if (!config || !job) return;
     const configuration = {
@@ -157,17 +198,25 @@ export function RiskWorkspace({
     };
     const payload = { configuration, comparison_ids: compare && compare !== job ? [compare] : [] };
     setStatus('calculating');
+    assessmentRequest.current?.abort();
+    const controller = new AbortController();
+    assessmentRequest.current = controller;
     try {
       const engine = await readEngine();
       if (!engine) throw new Error();
-      const result = await engine.assess<Report>(job, payload, AbortSignal.timeout(30000));
+      const result = await engine.assess<Report>(
+        job,
+        payload,
+        AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
+      );
+      if (controller.signal.aborted) return;
       setActive({ job, ...payload });
       setReport(result);
       setSelection(result.contributions[0]?.id ?? '');
       setScenario(result.sensitivity[0]?.id ?? '');
       setStatus('ready');
     } catch {
-      setStatus('error');
+      if (!controller.signal.aborted) setStatus('error');
     }
   }
 
@@ -198,7 +247,22 @@ export function RiskWorkspace({
 
   const row = report?.contributions.find((item) => item.id === selection);
   const variant = report?.sensitivity.find((item) => item.id === scenario);
-  const lines = jobs.find((item) => item.id === job)?.configuration.tracking?.lines ?? [];
+  const activeJob = jobs.find((item) => item.id === job);
+  const jobConfig = activeJob?.configuration;
+  const lines = jobConfig?.tracking?.lines ?? [];
+  const eligibleComparators = jobs.filter((candidate) => {
+    const other = candidate.configuration;
+    return (
+      candidate.id !== job &&
+      jobConfig?.camera_mode === 'stationary' &&
+      other.camera_mode === 'stationary' &&
+      other.sample_hz === jobConfig.sample_hz &&
+      other.model_id === jobConfig.model_id &&
+      other.scene?.semantic_model_id === jobConfig.scene?.semantic_model_id &&
+      other.scene?.detector_model_id === jobConfig.scene?.detector_model_id &&
+      JSON.stringify([...other.classes].sort()) === JSON.stringify([...jobConfig.classes].sort())
+    );
+  });
   const total = config
     ? Object.values(config.dimension_weights).reduce((sum, value) => sum + value, 0)
     : 0;
@@ -241,7 +305,8 @@ export function RiskWorkspace({
 
   return (
     <div className="analytics-workspace risk-workspace" data-risk-status={status}>
-      <p className="muted">{t('riskScope')}</p>
+      <p className="muted risk-scope">{t('riskScope')}</p>
+      {status === 'calculating' && <p role="status">{t('analyticsLoading')}</p>}
       {status === 'empty' && <p>{t('analyticsNoScenes')}</p>}
       {status === 'loading' && <p role="status">{t('analyticsLoading')}</p>}
       {status === 'error' && <p role="alert">{t('riskError')}</p>}
@@ -254,28 +319,26 @@ export function RiskWorkspace({
           }}
         >
           <div className="analytics-controls">
-            <label className="studio-field">
-              {t('analyticsAnalysis')}
-              <select
-                data-risk-job
-                value={job}
-                onChange={(event) => {
-                  setJob(event.target.value);
-                  onSceneChange?.(event.target.value);
-                  setVisibility('');
-                  setReview('');
-                  setValidation('');
-                  setConfig({ ...config, counting_line: null });
-                  setReport(undefined);
-                }}
-              >
-                {jobs.map((item) => (
-                  <option key={item.id} value={item.id} title={item.id}>
-                    {sceneLabel(item, i18n.language)} · {t(`labState_${item.status}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <AnalysisPicker
+              jobs={jobs}
+              value={job}
+              attribute="data-risk-job"
+              onChange={(id) => {
+                if (id === job) return;
+                setJob(id);
+                onSceneChange?.(id);
+                setVisibility('');
+                setReview('');
+                setValidation('');
+                setCompare('');
+                setCompareVisibility('');
+                setCompareReview('');
+                setConfig(method?.configuration ?? config);
+                setReport(undefined);
+                setBaseline(undefined);
+                setStatus('calculating');
+              }}
+            />
             <label className="studio-field">
               {t('riskLine')}
               <select
@@ -301,18 +364,43 @@ export function RiskWorkspace({
                 }}
               >
                 <option value="">{t('analyticsUnavailable')}</option>
-                {jobs
-                  .filter((item) => item.id !== job)
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {sceneLabel(item, i18n.language)} · {t(`labState_${item.status}`)}
-                    </option>
-                  ))}
+                {eligibleComparators.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {sceneLabel(item, i18n.language)} · {t(`labState_${item.status}`)}
+                  </option>
+                ))}
               </select>
             </label>
           </div>
-          <details>
+          <details data-risk-configuration>
             <summary>{t('riskConfiguration')}</summary>
+            <p>{t('dashboardScenarioGuide')}</p>
+            <Action
+              onClick={() => {
+                assessmentRequest.current?.abort();
+                setConfig(method?.configuration ?? config);
+                setVisibility('');
+                setReview('');
+                setValidation('');
+                setCompare('');
+                setCompareVisibility('');
+                setCompareReview('');
+                if (baseline) {
+                  setReport(baseline);
+                  setSelection(baseline.contributions[0]?.id ?? '');
+                  setScenario(baseline.sensitivity[0]?.id ?? '');
+                  setStatus('ready');
+                  setActive({
+                    job,
+                    configuration: method?.configuration ?? config,
+                    comparison_ids: [],
+                  });
+                }
+              }}
+            >
+              {t('dashboardResetMethod')}
+            </Action>
+
             <div className="analytics-controls">
               {dims.map((dim) => (
                 <label className="studio-field" key={dim}>
@@ -474,25 +562,45 @@ export function RiskWorkspace({
             )}
           </details>
           {Math.abs(total - 1) > 0.000001 && <p role="status">{t('riskWeightSum')}</p>}
-          <button
+          <Action
             data-risk-run
-            className="studio-start"
+            variant="primary"
             type="submit"
             disabled={status === 'calculating' || Math.abs(total - 1) > 0.000001}
           >
             {t('riskCalculate')}
-          </button>
+          </Action>
+          {report && (
+            <ActionMenu
+              label={t('dashboardExport')}
+              items={[
+                { label: 'JSON', onSelect: () => void download(false) },
+                { label: 'CSV', onSelect: () => void download(true) },
+              ]}
+            />
+          )}
         </form>
       )}
       {report && (
         <>
+          <div className="panel risk-observation-context">
+            <AnalysisContext job={activeJob} camera={report.camera_mode} />
+            {report.counting_line && (
+              <Badge>
+                {t('riskLine')} · {report.counting_line}
+              </Badge>
+            )}
+            {baseline && baseline.id !== report.id && (
+              <Badge tone="info">{t('dashboardAlternative')}</Badge>
+            )}
+          </div>
           <section className="panel" data-risk-summary>
             <h2>SRRI · {t('riskPriority')}</h2>
             {summary(report.srri)}
             {boundsBar(report.srri)}
             {report.missing_indicators.length > 0 && (
               <p>
-                {t('riskMissing')} · {report.missing_indicators.map(indicator).join(', ')}
+                {t('riskMissing')} · {report.missing_indicators.length}
               </p>
             )}
             {report.priority_drivers.length > 0 && (
@@ -513,20 +621,33 @@ export function RiskWorkspace({
             <h2>DQI · {t('riskQuality')}</h2>
             {summary(report.dqi)}
             {boundsBar(report.dqi)}
-            {Object.entries(report.quality).map(([key, item]) => (
-              <details key={key}>
-                <summary>
-                  {t('riskQuality_' + key)} · {number(item.score)} · {state(item.state)}
-                </summary>
-                <p>
-                  {t('riskReason_' + item.reason)} · {t('riskWeight')} {number(item.weight * 100)} %
-                </p>
-                <p>{item.evidence.join(', ')}</p>
-              </details>
-            ))}
+            <p className="muted">{t('dashboardDqiScope')}</p>
+            <details className="risk-quality-detail">
+              <summary>{t('analyticsEvidence')}</summary>
+              {Object.entries(report.quality).map(([key, item]) => (
+                <details key={key}>
+                  <summary>
+                    {t('riskQuality_' + key)} · {number(item.score)} · {state(item.state)}
+                  </summary>
+                  <p>
+                    {t('riskReason_' + item.reason)} · {t('riskWeight')} {number(item.weight * 100)}{' '}
+                    %
+                  </p>
+                  <p>{item.evidence.join(', ')}</p>
+                </details>
+              ))}
+            </details>
           </section>
           <section className="panel risk-factors">
             <h2>{t('riskDrivers')}</h2>
+            {report.configuration && (
+              <p className="muted" data-risk-formula>
+                SRRI ={' '}
+                {dims
+                  .map((dim) => `${number(report.configuration.dimension_weights[dim])} ${dim}`)
+                  .join(' + ')}
+              </p>
+            )}
             <div className="risk-factor-grid">
               {dims.map((dim) => {
                 const score = report.dimensions[dim];
@@ -534,8 +655,20 @@ export function RiskWorkspace({
                   (item) => item.dimension === dim && report.missing_indicators.includes(item.id),
                 );
                 return (
-                  <div className="risk-dimension" data-risk-dimension-state={score.state} key={dim}>
+                  <div
+                    className="risk-dimension"
+                    data-risk-dimension-state={score.state}
+                    key={dim}
+                    style={{ borderBlockStartColor: dimensionColors[dim] }}
+                  >
                     <strong>{t('riskDim_' + dim)}</strong>
+                    {report.configuration && (
+                      <span>
+                        {t('riskWeight')}{' '}
+                        {number(report.configuration.dimension_weights[dim] * 100)} %
+                      </span>
+                    )}
+                    {boundsBar(score)}
                     <span>
                       {state(score.state)} · {t('riskAvailableWeight')}{' '}
                       {number(score.available_weight * 100)} %
@@ -564,7 +697,53 @@ export function RiskWorkspace({
                 );
               })}
             </div>
+            <Contributions
+              title={t('dashboardContribution')}
+              scale={100}
+              unit="/ 100"
+              values={dims.map((dim) => ({
+                label: t('riskDim_' + dim),
+                color: dimensionColors[dim],
+                value:
+                  report.dimensions[dim].available_weight > 0
+                    ? report.dimension_contributions[dim]
+                    : null,
+              }))}
+            />
           </section>
+          <section className="panel risk-missing" data-risk-missing>
+            <h2>{t('riskMissing')}</h2>
+            {report.missing_indicators.length === 0 ? (
+              <p>{t('dashboardNoMissing')}</p>
+            ) : (
+              <ul>
+                {report.missing_indicators.map((id) => (
+                  <li key={id}>
+                    <Action
+                      variant="ghost"
+                      onClick={() => {
+                        setSelection(id);
+                        document
+                          .querySelector('[data-risk-indicator]')
+                          ?.scrollIntoView({ block: 'nearest' });
+                      }}
+                    >
+                      {indicator(id)}
+                    </Action>
+                    {report.contributions.find((item) => item.id === id)?.reason && (
+                      <span>
+                        {t(
+                          'riskReason_' +
+                            report.contributions.find((item) => item.id === id)?.reason,
+                        )}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          <RiskSourceLinks job={job} sites={sites} onNavigate={onNavigate} />
           <section className="panel risk-indicator-card">
             <h2>{t('analyticsInspect')}</h2>
             <select
@@ -636,20 +815,71 @@ export function RiskWorkspace({
           </section>
           <section className="panel" data-risk-sensitivity>
             <h2>{t('riskSensitivity')}</h2>
+            {baseline && baseline.id !== report.id && (
+              <div className="risk-scenario-bounds">
+                <ScenarioInterval
+                  title={t('dashboardDefaultMethod')}
+                  bounds={
+                    baseline.srri.state === 'unavailable'
+                      ? null
+                      : [baseline.srri.lower, baseline.srri.upper]
+                  }
+                  scale={100}
+                  unit="/ 100"
+                />
+                <ScenarioInterval
+                  title={t('dashboardAlternative')}
+                  bounds={
+                    report.srri.state === 'unavailable'
+                      ? null
+                      : [report.srri.lower, report.srri.upper]
+                  }
+                  scale={100}
+                  unit="/ 100"
+                />
+              </div>
+            )}
             {report.sensitivity.map((item) => (
               <button
                 className="analytics-bar"
                 key={item.id}
                 type="button"
+                aria-pressed={item.id === scenario}
                 onClick={() => setScenario(item.id)}
               >
                 <span>{t('riskScenario_' + item.id)}</span>
-                <meter min={0} max={100} value={item.srri.scenario_value} />
-                <span>{number(item.srri.scenario_value)}</span>
+                <span>
+                  {item.srri.state === 'unavailable'
+                    ? t('analyticsUnavailable')
+                    : `${number(item.srri.lower)}–${number(item.srri.upper)}`}
+                </span>
               </button>
             ))}
             {variant && (
               <div data-risk-scenario={variant.id}>
+                <div className="risk-scenario-bounds">
+                  <ScenarioInterval
+                    title={t('dashboardCurrent')}
+                    bounds={
+                      report.srri.state === 'unavailable'
+                        ? null
+                        : [report.srri.lower, report.srri.upper]
+                    }
+                    scale={100}
+                    unit="/ 100"
+                  />
+                  <ScenarioInterval
+                    title={t('riskScenario_' + variant.id)}
+                    bounds={
+                      variant.srri.state === 'unavailable'
+                        ? null
+                        : [variant.srri.lower, variant.srri.upper]
+                    }
+                    scale={100}
+                    unit="/ 100"
+                  />
+                </div>
+                <p>{t('dashboardAssumption_' + variant.id)}</p>
                 <p>
                   DQI · {state(variant.dqi.state)} · {number(variant.dqi.value)}
                 </p>
