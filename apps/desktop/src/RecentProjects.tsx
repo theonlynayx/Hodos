@@ -1,11 +1,48 @@
 import { invoke } from '@tauri-apps/api/core';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpen, Pin, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { body, projectError, projectRequest, type ProjectState } from './ProjectWorkspace';
 import { WorkspaceNotice } from './WorkspaceUI';
+import { Badge } from './Foundation';
 
 type Recent = ProjectState['recent'][number];
+
+export function RecentCover({ path }: { path: string }) {
+  const node = useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [image, setImage] = useState<string>();
+  useEffect(() => {
+    if (!node.current || visible) return;
+    if (typeof IntersectionObserver !== 'function') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) setVisible(true);
+    });
+    observer.observe(node.current);
+    return () => observer.disconnect();
+  }, [visible]);
+  useEffect(() => {
+    if (!visible) return;
+    const controller = new AbortController();
+    let url: string | undefined;
+    void projectRequest<Blob>('recent/thumbnail', controller.signal, body({ path }), 'blob')
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(blob);
+        setImage(url);
+      })
+      .catch(() => undefined);
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [path, visible]);
+  return (
+    <span className="recent-cover" ref={node}>
+      {image ? <img src={image} alt="" /> : <FolderOpen size={19} aria-hidden="true" />}
+    </span>
+  );
+}
 
 export function RecentProjects({
   rows,
@@ -28,8 +65,8 @@ export function RecentProjects({
     [i18n.language],
   );
   const matches = rows
-    .filter(({ name, path }) =>
-      `${name} ${path}`
+    .filter(({ name, path, description }) =>
+      `${name} ${description ?? ''} ${path}`
         .toLocaleLowerCase(i18n.language)
         .includes(query.trim().toLocaleLowerCase(i18n.language)),
     )
@@ -82,10 +119,18 @@ export function RecentProjects({
                 })();
               }}
             >
-              {item.pinned ? <Pin size={16} /> : <FolderOpen size={16} />}
-              <span>
+              {item.available ? <RecentCover path={item.path} /> : <FolderOpen size={16} />}
+              <span className="recent-project-details">
                 <strong>{item.name}</strong>
-                <small title={item.path}>{item.path}</small>
+                {item.description && <small title={item.description}>{item.description}</small>}
+                <small className="recent-metrics">
+                  {item.pinned && <Pin size={12} aria-label={t('recentPinned')} />}
+                  {item.overview &&
+                    t('libraryAnalyzedAssets', {
+                      complete: item.overview.analyzed_media ?? 0,
+                      total: item.overview.media,
+                    })}
+                </small>
               </span>
             </button>
             <span className="recent-date">
@@ -93,19 +138,24 @@ export function RecentProjects({
               {onDate(item.opened_at)}
             </span>
             <span className="recent-state">
-              {t(
-                item.path === active
-                  ? 'recentActive'
-                  : item.available
-                    ? 'recentAvailable'
-                    : 'recentMissing',
+              {item.kind && item.kind !== 'research' && (
+                <Badge
+                  tone={
+                    item.kind === 'simulation' || item.kind === 'synthetic' ? 'simulation' : 'info'
+                  }
+                >
+                  {t('projectKind_' + item.kind)}
+                </Badge>
               )}
+              {item.path === active && <Badge tone="success">{t('recentActive')}</Badge>}
+              {!item.available && t('recentMissing')}
             </span>
             <details className="recent-menu">
               <summary>{t('recentActions')}</summary>
               <p>
                 {t('recentModified')} · {onDate(item.modified_at)}
               </p>
+              <p className="recent-techpath">{item.path}</p>
               {item.available && (
                 <button
                   type="button"
@@ -146,8 +196,13 @@ export function RecentProjects({
     );
   }
 
-  const pinned = matches.filter((item) => item.available && item.pinned);
-  const recent = matches.filter((item) => item.available && !item.pinned);
+  const pinned = matches.filter(
+    (item) => item.available && item.pinned && item.kind !== 'synthetic',
+  );
+  const recent = matches.filter(
+    (item) => item.available && !item.pinned && item.kind !== 'synthetic',
+  );
+  const synthetic = matches.filter((item) => item.available && item.kind === 'synthetic');
   const missing = matches.filter((item) => !item.available);
   return (
     <section className="panel" data-project-recent>
@@ -193,6 +248,12 @@ export function RecentProjects({
       )}
       {recent.length > 0 && list(recent)}
       {!pinned.length && !recent.length && <p className="muted">{t('recentEmpty')}</p>}
+      {synthetic.length > 0 && (
+        <details className="recent-unavailable">
+          <summary>{t('libraryVerificationProjects')}</summary>
+          {list(synthetic)}
+        </details>
+      )}
       {missing.length > 0 && (
         <details className="recent-unavailable">
           <summary>{t('recentUnavailable', { count: missing.length })}</summary>

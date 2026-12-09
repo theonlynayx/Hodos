@@ -12,8 +12,8 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse, Response
 
 from hodos.analysis_jobs import AnalysisJobs
-from hodos.geo_store import GeographyStore
-from hodos.media_previews import inspect_media, thumbnail
+from hodos.geo_store import GeographyStore, photo_location
+from hodos.media_previews import IMAGE_EXTENSIONS, inspect_media, thumbnail
 from hodos.project_archive import LIMIT, restore_archive, write_archive
 from hodos.project_reports import save_report
 from hodos.project_schema import ProjectKind
@@ -131,6 +131,21 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
         mapped(sessions.remove_recent)
         return mapped(snapshot)
 
+    @router.post("/recent/thumbnail")
+    def recent_thumbnail(data: PathInput):
+        project = mapped(sessions.recent_project, mapped(external, data.path))
+        for item in mapped(project.media)[:8]:
+            try:
+                content = thumbnail(project, item, sessions.root / "cache/media-thumbnails-v1")
+                return Response(content, media_type="image/jpeg")
+            except (OSError, ProjectError):
+                continue
+        raise HTTPException(404, "project_file_unknown")
+
+    @router.get("/current/activity")
+    def project_activity():
+        return mapped(mapped(sessions.require).activity)
+
     @router.post("/lifecycle/create", status_code=201)
     def create(data: CreateProject):
         parent = mapped(external, data.parent) if data.parent is not None else None
@@ -202,15 +217,18 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
                         "snapshot": observation.snapshot_id,
                         "segments": observation.segment_ids,
                         "method": observation.method,
+                        "confirmed": observation.confirmed,
                     }
                 )
         states = project.media_analysis_states()
+        durations = project.media_durations()
         return [
             item.model_dump()
             | {
                 "state": project.media_state(item),
                 "associations": links.get(item.sha256, []),
                 "analysis_states": states.get(item.id, []),
+                "duration_seconds": durations.get(item.id),
             }
             for item in project.media()
         ]
@@ -242,20 +260,20 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
         if not folder.is_dir():
             raise HTTPException(422, "project_path")
         paths: list[str] = []
+        unsupported = 0
         try:
             for item in folder.iterdir():
-                if (
-                    item.is_symlink()
-                    or item.suffix.lower().lstrip(".") not in EXTENSIONS
-                    or not item.is_file()
-                ):
+                if item.is_symlink() or not item.is_file():
+                    continue
+                if item.suffix.lower().lstrip(".") not in EXTENSIONS:
+                    unsupported += 1
                     continue
                 if len(paths) == 250:
-                    return {"paths": paths, "bounded": True}
+                    return {"paths": paths, "bounded": True, "unsupported": unsupported}
                 paths.append(str(item))
         except OSError as exc:
             raise HTTPException(422, "project_path") from exc
-        return {"paths": paths, "bounded": False}
+        return {"paths": paths, "bounded": False, "unsupported": unsupported}
 
     @router.get("/current/media/{key}/details")
     def media_details(key: Key):
@@ -263,7 +281,12 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
         items = project.media(key)
         if not items:
             raise HTTPException(404, "project_record_unknown")
-        return mapped(inspect_media, project, items[0])
+        item = items[0]
+        details = mapped(inspect_media, project, item)
+        source = mapped(project.media_path, item)
+        return details | {
+            "gps": photo_location(source) if source and item.extension in IMAGE_EXTENSIONS else None
+        }
 
     @router.get("/current/media/{key}/thumbnail")
     def media_thumbnail(key: Key):

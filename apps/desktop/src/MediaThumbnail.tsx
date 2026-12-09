@@ -56,57 +56,59 @@ export function MediaThumbnail({ item }: { item: ProjectMedia }) {
   );
 }
 
-export function MediaMetadata({ item }: { item: ProjectMedia }) {
-  const { t, i18n } = useTranslation();
-  const [value, setValue] = useState<{
-    id: string;
-    width?: number;
-    height?: number;
-    fps?: number;
-    duration_seconds?: number;
-    capture_time?: string;
-  }>();
+export type MediaDetails = {
+  width?: number;
+  height?: number;
+  fps?: number;
+  duration_seconds?: number;
+  capture_time?: string;
+  gps?: [number, number] | null;
+};
+
+export function useMediaDetails(item?: ProjectMedia) {
+  const [value, setValue] = useState<MediaDetails & { id: string }>();
   useEffect(() => {
-    if (item.state !== 'verified') return;
+    if (item?.state !== 'verified') return;
     const controller = new AbortController();
-    type Details = Omit<NonNullable<typeof value>, 'id'>;
-    void projectRequest<Details>(`current/media/${item.id}/details`, controller.signal)
+    void projectRequest<MediaDetails>(`current/media/${item.id}/details`, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted) setValue({ ...data, id: item.id });
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [item.id, item.state]);
-  if (value?.id !== item.id || item.state !== 'verified') return null;
+  }, [item?.id, item?.state]);
+  return item?.state === 'verified' && value?.id === item.id ? value : undefined;
+}
+
+export function MediaMetadata({ value }: { value: MediaDetails | undefined }) {
+  const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
   return (
     <dl className="media-metadata">
-      {value.width && value.height ? (
-        <div>
-          <dt>{t('mediaResolution')}</dt>
-          <dd>
-            {value.width} × {value.height}
-          </dd>
-        </div>
-      ) : null}
-      {value.fps ? (
-        <div>
-          <dt>{t('mediaFrameRate')}</dt>
-          <dd>{number.format(value.fps)}</dd>
-        </div>
-      ) : null}
-      {value.duration_seconds ? (
-        <div>
-          <dt>{t('coverage_media_seconds_estimate')}</dt>
-          <dd>{number.format(value.duration_seconds)}</dd>
-        </div>
-      ) : null}
-      {value.capture_time ? (
-        <div>
-          <dt>{t('mediaCaptureTime')}</dt>
-          <dd>{value.capture_time}</dd>
-        </div>
-      ) : null}
+      <div>
+        <dt>{t('mediaResolution')}</dt>
+        <dd>
+          {value?.width && value.height
+            ? `${value.width} × ${value.height}`
+            : t('analyticsUnavailable')}
+        </dd>
+      </div>
+      <div>
+        <dt>{t('mediaFrameRate')}</dt>
+        <dd>{value?.fps ? number.format(value.fps) : t('analyticsUnavailable')}</dd>
+      </div>
+      <div>
+        <dt>{t('coverage_media_seconds_estimate')}</dt>
+        <dd>
+          {value?.duration_seconds
+            ? `${number.format(value.duration_seconds)} s`
+            : t('analyticsUnavailable')}
+        </dd>
+      </div>
+      <div>
+        <dt>{t('mediaCaptureTime')}</dt>
+        <dd>{value?.capture_time || t('analyticsUnavailable')}</dd>
+      </div>
     </dl>
   );
 }

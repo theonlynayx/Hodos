@@ -1,15 +1,23 @@
-import { isVideoMedia, MediaMetadata, MediaThumbnail, useMediaPreview } from './MediaThumbnail';
+import { isVideoMedia, MediaThumbnail, useMediaDetails } from './MediaThumbnail';
+import { MediaInspector, type MediaAnalysisTarget } from './MediaInspector';
+import { Action, Badge, SplitPane } from './Foundation';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { ViewTabs, WorkspaceEmpty } from './WorkspaceUI';
-import { StudyOverviewMap, type OverviewGeography } from './StudyOverviewMap';
+import { ProjectActivity, ProjectDashboard } from './ProjectDashboard';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnalysisRequestError, readEngine } from './engine';
 import type { AnalysisJob } from './analysis-types';
 
 export type ProjectSite = { id: string; label: string; radius_m: number };
-export type ProjectKind = 'research' | 'benchmark' | 'simulation';
+export type ProjectKind = 'research' | 'benchmark' | 'simulation' | 'synthetic';
+type ProjectOverview = {
+  media: number;
+  analyzed_media?: number;
+  evaluations: number;
+  recommendations: number;
+};
 export type ProjectState = {
   current: {
     id: string;
@@ -19,7 +27,7 @@ export type ProjectState = {
     database_version: number;
     sites: ProjectSite[];
     analyses: AnalysisJob[];
-    overview?: { media: number; evaluations: number; recommendations: number };
+    overview?: ProjectOverview;
   } | null;
   recent: Array<{
     path: string;
@@ -28,6 +36,10 @@ export type ProjectState = {
     available: boolean;
     pinned?: boolean;
     modified_at?: string | null;
+    kind?: ProjectKind | null;
+    demonstration?: boolean;
+    description?: string;
+    overview?: ProjectOverview;
   }>;
   warning: string | null;
 };
@@ -39,9 +51,19 @@ export type ProjectMedia = {
   location: string | null;
   embedded: boolean;
   source: string;
+  created_at?: string;
+  duration_seconds?: number | null;
   state: 'verified' | 'missing' | 'changed';
   analysis_states?: string[];
-  associations: Array<{ id: string; site_label: string; segments: string[]; method: string }>;
+  associations: Array<{
+    id: string;
+    site?: string;
+    site_label: string;
+    snapshot?: string | null;
+    segments: string[];
+    method: string;
+    confirmed?: boolean;
+  }>;
 };
 
 export async function projectRequest<T>(
@@ -112,8 +134,9 @@ export async function chooseProjectPath(kind: 'folder' | 'manifest' | 'archive',
 type ProjectProps = {
   state: ProjectState | null;
   onState: (state: ProjectState) => void;
-  onMap: () => void;
+  onMap: (context?: SegmentContext) => void;
   onHistory: (id: string) => void;
+  onWorkspace?: (workspace: 'media' | 'studio' | 'risk' | 'recommendations') => void;
   createRequested?: boolean;
 };
 
@@ -122,6 +145,7 @@ export function ProjectWorkspace({
   onState,
   onMap,
   onHistory,
+  onWorkspace,
   createRequested = false,
 }: ProjectProps) {
   const { t, i18n } = useTranslation();
@@ -140,23 +164,9 @@ export function ProjectWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const [projectView, setProjectView] = useState<'overview' | 'management'>('overview');
-  const siteId = current?.sites[0]?.id;
-  const [siteOverview, setSiteOverview] = useState<OverviewGeography>();
-
-  useEffect(() => {
-    if (!siteId || creating) return;
-    const controller = new AbortController();
-    void readEngine()
-      .then((engine) => engine?.geography<OverviewGeography>(`sites/${siteId}`, controller.signal))
-      .then((data) => {
-        if (!controller.signal.aborted) setSiteOverview(data);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setSiteOverview(undefined);
-      });
-    return () => controller.abort();
-  }, [creating, siteId]);
+  const [projectView, setProjectView] = useState<
+    'overview' | 'sites' | 'activity' | 'management' | 'exports'
+  >('overview');
 
   async function run(action: (signal: AbortSignal) => Promise<void>) {
     setBusy(true);
@@ -259,7 +269,7 @@ export function ProjectWorkspace({
 
   return (
     <div
-      className="analytics-workspace project-workspace project-dashboard"
+      className="analytics-workspace project-workspace project-root"
       data-project-state={current?.id ?? 'closed'}
     >
       {state?.warning && <p role="alert">{t(state.warning)}</p>}
@@ -278,7 +288,10 @@ export function ProjectWorkspace({
           <ViewTabs
             tabs={[
               { value: 'overview', label: t('projectOverview') },
+              { value: 'sites', label: t('projectSites') },
+              { value: 'activity', label: t('libraryActivity') },
               { value: 'management', label: t('projectManagement') },
+              { value: 'exports', label: t('projectExports') },
             ]}
             value={projectView}
             onChange={setProjectView}
@@ -293,55 +306,17 @@ export function ProjectWorkspace({
         aria-labelledby={current && !creating ? `project-view-${projectView}` : undefined}
         className="project-view-content"
       >
-        {current?.overview && !creating && projectView === 'overview' && (
-          <section className="panel project-overview">
-            <div className="panel-heading">
-              <h2>{current.metadata.name}</h2>
-              <button type="button" className="geo-action" onClick={onMap}>
-                {t('map')}
-              </button>
-            </div>
-            {current.metadata.description && (
-              <p className="muted">{current.metadata.description}</p>
-            )}
-            {siteOverview && <StudyOverviewMap data={siteOverview} />}
-            <dl className="analytics-metrics project-metrics">
-              <div>
-                <dt>{t('projectSites')}</dt>
-                <dd>{current.sites.length}</dd>
-              </div>
-              <div>
-                <dt>{t('media')}</dt>
-                <dd>{current.overview.media}</dd>
-              </div>
-              <div>
-                <dt>{t('projectCompleted')}</dt>
-                <dd>{current.analyses.filter((item) => item.status === 'completed').length}</dd>
-              </div>
-              <div>
-                <dt>{t('risk')}</dt>
-                <dd>{current.overview.evaluations}</dd>
-              </div>
-              <div>
-                <dt>{t('recommendations')}</dt>
-                <dd>{current.overview.recommendations}</dd>
-              </div>
-            </dl>
-            {current.analyses.length > 0 && (
-              <div className="project-progress">
-                <label htmlFor="project-analysis-progress">{t('projectAnalysisProgress')}</label>
-                <strong>
-                  {current.analyses.filter((job) => job.status === 'completed').length} /{' '}
-                  {current.analyses.length}
-                </strong>
-                <progress
-                  id="project-analysis-progress"
-                  value={current.analyses.filter(({ status }) => status === 'completed').length}
-                  max={current.analyses.length}
-                />
-              </div>
-            )}
-          </section>
+        {current && !creating && (projectView === 'overview' || projectView === 'sites') && (
+          <ProjectDashboard
+            project={current}
+            mode={projectView}
+            onMap={onMap}
+            onResult={onHistory}
+            onWorkspace={onWorkspace}
+          />
+        )}
+        {current && !creating && projectView === 'activity' && (
+          <ProjectActivity project={current} onResult={onHistory} />
         )}
         <section
           className="panel project-metadata"
@@ -401,9 +376,12 @@ export function ProjectWorkspace({
           </form>
           {current && (
             <>
-              <p data-project-path className="muted">
-                {current.path} · SQLite {current.database_version}
-              </p>
+              <details>
+                <summary>{t('mediaTechDetails')}</summary>
+                <p data-project-path className="muted">
+                  {current.path} · SQLite {current.database_version}
+                </p>
+              </details>
               <div className="analytics-controls">
                 <button
                   type="button"
@@ -414,7 +392,7 @@ export function ProjectWorkspace({
                 >
                   {t('projectClose')}
                 </button>
-                <button type="button" className="geo-action" onClick={onMap}>
+                <button type="button" className="geo-action" onClick={() => onMap()}>
                   {t('map')}
                 </button>
               </div>
@@ -564,7 +542,7 @@ export function ProjectWorkspace({
             </form>
           </details>
         </section>
-        {current && !creating && projectView === 'overview' && (
+        {current && !creating && projectView === 'exports' && (
           <section className="panel project-research">
             <h2>{t('projectResearch')}</h2>
             <details>
@@ -600,25 +578,6 @@ export function ProjectWorkspace({
                 </div>
               </details>
             </details>
-            <h3>{t('projectSites')}</h3>
-            <ul>
-              {current.sites.map((site) => (
-                <li key={site.id}>
-                  {site.label} · {site.radius_m} m
-                </li>
-              ))}
-            </ul>
-            <h3>{t('projectHistory')}</h3>
-            <ul className="project-list project-activity-list" data-project-history>
-              {[...current.analyses].reverse().map((job) => (
-                <li key={job.id}>
-                  <button type="button" className="geo-action" onClick={() => onHistory(job.id)}>
-                    {sceneLabel(job, i18n.language)}
-                  </button>
-                  <span>{t(`labState_${job.status}`, { defaultValue: job.status })}</span>
-                </li>
-              ))}
-            </ul>
             {available && (available.sites.length > 0 || available.analyses.length > 0) && (
               <details>
                 <summary>{t('projectReuse')}</summary>
@@ -669,12 +628,18 @@ export function MediaWorkspace({
   onAnalyze,
   onMap,
   onProject,
+  onReview,
+  onBatch,
+  onFocus,
 }: {
   state: ProjectState | null;
   initialMedia?: string;
   onAnalyze: (media: ProjectMedia) => void;
   onProject: () => void;
-  onMap: () => void;
+  onMap: (context?: SegmentContext) => void;
+  onReview?: (id: string, target: MediaAnalysisTarget) => void;
+  onBatch?: (ids: string[]) => void;
+  onFocus?: (media: ProjectMedia) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [items, setItems] = useState<ProjectMedia[]>([]);
@@ -691,6 +656,8 @@ export function MediaWorkspace({
   const [kind, setKind] = useState('all');
   const [geo, setGeo] = useState('all');
   const [analyzed, setAnalyzed] = useState('all');
+  const [availability, setAvailability] = useState('all');
+  const [captured, setCaptured] = useState<Record<string, string>>({});
   const [sort, setSort] = useState('name');
   const [selectedOnly, setSelectedOnly] = useState(false);
   const [marked, setMarked] = useState<string[]>([]);
@@ -699,28 +666,42 @@ export function MediaWorkspace({
     imported: number;
     duplicate: number;
     failed: number;
+    unsupported: number;
+    unavailable: number;
   }>();
   const [failures, setFailures] = useState<Array<{ name: string; code: string }>>([]);
   const [dropActive, setDropActive] = useState(false);
   const importLock = useRef(false);
   const lifecycle = useRef<AbortController | null>(null);
   const active = items.find((item) => item.id === selected);
-  const preview = useMediaPreview(active);
+  const details = useMediaDetails(active);
+  const captureTime = details?.capture_time;
+  const activeId = active?.id;
+  useEffect(() => {
+    if (activeId && captureTime)
+      setCaptured((previous) => ({ ...previous, [activeId]: captureTime }));
+  }, [activeId, captureTime]);
   const mediaSize = new Intl.NumberFormat(i18n.language, {
     style: 'unit',
     unit: 'megabyte',
     maximumFractionDigits: 2,
   });
+  const durationFormat = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
   const visible = items
     .filter((item) => {
       const video = isVideoMedia(item);
       const matchingKind = kind === 'all' || (kind === 'video' ? video : !video);
       const matchingLocation =
-        geo === 'all' || (geo === 'linked') === Boolean(item.associations.length);
+        geo === 'all' ||
+        (geo === 'linked' && item.associations.length > 0) ||
+        (geo === 'unlinked' && item.associations.length === 0) ||
+        (geo === 'confirmed' && item.associations.some((link) => link.confirmed)) ||
+        (geo === 'simulated' && item.associations.some((link) => link.method === 'simulated'));
       return (
         (!selectedOnly || marked.includes(item.id)) &&
         matchingKind &&
         matchingLocation &&
+        (availability === 'all' || item.state === availability) &&
         (analyzed === 'all' ||
           (analyzed === 'completed') === !!item.analysis_states?.includes('completed')) &&
         item.name
@@ -728,9 +709,27 @@ export function MediaWorkspace({
           .includes(query.trim().toLocaleLowerCase(i18n.language))
       );
     })
-    .sort((a, b) =>
-      sort === 'size' ? b.size - a.size : a.name.localeCompare(b.name, i18n.language),
-    );
+    .sort((a, b) => {
+      const order =
+        sort === 'size'
+          ? b.size - a.size
+          : sort === 'import'
+            ? (b.created_at ?? '').localeCompare(a.created_at ?? '')
+            : sort === 'capture'
+              ? (captured[b.id] ?? '').localeCompare(captured[a.id] ?? '')
+              : sort === 'duration'
+                ? (b.duration_seconds ?? -1) - (a.duration_seconds ?? -1)
+                : sort === 'type'
+                  ? Number(isVideoMedia(a)) - Number(isVideoMedia(b))
+                  : sort === 'analysis'
+                    ? Number(Boolean(b.analysis_states?.includes('completed'))) -
+                      Number(Boolean(a.analysis_states?.includes('completed')))
+                    : 0;
+      return order || a.name.localeCompare(b.name, i18n.language);
+    });
+  const verifiedMarked = items.filter(
+    (item) => marked.includes(item.id) && item.state === 'verified',
+  );
   const current = state?.current?.id;
 
   useEffect(() => {
@@ -741,7 +740,7 @@ export function MediaWorkspace({
       .then((rows) => {
         if (!controller.signal.aborted) {
           setItems(rows);
-          setSelected((old) => old || rows[0]?.id || '');
+          setSelected((old) => (rows.some((row) => row.id === old) ? old : (rows[0]?.id ?? '')));
         }
       })
       .catch((err) => {
@@ -751,9 +750,10 @@ export function MediaWorkspace({
   }, [current]);
 
   const importPaths = useCallback(
-    async (paths: string[]) => {
+    async (paths: string[], folderUnsupported = 0) => {
       const signal = lifecycle.current?.signal;
-      if (!paths.length || importLock.current || !signal || signal.aborted) return;
+      if ((!paths.length && !folderUnsupported) || importLock.current || !signal || signal.aborted)
+        return;
       importLock.current = true;
       setBusy(true);
       setError('');
@@ -788,7 +788,17 @@ export function MediaWorkspace({
         setItems(rows);
         setSelected((old) => old || rows[0]?.id || '');
         setFailures(failed);
-        setImportSummary({ imported, duplicate, failed: failed.length });
+        const unsupported = failed.filter(({ code }) => code === 'media_format').length;
+        const unavailable = failed.filter(({ code }) =>
+          ['media_missing', 'media_changed'].includes(code),
+        ).length;
+        setImportSummary({
+          imported,
+          duplicate,
+          unsupported: unsupported + folderUnsupported,
+          unavailable,
+          failed: failed.length - unsupported - unavailable,
+        });
       } catch (failure) {
         if (!signal.aborted) setError(projectError(failure));
       } finally {
@@ -834,12 +844,12 @@ export function MediaWorkspace({
       }
       const path = await chooseProjectPath('folder', t('mediaPickFolder'));
       if (!path) return;
-      const listing = await projectRequest<{ paths: string[]; bounded: boolean }>(
-        'current/media/list-folder',
-        signal,
-        body({ path }),
-      );
-      await importPaths(listing.paths);
+      const listing = await projectRequest<{
+        paths: string[];
+        bounded: boolean;
+        unsupported?: number;
+      }>('current/media/list-folder', signal, body({ path }));
+      await importPaths(listing.paths, listing.unsupported);
       if (listing.bounded && !signal.aborted) setError('mediaBatchLimit');
       if (!listing.paths.length && !signal.aborted) setMessage('mediaFolderEmpty');
     } catch (failure) {
@@ -888,7 +898,7 @@ export function MediaWorkspace({
     }
   }
 
-  async function change(key?: string) {
+  async function change(key?: string, chosen?: string) {
     setBusy(true);
     setError('');
     setMessage('');
@@ -897,7 +907,7 @@ export function MediaWorkspace({
       const result = await projectRequest<{ duplicate?: boolean }>(
         key ? `current/media/${key}/relink` : 'current/media',
         signal,
-        body(key ? { path: relink[key] } : { path, embedded, reference }),
+        body(key ? { path: chosen ?? relink[key] } : { path, embedded, reference }),
       );
       setItems(await projectRequest<ProjectMedia[]>('current/media', signal));
       setMessage(result.duplicate ? 'projectMediaDuplicate' : 'projectUpdated');
@@ -924,7 +934,6 @@ export function MediaWorkspace({
   return (
     <div className="analytics-workspace project-workspace media-workspace">
       <section className="panel media-toolbar">
-        <h2>{t('projectMediaImport')}</h2>
         <div className={`media-import-area ${dropActive ? 'media-drop-active' : ''}`}>
           <div className="analytics-controls">
             <button
@@ -943,6 +952,14 @@ export function MediaWorkspace({
             >
               {t('mediaPickFolder')}
             </button>
+            <label className="studio-check">
+              <input
+                type="checkbox"
+                checked={embedded}
+                onChange={(event) => setEmbedded(event.target.checked)}
+              />
+              {t('projectMediaEmbed')}
+            </label>
           </div>
           <p className="muted">{t('mediaDropHint')}</p>
         </div>
@@ -956,7 +973,11 @@ export function MediaWorkspace({
             />
           </p>
         )}
-        {importSummary && <p role="status">{t('mediaImportResult', importSummary)}</p>}
+        {importSummary && (
+          <p role="status" data-library-import-result>
+            {t('libraryImportResult', importSummary)}
+          </p>
+        )}
         {!!failures.length && (
           <details>
             <summary>{t('mediaImportFailures')}</summary>
@@ -1020,222 +1041,305 @@ export function MediaWorkspace({
           </p>
         )}
       </section>
-      <div className="media-library-shell">
-        <div className="panel media-library-controls">
-          <label className="studio-field">
-            {t('mediaSearch')}
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-          </label>
-          <ViewTabs
-            tabs={[
-              { value: 'grid', label: t('mediaGrid') },
-              { value: 'list', label: t('mediaList') },
-            ]}
-            value={view}
-            onChange={setView}
-            label={t('mediaView')}
-            panel="media-collection"
-          />
-          <label className="studio-field">
-            {t('mediaKind')}
-            <select value={kind} onChange={(event) => setKind(event.target.value)}>
-              <option value="all">{t('mediaAll')}</option>
-              <option value="image">{t('studio_image')}</option>
-              <option value="video">{t('studio_video')}</option>
-            </select>
-          </label>
-          <label className="studio-field">
-            {t('map')}
-            <select value={geo} onChange={(event) => setGeo(event.target.value)}>
-              <option value="all">{t('mediaAll')}</option>
-              <option value="linked">{t('mediaGeographic')}</option>
-              <option value="unlinked">{t('mediaNonGeographic')}</option>
-            </select>
-          </label>
-          <label className="studio-field">
-            {t('studio')}
-            <select value={analyzed} onChange={(event) => setAnalyzed(event.target.value)}>
-              <option value="all">{t('mediaAll')}</option>
-              <option value="completed">{t('labState_completed')}</option>
-              <option value="pending">{t('mediaWithoutComplete')}</option>
-            </select>
-          </label>
-          <label className="studio-check">
-            <input
-              type="checkbox"
-              checked={selectedOnly}
-              onChange={(event) => setSelectedOnly(event.target.checked)}
-            />
-            {t('mediaSelectedOnly', { count: marked.length })}
-          </label>
-          {marked.length > 0 && (
-            <button
-              type="button"
-              className="geo-action"
-              disabled={busy}
-              onClick={() => void removeSelected()}
-            >
-              {t('mediaRemoveSelection')}
-            </button>
-          )}
-          <label className="studio-field">
-            {t('mediaSort')}
-            <select value={sort} onChange={(event) => setSort(event.target.value)}>
-              <option value="name">{t('mediaName')}</option>
-              <option value="size">{t('mediaSize')}</option>
-            </select>
-          </label>
-        </div>
-        {active && (
-          <section
-            key={active.id}
-            className="panel media-library-preview"
-            aria-label={t('studioPreview')}
-          >
-            <h2>{active.name}</h2>
-            {preview &&
-              (isVideoMedia(active) ? (
-                <video src={preview} controls preload="metadata" />
-              ) : (
-                <img src={preview} alt={active.name} />
-              ))}
-            <MediaMetadata key={active.id} item={active} />
-            <details>
-              <summary>{t('mediaTechDetails')}</summary>
-              <p className="project-hash">
-                <code>{active.sha256}</code>
-              </p>
-              <p className="muted project-hash">{active.location}</p>
-            </details>
-            <p>
-              {active.source === 'adopted_analysis'
-                ? t('projectAdopted')
-                : active.source === 'analysis_upload'
-                  ? t('studio')
-                  : active.source || t('mediaProvenanceMissing')}
-            </p>
-            <details>
-              <summary>{t('projectMediaSource')}</summary>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const value = new FormData(event.currentTarget).get('reference');
-                  if (typeof value === 'string') void saveSource(active, value);
-                }}
-              >
+
+      <SplitPane
+        className="media-desktop-split"
+        label={t('territoryInspector')}
+        initial={72}
+        min={55}
+        max={80}
+        first={
+          <SplitPane
+            className="media-browser-split"
+            label={t('libraryFilters')}
+            initial={26}
+            min={21}
+            max={38}
+            first={
+              <section className="panel media-library-controls">
+                <h2>{t('libraryFilters')}</h2>
                 <label className="studio-field">
-                  {t('projectMediaSource')}
-                  <textarea
-                    name="reference"
-                    maxLength={2000}
-                    defaultValue={
-                      active.source === 'analysis_upload' || active.source === 'adopted_analysis'
-                        ? ''
-                        : active.source
-                    }
-                  />
+                  {t('mediaKind')}
+                  <select
+                    data-media-kind
+                    value={kind}
+                    onChange={(event) => setKind(event.target.value)}
+                  >
+                    <option value="all">{t('mediaAll')}</option>
+                    <option value="image">{t('studio_image')}</option>
+                    <option value="video">{t('studio_video')}</option>
+                  </select>
                 </label>
-                <button type="submit" className="geo-action" disabled={busy}>
-                  {t('projectSave')}
-                </button>
-              </form>
-            </details>
-            <div className="analytics-controls">
-              <button
-                type="button"
-                className="geo-action"
-                data-project-media-analyze
-                disabled={active.state !== 'verified'}
-                onClick={() => onAnalyze(active)}
-              >
-                {t('studio')}
-              </button>
-              {!!active.associations.length && (
-                <button type="button" className="geo-action" onClick={onMap}>
+                <label className="studio-field">
                   {t('map')}
-                </button>
-              )}
-            </div>
-            {active.associations.length > 0 && (
-              <ul>
-                {active.associations.map((link) => (
-                  <li key={link.id}>
-                    {link.site_label} ·{' '}
-                    {t(`geoMethod_${link.method}`, { defaultValue: link.method })}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <details open={active.state !== 'verified'}>
-              <summary>{t('projectMediaRelink')}</summary>
-              <form
-                className="analytics-controls"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void change(active.id);
-                }}
-              >
-                <label className="studio-field">
-                  {t('projectMediaPath')}
-                  <input
-                    data-project-relink-path
-                    value={relink[active.id] ?? ''}
-                    onChange={(e) => setRelink({ ...relink, [active.id]: e.target.value })}
-                    required
-                  />
+                  <select
+                    data-media-location
+                    value={geo}
+                    onChange={(event) => setGeo(event.target.value)}
+                  >
+                    <option value="all">{t('mediaAll')}</option>
+                    <option value="linked">{t('mediaGeographic')}</option>
+                    <option value="unlinked">{t('mediaNonGeographic')}</option>
+                    <option value="confirmed">{t('geoLegendConfirmedPoint')}</option>
+                    <option value="simulated">{t('geoMethod_simulated')}</option>
+                  </select>
                 </label>
-                <button
-                  data-project-media-relink
-                  type="submit"
-                  className="geo-action"
-                  disabled={busy}
+                <label className="studio-field">
+                  {t('studio')}
+                  <select value={analyzed} onChange={(event) => setAnalyzed(event.target.value)}>
+                    <option value="all">{t('mediaAll')}</option>
+                    <option value="completed">{t('labState_completed')}</option>
+                    <option value="pending">{t('mediaWithoutComplete')}</option>
+                  </select>
+                </label>
+                <label className="studio-field">
+                  {t('libraryAvailability')}
+                  <select
+                    value={availability}
+                    onChange={(event) => setAvailability(event.target.value)}
+                  >
+                    <option value="all">{t('mediaAll')}</option>
+                    {['verified', 'missing', 'changed'].map((value) => (
+                      <option key={value} value={value}>
+                        {t('media_' + value)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="studio-check">
+                  <input
+                    type="checkbox"
+                    checked={selectedOnly}
+                    onChange={(event) => setSelectedOnly(event.target.checked)}
+                  />
+                  {t('mediaSelectedOnly', { count: marked.length })}
+                </label>
+                <p className="muted">
+                  {visible.length} / {items.length} · {t('media')}
+                </p>
+              </section>
+            }
+            second={
+              <div className="media-browser-column">
+                <div className="panel media-browser-toolbar">
+                  <ViewTabs
+                    tabs={[
+                      { value: 'grid', label: t('mediaGrid') },
+                      { value: 'list', label: t('mediaList') },
+                    ]}
+                    value={view}
+                    onChange={setView}
+                    label={t('mediaView')}
+                    panel="media-collection"
+                  />
+                  <label className="studio-field">
+                    {t('mediaSearch')}
+                    <input
+                      data-media-search
+                      type="search"
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                    />
+                  </label>
+                  <label className="studio-field">
+                    {t('mediaSort')}
+                    <select value={sort} onChange={(event) => setSort(event.target.value)}>
+                      <option value="name">{t('mediaName')}</option>
+                      <option value="import">{t('libraryImportedAt')}</option>
+                      <option value="capture">{t('mediaCaptureTime')}</option>
+                      <option value="type">{t('mediaKind')}</option>
+                      <option value="duration">{t('coverage_media_seconds_estimate')}</option>
+                      <option value="analysis">{t('studio')}</option>
+                      <option value="size">{t('mediaSize')}</option>
+                    </select>
+                  </label>
+                </div>
+                <div
+                  className={`media-library media-library-${view}`}
+                  id="media-collection"
+                  role="tabpanel"
+                  aria-labelledby={`media-collection-${view}`}
                 >
-                  {t('projectMediaRelink')}
-                </button>
-              </form>
-            </details>
-          </section>
+                  {!visible.length && <WorkspaceEmpty>{t('mediaNoMatches')}</WorkspaceEmpty>}
+                  {visible.map((item) => (
+                    <section
+                      key={item.id}
+                      className="panel media-card"
+                      data-project-media-state={item.state}
+                      data-media-selected={item.id === selected}
+                    >
+                      <button
+                        type="button"
+                        className="media-select"
+                        aria-pressed={item.id === selected}
+                        onClick={() => {
+                          setSelected(item.id);
+                          onFocus?.(item);
+                        }}
+                      >
+                        <MediaThumbnail item={item} />
+                        <strong title={item.name}>{item.name}</strong>
+                      </button>
+                      <label className="studio-check media-card-mark" title={t('mediaSelectItem')}>
+                        <input
+                          type="checkbox"
+                          aria-label={`${t('mediaSelectItem')} · ${item.name}`}
+                          checked={marked.includes(item.id)}
+                          onChange={(event) =>
+                            setMarked((ids) =>
+                              event.target.checked
+                                ? [...ids, item.id]
+                                : ids.filter((id) => id !== item.id),
+                            )
+                          }
+                        />
+                      </label>
+                      <p>
+                        {t('media_' + item.state)} ·{' '}
+                        {t(isVideoMedia(item) ? 'studio_video' : 'studio_image')}
+                        {item.duration_seconds
+                          ? ` · ${durationFormat.format(item.duration_seconds)} s`
+                          : ''}
+                        {view === 'list' && ` · ${mediaSize.format(item.size / 1_000_000)}`}
+                      </p>
+                      <div className="media-card-evidence">
+                        <Badge
+                          tone={item.analysis_states?.includes('completed') ? 'success' : 'neutral'}
+                        >
+                          {t(
+                            item.analysis_states?.includes('completed')
+                              ? 'labState_completed'
+                              : 'mediaWithoutComplete',
+                          )}
+                        </Badge>
+                        {item.associations.length > 0 && (
+                          <Badge
+                            tone={
+                              item.associations.some((link) => link.method === 'simulated')
+                                ? 'simulation'
+                                : 'info'
+                            }
+                          >
+                            {t(
+                              item.associations.some((link) => link.method === 'simulated')
+                                ? 'geoMethod_simulated'
+                                : item.associations.some((link) => link.confirmed)
+                                  ? 'geoLegendConfirmedPoint'
+                                  : 'mediaGeographic',
+                            )}
+                          </Badge>
+                        )}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              </div>
+            }
+          />
+        }
+        second={
+          active ? (
+            <MediaInspector
+              key={active.id}
+              item={active}
+              details={details}
+              analyses={state?.current?.analyses.filter((job) => job.media_id === active.id) ?? []}
+              onStudio={() => onAnalyze(active)}
+              onReview={onReview}
+              onMap={onMap}
+              recovery={
+                <details open={active.state !== 'verified'}>
+                  <summary>{t('projectMediaRelink')}</summary>
+                  <div className="ui-toolbar">
+                    <Action
+                      disabled={busy}
+                      onClick={() => {
+                        void chooseProjectPaths('media', t('projectMediaRelink'))
+                          .then(([picked]) => {
+                            if (picked) void change(active.id, picked);
+                          })
+                          .catch((failure) => setError(projectError(failure)));
+                      }}
+                    >
+                      {t('mediaPickFiles')}
+                    </Action>
+                  </div>
+                  <form
+                    className="analytics-controls"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      void change(active.id);
+                    }}
+                  >
+                    <label className="studio-field">
+                      {t('projectMediaPath')}
+                      <input
+                        data-project-relink-path
+                        value={relink[active.id] ?? ''}
+                        onChange={(event) =>
+                          setRelink({ ...relink, [active.id]: event.target.value })
+                        }
+                        required
+                      />
+                    </label>
+                    <Action data-project-media-relink type="submit" disabled={busy}>
+                      {t('projectMediaRelink')}
+                    </Action>
+                  </form>
+                </details>
+              }
+              editSource={
+                <details>
+                  <summary>{t('projectMediaSource')}</summary>
+                  <form
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const value = new FormData(event.currentTarget).get('reference');
+                      if (typeof value === 'string') void saveSource(active, value);
+                    }}
+                  >
+                    <label className="studio-field">
+                      {t('projectMediaSource')}
+                      <textarea name="reference" maxLength={2000} defaultValue={active.source} />
+                    </label>
+                    <Action type="submit" disabled={busy}>
+                      {t('projectSave')}
+                    </Action>
+                  </form>
+                </details>
+              }
+            />
+          ) : (
+            <WorkspaceEmpty>{t('mediaNoMatches')}</WorkspaceEmpty>
+          )
+        }
+      />
+      <div className="panel media-selection-bar" data-media-selection>
+        <Badge>{t('mediaSelectedOnly', { count: marked.length })}</Badge>
+        <Action
+          disabled={!visible.length}
+          onClick={() =>
+            setMarked((previous) => [...new Set([...previous, ...visible.map((item) => item.id)])])
+          }
+        >
+          {t('librarySelectVisible')}
+        </Action>
+        <Action disabled={!marked.length} onClick={() => setMarked([])}>
+          {t('libraryClearSelection')}
+        </Action>
+        {onBatch && (
+          <Action
+            variant="primary"
+            disabled={!verifiedMarked.length || verifiedMarked.length > 12}
+            onClick={() => onBatch(verifiedMarked.map((item) => item.id))}
+          >
+            {t('libraryPrepareBatch', { count: verifiedMarked.length })}
+          </Action>
         )}
-      </div>
-      {!visible.length && <WorkspaceEmpty>{t('mediaNoMatches')}</WorkspaceEmpty>}
-      <div
-        className={`media-library media-library-${view}`}
-        id="media-collection"
-        role="tabpanel"
-        aria-labelledby={`media-collection-${view}`}
-      >
-        {visible.map((item) => (
-          <section key={item.id} className="panel media-card" data-project-media-state={item.state}>
-            <button
-              type="button"
-              className="media-select"
-              aria-pressed={item.id === selected}
-              onClick={() => setSelected(item.id)}
-            >
-              <MediaThumbnail item={item} />
-              <strong title={item.name}>{item.name}</strong>
-            </button>
-            <label className="studio-check">
-              <input
-                type="checkbox"
-                checked={marked.includes(item.id)}
-                onChange={(event) =>
-                  setMarked((ids) =>
-                    event.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id),
-                  )
-                }
-              />
-              {t('mediaSelectItem')}
-            </label>
-            <p>
-              {t(`media_${item.state}`)} · {t(item.embedded ? 'projectEmbedded' : 'projectLinked')}{' '}
-              · {mediaSize.format(item.size / 1_000_000)}
-            </p>
-            {item.analysis_states?.includes('completed') && (
-              <small className="media-analysis-state">{t('labState_completed')}</small>
-            )}
-          </section>
-        ))}
+        {verifiedMarked.length > 12 && <small>{t('libraryBatchLimit')}</small>}
+        <Action disabled={busy || !marked.length} onClick={() => void removeSelected()}>
+          {t('mediaRemoveSelection')}
+        </Action>
       </div>
     </div>
   );

@@ -215,9 +215,48 @@ class Project:
         with self.connect(True) as db:
             return {
                 "media": db.execute("SELECT COUNT(*) FROM media").fetchone()[0],
+                "analyzed_media": db.execute(
+                    "SELECT COUNT(DISTINCT media_id) FROM analyses WHERE result_sha256 IS NOT NULL"
+                ).fetchone()[0],
                 "evaluations": db.execute("SELECT COUNT(*) FROM assessments").fetchone()[0],
                 "recommendations": db.execute("SELECT COUNT(*) FROM recommendations").fetchone()[0],
             }
+
+    def activity(self) -> list[dict[str, str | None]]:
+        with self.connect(True) as db:
+            rows = db.execute(
+                """SELECT 'media' AS category, id, name AS label,
+                    created_at AS time, NULL AS analysis FROM media
+                UNION ALL SELECT 'analysis', j.id, j.status,
+                    json_extract(j.payload,'$.progress.updated_at'), j.id FROM jobs j
+                    WHERE status IN ('completed','interrupted','cancelled','failed')
+                UNION ALL SELECT 'observation', id, json_extract(payload,'$.reference'),
+                    json_extract(payload,'$.recorded_at'),
+                    json_extract(payload,'$.assessment.source_analysis_id')
+                    FROM records WHERE kind='observation'
+                UNION ALL SELECT 'assessment', a.id, json_extract(a.payload,'$.methodology'),
+                    json_extract(a.payload,'$.created_at'), b.analysis_id
+                    FROM assessments a JOIN analytics b ON a.analytics_id=b.id
+                UNION ALL SELECT 'recommendations', MIN(id), NULL, recorded_at, NULL
+                    FROM recommendations GROUP BY recorded_at
+                UNION ALL SELECT 'export', id, kind, created_at, NULL FROM exports
+                ORDER BY time DESC, id LIMIT 120"""
+            ).fetchall()
+        return [
+            {"category": category, "id": identity, "label": label, "at": at, "analysis": analysis}
+            for category, identity, label, at, analysis in rows
+        ]
+
+    def media_durations(self) -> dict[str, float]:
+        with self.connect(True) as db:
+            return dict(
+                db.execute(
+                    """SELECT a.media_id, MAX(json_extract(b.payload,'$.source.duration_seconds'))
+                FROM analyses a JOIN analytics b ON b.analysis_id=a.id
+                WHERE json_type(b.payload,'$.source.duration_seconds') IN ('real','integer')
+                GROUP BY a.media_id"""
+                )
+            )
 
     def media_path(self, media: Media) -> Path | None:
         if media.embedded:
@@ -524,6 +563,11 @@ class Project:
                 ):
                     raise ProjectError("project_integrity")
             with self.connect(True) as db:
+                kind = db.execute("SELECT value FROM metadata WHERE key='kind'").fetchone()
+                if (self.manifest.kind == "synthetic" or kind == ("synthetic",)) and (
+                    kind != (self.manifest.kind,)
+                ):
+                    raise ProjectError("project_integrity")
                 if db.execute("SELECT id FROM jobs EXCEPT SELECT id FROM analyses").fetchone():
                     raise ProjectError("project_integrity")
                 for key, checksum, owner, payload, status in db.execute(
@@ -688,6 +732,8 @@ class ProjectSessions:
             )
             if "pinned" not in {column[1] for column in db.execute("PRAGMA table_info(recent)")}:
                 db.execute("ALTER TABLE recent ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
+            if "kind" not in {column[1] for column in db.execute("PRAGMA table_info(recent)")}:
+                db.execute("ALTER TABLE recent ADD COLUMN kind TEXT")
             db.execute(
                 "CREATE TABLE IF NOT EXISTS active "
                 "(key INTEGER PRIMARY KEY CHECK(key=1), path TEXT)"
@@ -743,10 +789,10 @@ class ProjectSessions:
             with database(self.path) as db:
                 if project:
                     db.execute(
-                        "INSERT INTO recent(path,label,opened) VALUES (?,?,?) "
+                        "INSERT INTO recent(path,label,opened,kind) VALUES (?,?,?,?) "
                         "ON CONFLICT(path) DO UPDATE SET "
-                        "label=excluded.label, opened=excluded.opened",
-                        (str(project.path), project.metadata().name, now()),
+                        "label=excluded.label, opened=excluded.opened, kind=excluded.kind",
+                        (str(project.path), project.metadata().name, now(), project.manifest.kind),
                     )
                     db.execute("INSERT OR REPLACE INTO active VALUES (1,?)", (str(project.path),))
                 else:
@@ -788,31 +834,38 @@ class ProjectSessions:
     def _recent_items(self, db: sqlite3.Connection):
         rows = []
         seen = set()
-        for path, label, opened, pinned in db.execute(
-            "SELECT path,label,opened,pinned FROM recent "
+        for path, label, opened, pinned, kind in db.execute(
+            "SELECT path,label,opened,pinned,kind FROM recent "
             "ORDER BY pinned DESC, opened DESC LIMIT 100"
         ):
-            file = Path(path) / MANIFEST
-            demo_root = self.root / "artifacts" / "v012-redesign"
-            if file.is_relative_to(demo_root) and any(
-                part.startswith(("native-", "reference-fixture-", "batch-verification-"))
-                for part in file.relative_to(demo_root).parts[:-1]
-            ):
-                continue
-            canonical = os.path.normcase(path)
+            try:
+                canonical = os.path.normcase(str(external(path)))
+            except (OSError, ProjectError, ValueError):
+                canonical = os.path.normcase(path)
             if canonical in seen:
                 continue
             seen.add(canonical)
+            summary: dict[str, object] = {}
             try:
-                available = file.is_file() and (file.parent / "project.db").is_file()
-                modified = (
-                    datetime.fromtimestamp(
-                        (file.parent / "project.db").stat().st_mtime, UTC
-                    ).isoformat(timespec="seconds")
-                    if available
-                    else None
+                project = Project.open(external(path))
+                available = True
+                modified = datetime.fromtimestamp(project.db.stat().st_mtime, UTC).isoformat(
+                    timespec="seconds"
                 )
-            except OSError:
+                summary = {
+                    "kind": project.manifest.kind,
+                    "description": project.metadata().description,
+                }
+                with contextlib.suppress(sqlite3.Error):
+                    summary["overview"] = project.overview()
+                    with project.connect(True) as project_db:
+                        summary["demonstration"] = bool(
+                            project_db.execute(
+                                "SELECT 1 FROM records WHERE kind='site' "
+                                "AND json_extract(payload,'$.geographic_demo')=1 LIMIT 1"
+                            ).fetchone()
+                        )
+            except (OSError, ProjectError, sqlite3.Error, ValueError, KeyError):
                 available, modified = False, None
             rows.append(
                 {
@@ -822,9 +875,17 @@ class ProjectSessions:
                     "available": available,
                     "modified_at": modified,
                     "pinned": bool(pinned),
+                    "kind": kind,
                 }
+                | summary
             )
         return rows
+
+    def recent_project(self, path: Path) -> Project:
+        with self.lock, database(self.path, True) as db:
+            if not db.execute("SELECT 1 FROM recent WHERE path=?", (str(path),)).fetchone():
+                raise KeyError(path)
+        return Project.open(path)
 
     def list_analyses(self):
         with self.lock:

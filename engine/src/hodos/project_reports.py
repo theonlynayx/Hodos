@@ -83,6 +83,10 @@ def export_report(project: Project, geography: GeographyStore, kind: str) -> tup
         data["limitations"].insert(
             0, "Simulated placements and territorial results do not describe conditions in Jinju."
         )
+    if project.manifest.kind == "synthetic":
+        data["limitations"].insert(
+            0, "Synthetic verification evidence. Exclude from field research."
+        )
     config = fingerprint(data)
     data.update(generated_at=now(), configuration_id=config)
     if kind == "json":

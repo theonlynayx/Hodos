@@ -142,3 +142,26 @@ All files below are under `artifacts/territorial-v0.12.4/`. The primary native v
 **Recommendations.** `recommendations-reference-comparison.jpg` pairs the native three-pane workspace with the reference. The list groups repeated requests for observations and includes the actual inspections. The inspector shows underlying evidence. Impact predictions, costs and schedules have no source in this project and are absent.
 
 Native verification recorded the transient project-switch busy response and subsequent successful switch, zero horizontal overflow in the captured viewports, and a portable archive restoration with 370 segments, 48 segments with simulated placement coverage, zero confirmed segments and 377 recommendation records. See `native-final.log`, `native-layout.log`, `native-synthetic.log`, `rules-demo.log` and `preservation.log`. Physical DPI and assistive-technology coverage remain open.
+
+## v0.12.5 Home, Project and Media
+
+The full-resolution records are under `artifacts/library-v0.12.5/`. The primary views use an existing offline restoration of Jinju School Safety Simulation. The other projects and synthetic verification use separate project roots.
+
+| View | Capture |
+| --- | --- |
+| Home with five opened projects and pinned simulation | `home-recent-en-dark-1536x960.png`, `home-pinned-en-dark-1536x960.png` |
+| Project overview, study sites and activity | `project-overview-en-dark-1536x960.png`, `project-sites-en-dark-1536x960.png`, `project-activity-en-dark-1536x960.png` |
+| Media grid and list | `media-grid-en-dark-1536x960.png`, `media-list-en-dark-1536x960.png` |
+| Media information, location and analyses | `media-information-en-dark-1536x960.png`, `media-location-en-dark-1536x960.png`, `media-analyses-en-dark-1536x960.png` |
+| Media provenance | `media-provenance-en-dark-1536x960.png` |
+| Media batch preparation and synthetic warning | `media-selection-en-dark-1536x960.png`, `synthetic-warning-en-dark-1536x960.png` |
+| French light Media and Korean dark Project | `media-fr-light-1280x720.png`, `project-ko-dark-1920x1080.png` |
+| Empty and unavailable media, and missing project recovery | `media-empty-en-dark-1536x960.png`, `media-unavailable-en-dark-1536x960.png`, `home-recovery-en-dark-1536x960.png` |
+
+**Home.** `home-reference-comparison.jpg` compares the actual project image, thumbnails and action row. The reference uses more permanent promotional imagery and an engine health card. Detailed diagnostics are secondary in the native app.
+
+**Project.** `project-reference-comparison.jpg` compares the persisted overview. The native app shows source geography and separates completed jobs, distinct analyzed media, confirmed coverage and simulation. Its progression controls use saved counts. Activity follows the overview and also has a tab.
+
+**Media.** `media-reference-comparison.jpg` compares the independently resizable filter, browser and inspector layout. The native app uses actual images, a selection footer and separate assignment and provenance tabs. Capture-date ordering uses inspected EXIF data. The reference shows richer persistent tags and notes.
+
+Native file and folder dialogs were exercised through Windows. The run verified project creation, recent history removal for a moved project, backup, SHA-256 relinking and portable restoration. See `native-picker-resumed.log`, `native-checkpoint.log` and `native-evidence.log`. Explorer-to-app drop, physical DPI and assistive-technology behavior remain open. The [Media library guide](../user-guide/media-library.md) includes the exact manual drop verification.

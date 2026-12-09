@@ -10,6 +10,7 @@ import './foundation.css';
 import './studio-layout.css';
 import './dashboard-layout.css';
 import './territorial-layout.css';
+import './library-layout.css';
 
 applyTheme(getTheme());
 applyLanguage(getLanguage());

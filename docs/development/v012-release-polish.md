@@ -14,3 +14,6 @@ The owner approved the v0.12.2 Studio visual direction. Track the following refi
 
 - Review marker density when observations are close together. Exact overlaps use one counted marker. Its action cycles through the individual observations, which are also available in the geographic table.
 - Review cartographic label density and inspector spacing against the approved references on physical Windows displays. The current map uses stored offline features and reports the snapshot's available details in the inspector.
+- Improve road hierarchy and media marker styling, and group geographic exports in a compact menu.
+- Refine territorial distributions and the Risk overview inspector around populated and missing-evidence states.
+- Review recommendation thumbnails and category badges, and group detailed scientific evidence by source and decision.

@@ -108,6 +108,8 @@ nav:
       - Overview: user-guide/index.md
       - Analysis Studio: user-guide/analysis-studio.md
       - Analytics: user-guide/analytics.md
+      - Home and project management: user-guide/home-projects.md
+      - Media library: user-guide/media-library.md
       - Risk Assessment: user-guide/risk-assessment.md
       - Spatial Map: user-guide/spatial-map.md
       - Recommendations: user-guide/recommendations.md

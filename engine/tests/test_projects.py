@@ -43,6 +43,35 @@ def new_project(path):
     return Project.create(path, Metadata(name=PROJECT_NAME))
 
 
+def test_synthetic_project_exports_and_recovery_keep_explicit_kind(tmp_path):
+    project = Project.create(tmp_path / "same-name", Metadata(name=PROJECT_NAME), "synthetic")
+    research = new_project(tmp_path / "research")
+    sessions = ProjectSessions(tmp_path)
+    sessions.activate(project)
+    sessions.activate(research)
+    history = sessions.state()["recent"]
+    assert {row["kind"] for row in history} == {"synthetic", "research"}
+    assert len(history) == 2
+    assert sessions.recent_project(project.path).manifest.kind == "synthetic"
+    sessions.remove_recent(project.path)
+    assert project.path.is_dir() and Project.open(project.path).manifest.kind == "synthetic"
+    with pytest.raises(KeyError):
+        sessions.recent_project(project.path)
+    archive = restore_archive(write_archive(project), tmp_path)
+    assert archive.manifest.kind == "synthetic"
+    report, _ = export_report(
+        archive, GeographyStore(tmp_path, archive.db, kind="synthetic"), "json"
+    )
+    payload = json.loads(report)
+    assert payload["project"]["kind"] == "synthetic"
+    assert any("Exclude from field research" in line for line in payload["limitations"])
+    replacement = archive.manifest.model_copy(update={"kind": "research"})
+    (archive.path / "project.hodos").write_text(replacement.model_dump_json(), encoding="utf-8")
+    with pytest.raises(ProjectError, match="project_integrity"):
+        Project.open(archive.path).verify()
+    sessions.jobs.close()
+
+
 @pytest.mark.parametrize(
     ("sidewalk", "events", "shared", "motor", "pedestrian", "visibility", "rule_set"),
     [

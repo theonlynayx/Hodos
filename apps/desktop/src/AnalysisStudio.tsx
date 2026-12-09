@@ -213,6 +213,7 @@ function Overlay({
 export function AnalysisStudio({
   projectMedia,
   initialJob,
+  initialBatch,
   projectId,
   onRelink,
   onMediaSelect,
@@ -221,6 +222,7 @@ export function AnalysisStudio({
 }: {
   projectMedia?: ProjectMedia;
   initialJob?: string;
+  initialBatch?: string[];
   projectId?: string;
   onRelink?: () => void;
   onMediaSelect?: (media: ProjectMedia) => void;
@@ -229,7 +231,7 @@ export function AnalysisStudio({
 } = {}) {
   const { t, i18n } = useTranslation();
   const [prepareReport, setPrepareReport] = useState(true);
-  const [batchSelection, setBatchSelection] = useState<string[]>([]);
+  const [batchSelection, setBatchSelection] = useState<string[]>(initialBatch ?? []);
   const [batchJobs, setBatchJobs] = useState<AnalysisJob[]>([]);
   const batchRequest = useRef<{ key: string; id: string } | undefined>(undefined);
   const [zoom, setZoom] = useState(100);

@@ -7,7 +7,7 @@ from typing import Literal
 from uuid import uuid4
 
 VERSION = 2
-type ProjectKind = Literal["research", "benchmark", "simulation"]
+type ProjectKind = Literal["research", "benchmark", "simulation", "synthetic"]
 V1 = (
     "CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL)",
     """CREATE TABLE media(

@@ -1,4 +1,5 @@
-import { RecentProjects } from './RecentProjects';
+import { RecentCover, RecentProjects } from './RecentProjects';
+import { ProjectActivity } from './ProjectDashboard';
 import { ViewTabs, WorkspaceNotice, WorkspaceTitle } from './WorkspaceUI';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { AnalysisStudio } from './AnalysisStudio';
@@ -15,11 +16,11 @@ import {
   projectError as projectErrorCode,
   projectRequest,
   ProjectWorkspace,
-  sceneLabel,
   type ProjectMedia,
   type ProjectState,
   type SegmentContext,
 } from './ProjectWorkspace';
+import { isVideoMedia } from './MediaThumbnail';
 import { useTranslation } from 'react-i18next';
 import { Badge, Banner, Breadcrumbs, IconAction } from './Foundation';
 import {
@@ -83,12 +84,20 @@ function ProjectHeroImage({ projectId }: { projectId: string }) {
     const controller = new AbortController();
     void projectRequest<ProjectMedia[]>('current/media', controller.signal)
       .then((rows) => {
-        if (!controller.signal.aborted) setAsset(rows.find(({ state }) => state === 'verified'));
+        if (!controller.signal.aborted)
+          setAsset(
+            rows.find(
+              (row) =>
+                row.state === 'verified' &&
+                !isVideoMedia(row) &&
+                /crossing|intersection|road|street/i.test(row.name),
+            ),
+          );
       })
       .catch(() => undefined);
     return () => controller.abort();
   }, [projectId]);
-  const preview = useMediaPreview(asset, true);
+  const preview = useMediaPreview(asset);
   return preview && asset ? (
     <figure className="hero-image">
       <img src={preview} alt="" />
@@ -226,6 +235,7 @@ export function App() {
   const { state, refresh } = useEngine();
   const [projectState, setProjectState] = useState<ProjectState | null>(null);
   const [selectedMedia, setSelectedMedia] = useState<ProjectMedia>();
+  const [mediaBatch, setMediaBatch] = useState<string[]>();
   const [roadContext, setRoadContext] = useState<SegmentContext>();
   const [riskMode, setRiskMode] = useState<(typeof riskModes)[number]>('observation');
   const [historyId, setHistoryId] = useState<string>();
@@ -254,6 +264,7 @@ export function App() {
     if (path !== activePath.current) {
       activePath.current = path;
       setSelectedMedia(undefined);
+      setMediaBatch(undefined);
       setHistoryId(undefined);
       setSceneId(undefined);
       setLocationAnalysis(undefined);
@@ -420,7 +431,11 @@ export function App() {
           <div className="shell-status">
             {projectState?.current?.kind && projectState.current.kind !== 'research' && (
               <Badge
-                tone={projectState.current.kind === 'simulation' ? 'simulation' : 'info'}
+                tone={
+                  ['simulation', 'synthetic'].includes(projectState.current.kind)
+                    ? 'simulation'
+                    : 'info'
+                }
                 data-project-kind={projectState.current.kind}
               >
                 {t(`projectKind_${projectState.current.kind}`)}
@@ -431,6 +446,11 @@ export function App() {
         </header>
 
         <main className="workspace-body" id="workspace-main" tabIndex={-1}>
+          {projectState?.current?.kind === 'synthetic' && (
+            <Banner tone="simulation" data-synthetic-warning>
+              {t('librarySyntheticWarning')}
+            </Banner>
+          )}
           {projectState?.current?.kind === 'simulation' &&
             ['project', 'map', 'recommendations', 'risk'].includes(page) && (
               <Banner tone="simulation" data-simulation-warning>
@@ -443,8 +463,11 @@ export function App() {
                 <div className="hero-mark" aria-hidden="true">
                   <img src="/hodos-mark.svg" alt="" />
                 </div>
+                {projectState?.current && projectState.current.kind !== 'synthetic' && (
+                  <ProjectHeroImage key={scope} projectId={projectState.current.id} />
+                )}
                 <div className="hero-text">
-                  <h1>{t('title')}</h1>
+                  <h1>Hodos</h1>
                   <p className="tagline">{t('tagline')}</p>
                   <p className="hero-description">{t('heroText')}</p>
                 </div>
@@ -524,32 +547,59 @@ export function App() {
                   </section>
                 </div>
                 <aside className="home-status">
-                  {projectState?.current && (
-                    <ProjectHeroImage key={scope} projectId={projectState.current.id} />
-                  )}
-                  {!!projectState?.current?.analyses.length && (
-                    <section className="panel">
-                      <h2>{t('projectHistory')}</h2>
-                      <ul className="project-list home-activity">
-                        {projectState.current.analyses
-                          .slice(-4)
-                          .reverse()
-                          .map((job) => (
-                            <li key={job.id}>
-                              <button
-                                type="button"
-                                className="geo-action"
-                                onClick={() => {
-                                  setHistoryId(job.id);
-                                  setPage('studio');
-                                }}
-                              >
-                                {sceneLabel(job, i18n.language)}
-                              </button>
-                            </li>
-                          ))}
-                      </ul>
+                  {Boolean(
+                    projectState?.recent.some(
+                      (row) =>
+                        row.available &&
+                        (row.kind === 'benchmark' ||
+                          row.kind === 'simulation' ||
+                          row.demonstration),
+                    ),
+                  ) && (
+                    <section className="panel home-demonstrations">
+                      <h2>{t('libraryDemonstrations')}</h2>
+                      {(projectState?.recent ?? [])
+                        .filter(
+                          (row) =>
+                            row.available &&
+                            (row.kind === 'benchmark' ||
+                              row.kind === 'simulation' ||
+                              row.demonstration),
+                        )
+                        .map((item) => (
+                          <button
+                            className="home-demo-card"
+                            type="button"
+                            key={item.path}
+                            onClick={() => void openRecent(item.path)}
+                          >
+                            <RecentCover path={item.path} />
+                            <span>
+                              <strong>{item.name}</strong>
+                              <small>
+                                {t(
+                                  item.kind === 'simulation' || item.kind === 'benchmark'
+                                    ? 'projectKind_' + item.kind
+                                    : 'libraryDemonstration',
+                                )}
+                              </small>
+                            </span>
+                          </button>
+                        ))}
                     </section>
+                  )}
+                  {projectState?.current && (
+                    <ProjectActivity
+                      key={scope}
+                      project={projectState.current}
+                      limit={4}
+                      onResult={(id) => {
+                        setSelectedMedia(undefined);
+                        setMediaBatch(undefined);
+                        setHistoryId(id);
+                        setPage('studio');
+                      }}
+                    />
                   )}
                   <section className="panel">
                     <h2>
@@ -684,7 +734,7 @@ export function App() {
             <>
               {heading}
               <AnalysisStudio
-                key={scope + ':' + (selectedMedia?.id ?? '')}
+                key={scope + ':' + (selectedMedia?.id ?? '') + ':' + (mediaBatch?.join(',') ?? '')}
                 onMediaSelect={(media) => {
                   setSelectedMedia(media);
                   setHistoryId(
@@ -699,6 +749,7 @@ export function App() {
                 }}
                 projectMedia={selectedMedia}
                 initialJob={historyId}
+                initialBatch={mediaBatch}
                 projectId={projectState?.current?.id}
                 onRelink={() => setPage('media')}
                 onLocate={
@@ -844,7 +895,14 @@ export function App() {
                 createRequested={createRequested}
                 state={projectState}
                 onState={updateProject}
-                onMap={() => setPage('map')}
+                onMap={(context) => {
+                  if (context) setRoadContext(context);
+                  setPage('map');
+                }}
+                onWorkspace={(target) => {
+                  if (target === 'risk') setRiskMode('site');
+                  setPage(target);
+                }}
                 onHistory={(id) => {
                   setSelectedMedia(undefined);
                   setHistoryId(id);
@@ -862,8 +920,26 @@ export function App() {
                 key={scope}
                 state={projectState}
                 initialMedia={selectedMedia?.id}
-                onMap={() => setPage('map')}
+                onMap={(context) => {
+                  if (context) setRoadContext(context);
+                  setPage('map');
+                }}
+                onFocus={setSelectedMedia}
+                onBatch={(ids) => {
+                  setSelectedMedia(undefined);
+                  setHistoryId(undefined);
+                  setMediaBatch(ids);
+                  setPage('studio');
+                }}
+                onReview={(id, target) => {
+                  setMediaBatch(undefined);
+                  setSceneId(id);
+                  setHistoryId(id);
+                  if (target === 'risk') setRiskMode('observation');
+                  setPage(target);
+                }}
                 onAnalyze={(media) => {
+                  setMediaBatch(undefined);
                   setSelectedMedia(media);
                   setHistoryId(
                     projectState?.current?.analyses.findLast(

@@ -2,6 +2,8 @@
 
 ## v0.12 in development
 
+- Redesigned Home, Project and Media with a project browser, persisted workflow and activity views, searchable media, contextual inspection and batch preparation. Added a distinct synthetic verification project type and persistent warning.
+
 - Added map-centered geographic inspection, searchable spatial records, territorial SRRI and DQI views, and a site-wide recommendation review workspace. Territorial summaries report segment coverage and assessment availability with explicit simulation provenance.
 
 - Added a populated portable urban-road demonstration workflow, a verified video filmstrip, and project analysis activity and progress.
