@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { sceneLabel, type ProjectSite, type SegmentContext } from './ProjectWorkspace';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -117,7 +118,7 @@ export function RiskWorkspace({
     configuration: Config;
     comparison_ids: string[];
   }>();
-  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const format = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   const number = (value: number | null) =>
     value == null ? t('analyticsUnavailable') : format.format(value);
   const indicator = (id: string) =>

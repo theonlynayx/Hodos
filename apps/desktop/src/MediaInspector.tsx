@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Action, Badge } from './Foundation';
@@ -74,7 +75,7 @@ export function MediaInspector({
   }, [site, snapshot, view]);
   const source = documentedSource(item.source);
   const missing = t('analyticsUnavailable');
-  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 5 });
+  const format = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 5 });
   return (
     <section className="panel media-library-preview" data-library-media-inspector>
       <div className="panel-heading">

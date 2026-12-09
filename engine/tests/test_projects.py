@@ -43,6 +43,21 @@ def new_project(path):
     return Project.create(path, Metadata(name=PROJECT_NAME))
 
 
+def test_startup_preference_protects_saved_project_and_can_restore_reopening(tmp_path):
+    sessions = ProjectSessions(tmp_path)
+    project = new_project(tmp_path / "startup-project")
+    sessions.activate(project)
+    assert sessions.startup_reopen() is True
+    assert sessions.set_startup_reopen(False) is False
+    sessions.jobs.close()
+    next_session = ProjectSessions(tmp_path)
+    assert next_session.project is None
+    assert next_session.state()["recent"][0]["path"] == str(project.path)
+    assert next_session.set_startup_reopen(True) is True
+    reopened = ProjectSessions(tmp_path)
+    assert reopened.require().manifest.id == project.manifest.id
+
+
 def test_synthetic_project_exports_and_recovery_keep_explicit_kind(tmp_path):
     project = Project.create(tmp_path / "same-name", Metadata(name=PROJECT_NAME), "synthetic")
     research = new_project(tmp_path / "research")

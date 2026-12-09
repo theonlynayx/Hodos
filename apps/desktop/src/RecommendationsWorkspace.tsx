@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { WorkspaceEmpty } from './WorkspaceUI';
 import { Action, Badge, SplitPane } from './Foundation';
 import { DashboardKpi } from './AnalysisDashboard';
@@ -127,7 +128,7 @@ export default function RecommendationsWorkspace({
   }, [projectId]);
   const activeSite = site || sites[0]?.id || '';
   const activeSnapshot = study?.network?.id ?? '';
-  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const format = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   const number = (value: number | null | undefined) =>
     value == null ? t('unknown') : format.format(value);
 

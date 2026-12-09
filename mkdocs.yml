@@ -33,6 +33,7 @@ nav:
       - Engineering journal: development/journal.md
       - v0.12 execution ledger: development/v012-ledger.md
       - v0.12 visual traceability: development/v012-visual-traceability.md
+      - v0.12 scientific artifact inventory: development/v012-scientific-artifacts.md
       - v0.12 release-candidate polish: development/v012-release-polish.md
       - Recommendation and lifecycle diagnostic: development/v012-recommendation-diagnostic.md
       - v0.12.4 storage audit: development/v012-storage-audit.md
@@ -110,6 +111,8 @@ nav:
       - Analytics: user-guide/analytics.md
       - Home and project management: user-guide/home-projects.md
       - Media library: user-guide/media-library.md
+      - Model Lab: user-guide/model-lab.md
+      - Application Settings: user-guide/settings.md
       - Risk Assessment: user-guide/risk-assessment.md
       - Spatial Map: user-guide/spatial-map.md
       - Recommendations: user-guide/recommendations.md

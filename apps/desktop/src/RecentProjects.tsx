@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderOpen, Pin, Search } from 'lucide-react';
@@ -5,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { body, projectError, projectRequest, type ProjectState } from './ProjectWorkspace';
 import { WorkspaceNotice } from './WorkspaceUI';
 import { Badge } from './Foundation';
+import { readDefaults } from './preferences';
 
 type Recent = ProjectState['recent'][number];
 
@@ -57,11 +59,15 @@ export function RecentProjects({
 }) {
   const { t, i18n } = useTranslation();
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<'recent' | 'name'>('recent');
+  const [sort, setSort] = useState<'recent' | 'name'>(() => readDefaults().recentSort);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const date = useMemo(
-    () => new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }),
+    () =>
+      new Intl.DateTimeFormat(regionalLocale(i18n.language), {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+      }),
     [i18n.language],
   );
   const matches = rows

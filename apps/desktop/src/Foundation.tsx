@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { ChevronDown, LoaderCircle } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react';
@@ -238,7 +239,7 @@ export function Metric({
   state: EvidenceState;
 }) {
   const { i18n } = useTranslation();
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   return (
     <dl className="ui-metric">
       <dt>{label}</dt>

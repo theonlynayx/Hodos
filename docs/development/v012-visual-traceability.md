@@ -165,3 +165,21 @@ The full-resolution records are under `artifacts/library-v0.12.5/`. The primary 
 **Media.** `media-reference-comparison.jpg` compares the independently resizable filter, browser and inspector layout. The native app uses actual images, a selection footer and separate assignment and provenance tabs. Capture-date ordering uses inspected EXIF data. The reference shows richer persistent tags and notes.
 
 Native file and folder dialogs were exercised through Windows. The run verified project creation, recent history removal for a moved project, backup, SHA-256 relinking and portable restoration. See `native-picker-resumed.log`, `native-checkpoint.log` and `native-evidence.log`. Explorer-to-app drop, physical DPI and assistive-technology behavior remain open. The [Media library guide](../user-guide/media-library.md) includes the exact manual drop verification.
+
+## v0.12.6 Model Laboratory and Settings
+
+Evidence is local under `artifacts/laboratory-v0.12.6/`. English dark captures use a 1536 × 960 WebView. The French light and Korean dark runs use 1280 × 720 and 1920 × 1080 respectively. The loaded project is the existing geographic simulation.
+
+| Screen | PNG filename before the shared `-en-dark-1536x960.png` suffix |
+| --- | --- |
+| Model Lab overview and model inspector | `lab-overview`, `lab-model` |
+| Training, evaluation and confusion | `lab-training`, `lab-evaluation`, `lab-confusion` |
+| Comparison, datasets and experiment | `lab-comparison`, `lab-datasets`, `lab-experiment` |
+| Scientific annotations | `lab-annotations` |
+| Settings | `settings-general`, `settings-analysis`, `settings-performance`, `settings-storage`, `settings-about` |
+
+Additional captures are `settings-fr-light-1280x720.png` and `lab-ko-dark-1920x1080.png`. The logs are `native.log` and `native-restart.log`.
+
+`model-lab-reference-comparison.jpg` pairs the approved mockup and the native overview. The overview follows the reference's research summary, chart and prediction layout. Evaluation and comparison have their own modes. The preview uses a saved licensed photograph. The reference also shows a denser multi-series and model comparison overview.
+
+`settings-reference-comparison.jpg` pairs the approved mockup and the native General panel. Search, vertically stacked categories and settings cards follow the reference. Settings persist on change. Backup scheduling, synthetic hardware utilization and other unsupported controls are absent. Physical display scaling and owner visual review remain open.

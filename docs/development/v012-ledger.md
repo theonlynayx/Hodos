@@ -145,3 +145,23 @@ A separate software-verification project staged two licensed public photos, recr
 - **F, provenance.** Explicit synthetic project metadata survives portable restoration and labels the app and research exports. The existing simulation role remains separate. Creating a synthetic fixture leaves the genuine project kind and historic scientific values unchanged.
 - **G, verification.** The [visual traceability register](v012-visual-traceability.md#v0125-home-project-and-media) links populated, empty, unavailable-media and synthetic native states, localized captures and reference comparisons.
 - Regression checks passed with 159 tests (126 engine, 31 desktop and two Rust). The active Windows target was reused. Prior scientific evidence, operational checkpoint hashes and original archive hashes were verified.
+
+## v0.12.6 Model Laboratory and Application Settings
+
+This local checkpoint follows the owner's approval of the v0.12.5 visual direction. Owner review of the two new workspace layouts is pending.
+
+| Gate | State | Evidence and remaining work |
+| --- | --- | --- |
+| A · Scientific artifact inventory | PASS | Classified the local evidence for 19 model records, nine datasets and 32 experiments in the [artifact inventory](v012-scientific-artifacts.md). |
+| B · Model Lab overview | PASS | Native overview shows operational defaults, registry counts, saved training, recent records and a verified qualitative prediction. ByteTrack has its own classical-tracker role. |
+| C · Model browser and inspector | PASS | Searchable catalogue, scientific facets and linked scientific details. Existing record IDs are available for reproducibility. |
+| D · Scientific visualization | CONDITIONAL PASS | Native checks matched an original loss point, per-class table and confusion matrix. Available saved figures retain their original pixels. Object-size AP and boundary F1 are missing. Additional multi-series plotting and richer saved PR exploration remain open. |
+| E · Model comparison | CONDITIONAL PASS | Native checks exercised a compatible pair and blocked an incompatible pair. The UI computes guarded YOLO deltas and shows available resource records. SegFormer and ByteTrack replay evidence is available separately, and historical promotion rationales are in the journals linked from the inventory. Interactive matched comparisons for those families remain open. |
+| F · Datasets, experiments and annotations | CONDITIONAL PASS | Native catalogue, experiment and annotation workspace capture and saved original/overlay toggle. Automated tests cover the annotation lifecycle. Full native annotation and adjudication replay and a gallery of categorized errors remain open. |
+| G · Settings architecture | PASS | Searchable categories, distinct preference scopes, confirmed reset and isolated analysis configuration. |
+| H · Functional settings | CONDITIONAL PASS | Documented functional settings in the [Settings guide](../user-guide/settings.md). Native restart reproduced the confidence default and the disabled project reopening policy, and reset restored the factory confidence. Appearance and performance diagnostics were shown natively. Advanced maintenance controls and automatic backups remain unavailable. |
+| I · Native Windows verification | CONDITIONAL PASS | Embedded Tauri/WebView2 ran with isolated catalogues. The [traceability register](v012-visual-traceability.md#v0126-model-laboratory-and-settings) inventories the native captures and two comparison sheets. Physical DPI, assistive technology and owner visual acceptance remain open. |
+
+Regression passed 164 tests (127 engine, 35 desktop and two Rust). Ruff, Pyright, Prettier, ESLint, TypeScript, Rust formatting and Clippy passed. The production frontend, retained Windows target and strict MkDocs built. Existing Vite chunk-size and sandbox Cargo hard-link warnings remain. The initial native harness called the API before engine readiness and was corrected. The first Settings comparison exposed inherited grid columns that compressed the controls. The revised layout uses a single content column with wider cards.
+
+Read-only checks matched the three active neural checkpoint hashes, original archive hashes and all 106 preserved analysis and media pairs. Saved analytics and the historical experimental SRRI and independent DQI match the existing timing and evidence records. No training or inference rerun was needed.

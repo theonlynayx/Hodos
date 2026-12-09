@@ -33,6 +33,7 @@ export interface Capabilities {
   architecture: string;
   python_version: string;
   logical_cpus: number | null;
+  cpu_name?: string | null;
   memory_total_bytes: number;
   memory_available_bytes: number;
   gpu: {
@@ -53,7 +54,20 @@ export interface Capabilities {
 type ResearchMetrics = Record<string, number>;
 
 export interface ModelLabSummary {
-  datasets: Array<{ id: string; name: string; status: string; splits: Record<string, number> }>;
+  datasets: Array<{
+    id: string;
+    name: string;
+    status: string;
+    splits: Record<string, number>;
+    task: string;
+    official_source: string;
+    license: string;
+    restrictions: string;
+    annotation_format: string;
+    limitations: string[];
+    provenance: Record<string, unknown>;
+    statistics: Record<string, unknown>;
+  }>;
   models: Array<{
     id: string;
     architecture: string;
@@ -66,6 +80,9 @@ export interface ModelLabSummary {
     restrictions: string;
     limitations: string[];
     metrics: ResearchMetrics;
+    task: string;
+    framework: string;
+    initialization: Record<string, unknown>;
   }>;
   experiments: Array<{
     id: string;
@@ -79,7 +96,16 @@ export interface ModelLabSummary {
     per_class?: Record<string, Record<string, number>>;
     class_order?: string[];
     confusion_matrix?: number[][];
+    architecture: string;
+    configuration: Record<string, unknown>;
+    observations: Record<string, unknown>;
+    hardware: Record<string, unknown>;
+    initialization: Record<string, unknown>;
+    manifest_sha256: string;
+    figures: string[];
+    evaluation: Record<string, unknown>;
   }>;
+  operational: Record<string, string>;
 }
 
 export async function readEngine() {
@@ -140,6 +166,17 @@ export async function readEngine() {
     },
     modelLab(signal: AbortSignal) {
       return request<ModelLabSummary>('model-lab', signal);
+    },
+    labFigure(experiment: string, figure: string, signal: AbortSignal) {
+      return request<Blob>(
+        `model-lab/${encodeURIComponent(experiment)}/figure/${encodeURIComponent(figure)}`,
+        signal,
+        undefined,
+        'blob',
+      );
+    },
+    localStorageStats(signal: AbortSignal) {
+      return request<Record<string, number | null>>('local-storage', signal);
     },
     detectionModels: (signal: AbortSignal) => request<ModelChoice[]>('detection-models', signal),
     analysisJobs: (signal: AbortSignal) => request<AnalysisJob[]>('analysis', signal),

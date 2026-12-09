@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { projectRequest, type ProjectMedia } from './ProjectWorkspace';
@@ -33,7 +34,7 @@ export function StudioMediaDuration({ item }: { item: ProjectMedia }) {
     <span ref={anchor} className="studio-duration" data-studio-duration={duration}>
       {duration === undefined
         ? ''
-        : `${new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }).format(duration)} s`}
+        : `${new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 1 }).format(duration)} s`}
     </span>
   );
 }

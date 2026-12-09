@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DashboardKpi } from './AnalysisDashboard';
@@ -45,7 +46,7 @@ export function ProjectActivity({
     return () => controller.abort();
   }, [project.id]);
   const jobs = new Map(project.analyses.map((job) => [job.id, job]));
-  const format = new Intl.DateTimeFormat(i18n.language, {
+  const format = new Intl.DateTimeFormat(regionalLocale(i18n.language), {
     dateStyle: 'medium',
     timeStyle: 'short',
   });
@@ -120,7 +121,7 @@ export function ProjectDashboard({
   }, [site]);
   const openMap = () =>
     onMap(site ? { site, snapshot: study?.network?.id ?? '', segment: '' } : undefined);
-  const number = new Intl.NumberFormat(i18n.language);
+  const number = new Intl.NumberFormat(regionalLocale(i18n.language));
   const show = (value?: number) =>
     value === undefined ? t('analyticsUnavailable') : number.format(value);
   const completed = project.analyses.filter((job) => job.status === 'completed').length;

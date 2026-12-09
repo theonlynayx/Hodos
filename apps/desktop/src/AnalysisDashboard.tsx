@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -93,7 +94,7 @@ export function AnalysisContext({
 }) {
   const { t, i18n } = useTranslation();
   if (!job) return null;
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   return (
     <div className="dashboard-context">
       <strong className="ui-file-name" title={job.media_name ?? job.id}>

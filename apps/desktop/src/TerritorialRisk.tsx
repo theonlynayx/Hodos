@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DashboardKpi } from './AnalysisDashboard';
@@ -80,7 +81,7 @@ export default function TerritorialRisk({
   }, [site, snapshot, requestKey]);
   const current = result?.site === site && result.snapshot === snapshot ? result : undefined;
   const study = current?.study;
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   const show = (value?: number | null) =>
     value == null ? t('analyticsUnavailable') : number.format(value);
   if (!site) return <p className="panel">{t('territoryNoSite')}</p>;

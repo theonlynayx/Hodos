@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { isVideoMedia, MediaThumbnail } from './MediaThumbnail';
 import { projectRequest, sceneLabel, type ProjectMedia } from './ProjectWorkspace';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -17,6 +18,7 @@ import {
   Square,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { readDefaults } from './preferences';
 import { AnalysisRequestError, readEngine } from './engine';
 import { GeometryControls, type GeometryDraft } from './CountingGeometry';
 import { SceneEvidence } from './SceneEvidence';
@@ -231,6 +233,7 @@ export function AnalysisStudio({
 } = {}) {
   const { t, i18n } = useTranslation();
   const [prepareReport, setPrepareReport] = useState(true);
+  const [initialDefaults] = useState(() => readDefaults().analysis);
   const [batchSelection, setBatchSelection] = useState<string[]>(initialBatch ?? []);
   const [batchJobs, setBatchJobs] = useState<AnalysisJob[]>([]);
   const batchRequest = useRef<{ key: string; id: string } | undefined>(undefined);
@@ -249,14 +252,14 @@ export function AnalysisStudio({
   const [libraryFailed, setLibraryFailed] = useState(false);
   const [libraryLoaded, setLibraryLoaded] = useState(false);
   const [models, setModels] = useState<ModelChoice[]>([]);
-  const [modelId, setModelId] = useState('');
+  const [modelId, setModelId] = useState(initialDefaults.model);
   const [recent, setRecent] = useState<AnalysisJob[]>([]);
   const [historyQuery, setHistoryQuery] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [verifiedMediaId, setVerifiedMediaId] = useState<string>();
-  const [confidence, setConfidence] = useState(0.25);
-  const [sampleHz, setSampleHz] = useState(1);
-  const [task, setTask] = useState<AnalysisTask>('detect');
+  const [confidence, setConfidence] = useState(initialDefaults.confidence);
+  const [sampleHz, setSampleHz] = useState(initialDefaults.sampling);
+  const [task, setTask] = useState<AnalysisTask>(initialDefaults.task);
   const [camera, setCamera] = useState<CameraMode>('unknown');
   const [lines, setLines] = useState<CountingLine[]>([]);
   const [regions, setRegions] = useState<CountingRegion[]>([]);
@@ -270,9 +273,9 @@ export function AnalysisStudio({
   const [opacity, setOpacity] = useState(0.55);
   const [semanticModelId, setSemanticModelId] = useState('');
   const [detectorModelId, setDetectorModelId] = useState('');
-  const [semanticInterval, setSemanticInterval] = useState(1);
+  const [semanticInterval, setSemanticInterval] = useState(initialDefaults.semanticInterval);
   const [evidenceId, setEvidenceId] = useState('');
-  const [device, setDevice] = useState<'cuda' | 'cpu'>('cuda');
+  const [device, setDevice] = useState<'cuda' | 'cpu'>(initialDefaults.device);
   const [acknowledged, setAcknowledged] = useState(false);
   const [classes, setClasses] = useState<number[]>([]);
   const [job, setJob] = useState<AnalysisJob | null>(null);
@@ -789,7 +792,7 @@ export function AnalysisStudio({
     setTimeout(() => URL.revokeObjectURL(address), 1000);
   }
 
-  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const format = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   const previewMatches =
     fromCurrentRun ||
     (source && fingerprint && fingerprint.file === file && fingerprint.sha256 === source.sha256);

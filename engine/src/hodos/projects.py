@@ -740,11 +740,32 @@ class ProjectSessions:
             )
         with database(self.path, True) as db:
             selected = db.execute("SELECT path FROM active WHERE key=1").fetchone()
-        if selected:
+        if selected and self.startup_reopen():
             try:
                 self._set(Project.open(external(selected[0])), startup=True)
             except (ProjectError, OSError):
                 self.warning = "project_reopen_failed"
+
+    def startup_reopen(self) -> bool:
+        with database(self.path, True) as db:
+            row = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='preferences'"
+            ).fetchone()
+            if row:
+                value = db.execute(
+                    "SELECT value FROM preferences WHERE key='reopen_project'"
+                ).fetchone()
+                return value != ("false",)
+        return True
+
+    def set_startup_reopen(self, enabled: bool) -> bool:
+        with self.lock, database(self.path) as db:
+            db.execute("CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY,value TEXT)")
+            db.execute(
+                "INSERT OR REPLACE INTO preferences VALUES ('reopen_project',?)",
+                ("true" if enabled else "false",),
+            )
+        return enabled
 
     @contextlib.contextmanager
     def operation(self):

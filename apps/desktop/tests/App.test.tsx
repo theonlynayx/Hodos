@@ -21,6 +21,7 @@ describe('desktop shell', () => {
   it('shows the real unavailable state and offers diagnostics', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Performance' }));
     expect(
       await screen.findByText('Open Hodos in the desktop application to connect to its engine.'),
     ).toBeVisible();
@@ -77,7 +78,7 @@ describe('desktop shell', () => {
     const categories = within(screen.getByRole('navigation', { name: 'Settings' }));
     fireEvent.click(categories.getByRole('button', { name: 'Appearance' }));
     fireEvent.change(screen.getByLabelText('Appearance'), { target: { value: 'dark' } });
-    fireEvent.click(categories.getByRole('button', { name: 'Preferences' }));
+    fireEvent.click(categories.getByRole('button', { name: 'General' }));
     fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
     expect(await screen.findByRole('heading', { name: 'Paramètres' })).toBeVisible();
     expect(document.documentElement).toHaveAttribute('lang', 'fr');
@@ -121,10 +122,13 @@ describe('desktop shell', () => {
           devices: [],
         },
       }),
-      modelLab: async () => ({ datasets: [], models: [], experiments: [] }),
+      modelLab: async () => ({ datasets: [], models: [], experiments: [], operational: {} }),
+      labFigure: vi.fn(),
+      localStorageStats: vi.fn(),
     });
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Performance' }));
     expect(await screen.findByText('PyTorch not installed')).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Connected');
     expect(screen.getByText('0.1.0.dev0')).toBeVisible();
@@ -154,12 +158,21 @@ describe('desktop shell', () => {
         throw new Error('no capability fixture');
       },
       modelLab: async () => ({
+        operational: {},
         datasets: [
           {
             id: 'fixture-data',
             name: 'Fixture dataset',
             status: 'validated',
             splits: { train: 3, val: 2 },
+            task: 'detect',
+            official_source: '',
+            license: '',
+            restrictions: '',
+            annotation_format: '',
+            limitations: [],
+            provenance: {},
+            statistics: {},
           },
         ],
         models: [
@@ -175,6 +188,9 @@ describe('desktop shell', () => {
             restrictions: 'fixture-restrictions',
             limitations: [],
             metrics: { 'metrics/mAP50(B)': 0.42 },
+            task: 'detect',
+            framework: 'Ultralytics',
+            initialization: {},
           },
         ],
         experiments: [
@@ -185,18 +201,28 @@ describe('desktop shell', () => {
             dataset_id: 'fixture-data',
             created_at: '2026-12-02Z',
             metrics: {},
+            architecture: 'yolo11n',
+            configuration: {},
+            initialization: {},
+            observations: {},
+            hardware: {},
+            manifest_sha256: '',
+            figures: [],
+            evaluation: {},
           },
         ],
       }),
+      labFigure: vi.fn(),
+      localStorageStats: vi.fn(),
     });
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Model Lab' }));
-    expect(await screen.findByText('Pilot-trained')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'Models' }));
+    expect(await screen.findByText(/Pilot-trained/)).toBeVisible();
     expect(screen.getByText('0.42')).toBeVisible();
-    const records = screen.getByRole('combobox', { name: 'Record type' });
-    fireEvent.change(records, { target: { value: 'datasets' } });
-    expect(screen.getByText('Fixture dataset')).toBeVisible();
-    fireEvent.change(records, { target: { value: 'experiments' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Datasets' }));
+    expect(screen.getAllByText('Fixture dataset')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('tab', { name: 'Experiments' }));
     expect(screen.getByText('fixture-run')).toBeVisible();
   });
 });

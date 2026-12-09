@@ -17,3 +17,13 @@ The owner approved the v0.12.2 Studio visual direction. Track the following refi
 - Improve road hierarchy and media marker styling, and group geographic exports in a compact menu.
 - Refine territorial distributions and the Risk overview inspector around populated and missing-evidence states.
 - Review recommendation thumbnails and category badges, and group detailed scientific evidence by source and decision.
+
+## Cross-workspace follow-up
+
+| Area | Outstanding review |
+| --- | --- |
+| Home and Project | Add the permanent Hodos welcome banner when approved artwork is ready. Refine project alerts and workflow-dependent next actions. |
+| Media | Review tags and notes with persisted data. Complete a manual drag from Windows Explorer into Hodos. |
+| Analytics | Refine interactive preview and frame selection. |
+| Accessibility | Verify scaling on physical Windows displays and complete Windows assistive-technology checks. |
+| Scientific evidence | Continue independent human annotation, broader evidence for masks and sidewalk relations, and genuinely observed Jinju validation. See the [validation report](../validation/validation-report.md). |

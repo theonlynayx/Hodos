@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { useEffect, useRef, useState } from 'react';
 import { Film, ImageIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -82,7 +83,7 @@ export function useMediaDetails(item?: ProjectMedia) {
 
 export function MediaMetadata({ value }: { value: MediaDetails | undefined }) {
   const { t, i18n } = useTranslation();
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   return (
     <dl className="media-metadata">
       <div>

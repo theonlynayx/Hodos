@@ -16,7 +16,7 @@ from starlette.types import ASGIApp
 from hodos import __version__
 from hodos.api.analysis import analysis_router
 from hodos.api.geography import geographic_router
-from hodos.api.model_lab import ModelLab, model_lab
+from hodos.api.model_lab import ModelLab, lab_figure, local_storage, model_lab
 from hodos.api.projects import project_router
 from hodos.core.capabilities import SystemCapabilities, collect_capabilities
 from hodos.core.config import LOOPBACK, EngineSettings
@@ -86,6 +86,8 @@ def create_app(settings: EngineSettings) -> ASGIApp:
         return collect_capabilities()
 
     app.get("/v1/model-lab", response_model=ModelLab)(model_lab)
+    app.get("/v1/model-lab/{experiment}/figure/{figure}")(lab_figure)
+    app.get("/v1/local-storage")(local_storage)
     app.include_router(analysis_router(sessions))
     app.include_router(geographic_router(sessions))
     app.include_router(project_router(sessions))

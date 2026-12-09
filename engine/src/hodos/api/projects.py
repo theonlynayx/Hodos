@@ -45,6 +45,11 @@ class RecentPin(PathInput):
     pinned: bool
 
 
+class ProjectStartup(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    reopen: bool
+
+
 class MediaInput(PathInput):
     embedded: bool = False
     reference: str = Field(default="", max_length=2000)
@@ -130,6 +135,14 @@ def project_router(sessions: ProjectSessions) -> APIRouter:
     def recent_clear():
         mapped(sessions.remove_recent)
         return mapped(snapshot)
+
+    @router.get("/startup")
+    def startup():
+        return {"reopen": mapped(sessions.startup_reopen)}
+
+    @router.post("/startup")
+    def save_startup(data: ProjectStartup):
+        return {"reopen": mapped(sessions.set_startup_reopen, data.reopen)}
 
     @router.post("/recent/thumbnail")
     def recent_thumbnail(data: PathInput):

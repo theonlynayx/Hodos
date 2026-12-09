@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SceneFrame, SceneObservation, SceneResult } from './analysis-types';
@@ -17,7 +18,7 @@ export function SceneEvidence({
 }) {
   const { t, i18n } = useTranslation();
   const [allStates, setAllStates] = useState(false);
-  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const format = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   const observations =
     frame?.observations.filter(
       ({ state }) => allStates || ['observed', 'uncertain', 'unknown'].includes(state),

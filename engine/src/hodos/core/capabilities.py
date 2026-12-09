@@ -37,6 +37,7 @@ class SystemCapabilities(BaseModel):
     architecture: str
     python_version: str
     logical_cpus: int | None
+    cpu_name: str | None = None
     memory_total_bytes: int
     memory_available_bytes: int
     gpu: GpuCapability
@@ -111,6 +112,7 @@ def collect_capabilities() -> SystemCapabilities:
         architecture=platform.machine(),
         python_version=platform.python_version(),
         logical_cpus=os.cpu_count(),
+        cpu_name=platform.processor() or None,
         memory_total_bytes=memory.total,
         memory_available_bytes=memory.available,
         gpu=gpu,

@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { RecentCover, RecentProjects } from './RecentProjects';
 import { ProjectActivity } from './ProjectDashboard';
 import { ViewTabs, WorkspaceNotice, WorkspaceTitle } from './WorkspaceUI';
@@ -7,7 +8,8 @@ import { AnalyticsWorkspace } from './AnalyticsWorkspace';
 import { RiskWorkspace } from './RiskWorkspace';
 import { ModelLab } from './ModelLab';
 import { useMediaPreview } from './MediaThumbnail';
-import { GeographySettings } from './GeographySettings';
+import { SettingsWorkspace } from './SettingsWorkspace';
+import { LabPrediction } from './LabPrediction';
 import { AnnotationWorkspace } from './AnnotationWorkspace';
 import {
   body,
@@ -44,7 +46,7 @@ import {
   ShieldAlert,
   Signpost,
 } from 'lucide-react';
-import { applyLanguage, applyTheme, getLanguage, getTheme, languages, themes } from './preferences';
+import { applyLanguage, applyTheme, getLanguage, getTheme, readDefaults } from './preferences';
 import { useEngine } from './use-engine';
 import type { Language, Theme } from './preferences';
 import type { EngineStatus } from './use-engine';
@@ -71,13 +73,6 @@ const items = [
 type Page = (typeof items)[number]['id'];
 
 const quickAccess = items.filter(({ id }) => !['home', 'project', 'settings'].includes(id));
-const settingsSections = [
-  { id: 'preferences', icon: Settings },
-  { id: 'theme', icon: House },
-  { id: 'map', icon: Map },
-  { id: 'engine', icon: Gauge },
-] as const;
-
 function ProjectHeroImage({ projectId }: { projectId: string }) {
   const [asset, setAsset] = useState<ProjectMedia>();
   useEffect(() => {
@@ -108,7 +103,7 @@ function ProjectHeroImage({ projectId }: { projectId: string }) {
 
 function CapabilitiesList({ data }: { data: Capabilities }) {
   const { t, i18n } = useTranslation();
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
+  const number = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 1 });
   const gib = (bytes: number) => `${number.format(bytes / 1024 ** 3)} GiB`;
 
   return (
@@ -125,7 +120,14 @@ function CapabilitiesList({ data }: { data: Capabilities }) {
       </div>
       <div>
         <dt>{t('cpu')}</dt>
-        <dd>{data.logical_cpus === null ? t('unknown') : number.format(data.logical_cpus)}</dd>
+        <dd>
+          {[
+            data.cpu_name,
+            data.logical_cpus === null ? t('unknown') : number.format(data.logical_cpus),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </dd>
       </div>
       <div>
         <dt>{t('memory')}</dt>
@@ -226,10 +228,6 @@ export function App() {
   const [createRequested, setCreateRequested] = useState(false);
   const [homeBusy, setHomeBusy] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [labView, setLabView] = useState<'models' | 'labAnnotations' | 'engine'>('models');
-  const [settingsView, setSettingsView] =
-    useState<(typeof settingsSections)[number]['id']>('preferences');
-  const [settingsQuery, setSettingsQuery] = useState('');
   const [theme, setTheme] = useState<Theme>(getTheme);
   const [language, setLanguage] = useState<Language>(getLanguage);
   const { state, refresh } = useEngine();
@@ -242,6 +240,7 @@ export function App() {
   const [sceneId, setSceneId] = useState<string>();
   const [locationAnalysis, setLocationAnalysis] = useState<string>();
   const projectRevision = useRef(0);
+  const initialWorkspace = useRef(true);
   const activePath = useRef<string | undefined>(undefined);
   const [projectError, setProjectError] = useState('');
   const scope = projectState?.current?.path ?? 'scratch';
@@ -261,6 +260,10 @@ export function App() {
 
   function applyProject(data: ProjectState) {
     const path = data.current?.path;
+    if (initialWorkspace.current) {
+      initialWorkspace.current = false;
+      if (path && readDefaults().startup === 'project') setPage('project');
+    }
     if (path !== activePath.current) {
       activePath.current = path;
       setSelectedMedia(undefined);
@@ -626,107 +629,39 @@ export function App() {
                   {t('dsTitle')}
                 </a>
               )}
-              <div className="settings-layout">
-                <nav className="settings-nav" aria-label={t('settings')}>
-                  <input
-                    type="search"
-                    value={settingsQuery}
-                    onChange={(event) => setSettingsQuery(event.target.value)}
-                    aria-label={t('searchSettings')}
-                    placeholder={t('searchSettings')}
-                  />
-                  {settingsSections
-                    .filter(({ id }) =>
-                      t(id)
-                        .toLocaleLowerCase(i18n.language)
-                        .includes(settingsQuery.trim().toLocaleLowerCase(i18n.language)),
-                    )
-                    .map(({ id, icon: Icon }) => (
-                      <button
-                        className="panel"
-                        key={id}
-                        type="button"
-                        aria-current={settingsView === id ? 'true' : undefined}
-                        onClick={() => setSettingsView(id)}
-                      >
-                        <Icon size={21} />
-                        {t(id)}
-                      </button>
-                    ))}
-                </nav>
-                <div className="settings-panels">
-                  {settingsView === 'preferences' && (
-                    <section className="panel">
-                      <h2>{t('preferences')}</h2>
-                      <div className="preference">
-                        <label htmlFor="language">{t('language')}</label>
-                        <select
-                          id="language"
-                          value={language}
-                          onChange={(event) => setLanguage(event.target.value as Language)}
-                        >
-                          {languages.map((option) => (
-                            <option key={option} value={option}>
-                              {t(`language_${option}`)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </section>
-                  )}
-                  {(settingsView === 'preferences' || settingsView === 'theme') && (
-                    <section className="panel">
-                      <h2>{t('theme')}</h2>
-                      <div className="preference">
-                        <label htmlFor="theme">{t('theme')}</label>
-                        <select
-                          id="theme"
-                          value={theme}
-                          onChange={(event) => setTheme(event.target.value as Theme)}
-                        >
-                          {themes.map((option) => (
-                            <option key={option} value={option}>
-                              {t(option)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </section>
-                  )}
-                  {(settingsView === 'preferences' || settingsView === 'map') && (
-                    <section className="panel">
-                      <h2>{t('map')}</h2>
-                      <GeographySettings />
-                    </section>
-                  )}
-                  {(settingsView === 'preferences' || settingsView === 'engine') && (
-                    <Diagnostics state={state} refresh={refresh} />
-                  )}
-                </div>
-              </div>
+              <SettingsWorkspace
+                language={language}
+                theme={theme}
+                onLanguage={setLanguage}
+                onTheme={setTheme}
+                engine={state}
+                project={projectState?.current ?? null}
+                onProject={() => setPage('project')}
+                diagnostics={<Diagnostics state={state} refresh={refresh} />}
+              />
             </>
           )}
 
           {page === 'models' && (
             <>
               {heading}
-              <ViewTabs
-                tabs={(['models', 'labAnnotations', 'engine'] as const).map((value) => ({
-                  value,
-                  label: t(value),
-                }))}
-                value={labView}
-                onChange={setLabView}
-                label={t('models')}
-                panel="lab-view"
-              />
-              <div id="lab-view" role="tabpanel" aria-labelledby={`lab-view-${labView}`}>
-                {labView === 'models' && <ModelLab />}
-                {labView === 'labAnnotations' && (
+              <ModelLab
+                annotations={
                   <AnnotationWorkspace key={scope} projectId={projectState?.current?.id ?? null} />
-                )}
-                {labView === 'engine' && <Diagnostics state={state} refresh={refresh} />}
-              </div>
+                }
+                diagnostics={<Diagnostics state={state} refresh={refresh} />}
+                example={
+                  <LabPrediction
+                    key={scope}
+                    project={projectState?.current ?? null}
+                    onStudio={(id) => {
+                      setSelectedMedia(undefined);
+                      setHistoryId(id);
+                      setPage('studio');
+                    }}
+                  />
+                }
+              />
             </>
           )}
 

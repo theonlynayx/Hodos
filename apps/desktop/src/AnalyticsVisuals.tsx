@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Chart, CoverageTimeline, Trend } from './ScientificCharts';
@@ -17,7 +18,7 @@ export function AnalyticsImagePlane({
   background?: string;
 }) {
   const { t, i18n } = useTranslation();
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   const [opacity, setOpacity] = useState(65);
   const [track, setTrack] = useState('');
   const [category, setCategory] = useState('');
@@ -214,7 +215,7 @@ export function AnalyticsTime({
   onSelectBin: (start: number) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   const bins = report.bins.slice(0, 180);
   const observed = bins.some(({ eligible_seconds }) => eligible_seconds > 0);
   const peak = Math.max(
@@ -292,7 +293,7 @@ export function AnalyticsTime({
 export function AnalyticsCoverage({ report }: { report: Report }) {
   const { t, i18n } = useTranslation();
   const [stage, setStage] = useState('objects');
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   const end = report.source?.duration_seconds ?? report.coverage.analyzed_seconds ?? 0;
   const intervals = coverageIntervals(report.eligibility?.[stage] ?? [], end).map((row) => ({
     label: `${number.format(row.start)}–${number.format(row.end)} s`,

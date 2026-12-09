@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -7,7 +8,7 @@ const plot = { left: 47, right: 458, top: 18, bottom: 124 };
 
 function useNumber() {
   const { i18n } = useTranslation();
-  return new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  return new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
 }
 
 export function Chart({ title, children }: { title: string; children: ReactNode }) {

@@ -1,0 +1,205 @@
+.lab-workspace,
+.lab-inspector,
+.lab-evaluation {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.lab-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.lab-overview-summary {
+  grid-column: 1/-1;
+}
+.lab-recent {
+  grid-column: span 2;
+}
+.lab-overview .lab-prediction svg {
+  max-height: clamp(158px, 26vh, 262px);
+}
+.lab-overview > .panel {
+  min-width: 0;
+}
+.lab-role {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  border-block-end: 1px solid var(--line);
+  padding: 5px 0;
+  flex-wrap: wrap;
+}
+.lab-split {
+  height: clamp(470px, calc(100vh - 220px), 1050px);
+}
+.lab-records {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.lab-records input,
+.lab-records select {
+  width: 100%;
+  min-width: 0;
+}
+.lab-records button {
+  justify-content: start;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.lab-records button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.lab-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+  gap: 6px;
+}
+.lab-values div {
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.lab-values dt {
+  font-size: var(--detail-size);
+  color: var(--muted);
+}
+.lab-values dd {
+  margin: 3px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.lab-inspector pre,
+.lab-evaluation pre,
+.lab-split pre {
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 240px;
+}
+.lab-inspector code,
+.lab-evaluation code {
+  overflow-wrap: anywhere;
+}
+.lab-evaluation .timeline-scroll {
+  max-height: 390px;
+  overflow: auto;
+}
+.lab-confusion th {
+  white-space: nowrap;
+}
+.lab-historical-image img,
+.lab-prediction svg {
+  display: block;
+  max-height: 340px;
+  width: 100%;
+  object-fit: contain;
+  background: var(--panel-inset);
+}
+.lab-prediction p {
+  overflow-wrap: anywhere;
+}
+.lab-comparison-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+  gap: 8px;
+}
+.lab-comparison-bars > * {
+  min-width: 0;
+}
+.laboratory-settings {
+  grid-template-columns: minmax(183px, 255px) minmax(0, 1fr);
+  align-items: start;
+}
+.laboratory-settings .settings-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.laboratory-settings .settings-panels > h2 {
+  margin: 0;
+}
+.laboratory-settings .settings-nav button {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 42px;
+  text-align: start;
+}
+.settings-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.settings-card-grid h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 0;
+}
+.settings-card-grid > .panel {
+  min-width: 0;
+}
+.laboratory-settings .settings-nav button[aria-current='true'] {
+  border-color: var(--accent);
+}
+.settings-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 1fr);
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+}
+.settings-field :is(select, input) {
+  min-width: 0;
+  max-width: 100%;
+}
+.settings-field input[type='checkbox'] {
+  justify-self: end;
+  accent-color: var(--accent);
+}
+.settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-density='compact'] .workspace-title {
+  padding-block: 3px;
+}
+[data-density='compact'] .workspace-body {
+  --gutter: 8px;
+}
+[data-density='compact'] .sidebar nav button {
+  padding-block: 4px;
+}
+@media (max-width: 1080px) {
+  .lab-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 850px) {
+  .settings-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 740px) {
+  .lab-overview,
+  .laboratory-settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lab-recent {
+    grid-column: 1;
+  }
+  .lab-split {
+    height: auto;
+  }
+}

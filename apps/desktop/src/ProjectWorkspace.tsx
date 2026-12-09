@@ -1,6 +1,8 @@
+import { regionalLocale } from './preferences';
 import { isVideoMedia, MediaThumbnail, useMediaDetails } from './MediaThumbnail';
 import { MediaInspector, type MediaAnalysisTarget } from './MediaInspector';
 import { Action, Badge, SplitPane } from './Foundation';
+import { readDefaults } from './preferences';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { ViewTabs, WorkspaceEmpty } from './WorkspaceUI';
@@ -156,7 +158,7 @@ export function ProjectWorkspace({
     creating ? '' : (current?.metadata.description ?? ''),
   );
   const [path, setPath] = useState('');
-  const [createFolder, setCreateFolder] = useState('');
+  const [createFolder, setCreateFolder] = useState(() => readDefaults().projectFolder);
   const [kind, setKind] = useState<ProjectKind>('research');
   const [archivePath, setArchivePath] = useState('');
   const [includeEmbedded, setIncludeEmbedded] = useState(false);
@@ -645,7 +647,7 @@ export function MediaWorkspace({
   const [items, setItems] = useState<ProjectMedia[]>([]);
   const [path, setPath] = useState('');
   const [reference, setReference] = useState('');
-  const [embedded, setEmbedded] = useState(false);
+  const [embedded, setEmbedded] = useState(() => readDefaults().embedded);
   const [relink, setRelink] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -681,12 +683,14 @@ export function MediaWorkspace({
     if (activeId && captureTime)
       setCaptured((previous) => ({ ...previous, [activeId]: captureTime }));
   }, [activeId, captureTime]);
-  const mediaSize = new Intl.NumberFormat(i18n.language, {
+  const mediaSize = new Intl.NumberFormat(regionalLocale(i18n.language), {
     style: 'unit',
     unit: 'megabyte',
     maximumFractionDigits: 2,
   });
-  const durationFormat = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 });
+  const durationFormat = new Intl.NumberFormat(regionalLocale(i18n.language), {
+    maximumFractionDigits: 1,
+  });
   const visible = items
     .filter((item) => {
       const video = isVideoMedia(item);

@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from './Foundation';
@@ -60,7 +61,7 @@ export function StudioSummary({
   objectCoverage?: number | null;
 }) {
   const { t, i18n } = useTranslation();
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   const value = (count: number | null) =>
     count === null ? t('analyticsUnavailable') : number.format(count);
   const summary = useMemo(() => summarizeStudio(result), [result]);

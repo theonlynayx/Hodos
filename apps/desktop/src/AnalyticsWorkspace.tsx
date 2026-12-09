@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { projectRequest, type ProjectMedia } from './ProjectWorkspace';
 import { useMediaPreview } from './MediaThumbnail';
 import { useEffect, useRef, useState } from 'react';
@@ -26,7 +27,7 @@ function Composition({ report }: { report: Report }) {
       ? [{ label: row.id.slice('composition.'.length), value: row.value }]
       : [],
   );
-  const percent = new Intl.NumberFormat(i18n.language, {
+  const percent = new Intl.NumberFormat(regionalLocale(i18n.language), {
     style: 'percent',
     maximumFractionDigits: 1,
   });
@@ -116,7 +117,7 @@ export function AnalyticsWorkspace({
   }, [photo, job, sourceHash]);
   const [status, setStatus] = useState('loading');
   const [refresh, setRefresh] = useState(0);
-  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
+  const format = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 3 });
   const num = (value: number | null | undefined) =>
     value == null ? t('analyticsUnavailable') : format.format(value);
 
@@ -388,7 +389,7 @@ export function AnalyticsWorkspace({
                       <dd>
                         {item.value == null
                           ? t('analyticsUnavailable')
-                          : new Intl.NumberFormat(i18n.language, {
+                          : new Intl.NumberFormat(regionalLocale(i18n.language), {
                               style: 'percent',
                               maximumFractionDigits: 1,
                             }).format(item.value)}

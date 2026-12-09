@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import type { KeyboardEvent } from 'react';
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -354,7 +355,7 @@ function AnnotationPanel({
     player && actor && panel.media.fps ? `current/media/${panel.media_id}/content` : null,
   );
   const frames = panel.task === 'surface' ? panel.frames : null;
-  const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 3 });
+  const number = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 3 });
 
   useEffect(() => {
     if (!actor || (isReviewer && panel.submitted_count < 2)) return;

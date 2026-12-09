@@ -41,3 +41,5 @@ The v0.12.3 Analytics and Risk Assessment checkpoint has native Windows evidence
 The v0.12.4 feature branch adds territorial risk alongside the observation dashboard, offline geographic inspection and site-wide recommendation review. The [diagnostic](docs/development/v012-recommendation-diagnostic.md) explains the simulation's zero intervention candidates and records the project-switching behavior.
 
 The v0.12.5 feature branch adds Home, Project and Media dashboards with persisted project history, verified media recovery and a distinct synthetic verification role. Owner visual review is tracked in the [comparison register](docs/development/v012-visual-traceability.md#v0125-home-project-and-media).
+
+The v0.12.6 feature branch adds a scientific Model Lab and persistent application Settings. The [execution ledger](docs/development/v012-ledger.md#v0126-model-laboratory-and-application-settings) records the native Windows evidence, conditional gates and outstanding owner visual review.

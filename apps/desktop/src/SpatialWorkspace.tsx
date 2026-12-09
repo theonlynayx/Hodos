@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { projectRequest, type ProjectMedia, type SegmentContext } from './ProjectWorkspace';
 import { isVideoMedia, MediaThumbnail } from './MediaThumbnail';
 import { Action, Badge, SplitPane } from './Foundation';
@@ -8,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { AnalysisRequestError, readEngine } from './engine';
 import { StudyMap, type Collection, type Layer, type Position } from './StudyMap';
 import type { AnalysisJob } from './analysis-types';
+import { readDefaults } from './preferences';
 
 type Site = {
   id: string;
@@ -179,7 +181,10 @@ export default function SpatialWorkspace({
   const [project, setProject] = useState<Project>();
   const [site, setSite] = useState(initial?.site ?? '');
   const [snapshot, setSnapshot] = useState(initial?.snapshot ?? '');
-  const [fields, setFields] = useState<Fields>(defaults);
+  const [fields, setFields] = useState<Fields>(() => ({
+    ...defaults,
+    radius: String(readDefaults().radius),
+  }));
   const [observation, setObservation] = useState<ObservationFields>({
     ...observationDefaults,
     analysis: initialAnalysis ?? '',
@@ -195,7 +200,7 @@ export default function SpatialWorkspace({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [layer, setLayer] = useState<Layer>('srri');
+  const [layer, setLayer] = useState<Layer>(() => readDefaults().layer);
   const [selected, setSelected] = useState(initial?.segment ?? '');
   const [roadSearch, setRoadSearch] = useState('');
   const [observationId, setObservationId] = useState(initial?.observation ?? '');
@@ -211,8 +216,10 @@ export default function SpatialWorkspace({
   const [target, setTarget] = useState<Project>();
   const [comparison, setComparison] = useState('');
   const [config, setConfig] = useState<object>();
-  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
-  const coordinate = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 7 });
+  const format = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
+  const coordinate = new Intl.NumberFormat(regionalLocale(i18n.language), {
+    maximumFractionDigits: 7,
+  });
   const num = (value: number | null | undefined) =>
     value == null ? t('analyticsUnavailable') : format.format(value);
   const span = (value: [number, number] | null) =>
@@ -369,7 +376,7 @@ export default function SpatialWorkspace({
       });
       setSites((old) => [saved, ...old.filter((item) => item.id !== saved.id)]);
       chooseSite(saved.id);
-      setFields(defaults);
+      setFields({ ...defaults, radius: String(readDefaults().radius) });
       setNotice('site_saved');
     });
   const lookup = () =>
@@ -502,7 +509,7 @@ export default function SpatialWorkspace({
   const observationMedia = media.find(({ sha256 }) => sha256 === inspected?.source_sha256);
   const located = !['unknown', 'metadata'].includes(observation.method);
   const simulation = project?.project_kind === 'simulation';
-  const [showContext, setShowContext] = useState(true);
+  const [showContext, setShowContext] = useState(() => readDefaults().offlineContext);
   const [showBoundary, setShowBoundary] = useState(true);
   const [showRoads, setShowRoads] = useState(true);
   const [showConfirmed, setShowConfirmed] = useState(true);
@@ -1053,7 +1060,7 @@ export default function SpatialWorkspace({
                       <dt>{t('geoLayer_coverage')}</dt>
                       <dd>
                         {project.segments.length
-                          ? new Intl.NumberFormat(i18n.language, {
+                          ? new Intl.NumberFormat(regionalLocale(i18n.language), {
                               style: 'percent',
                               maximumFractionDigits: 1,
                             }).format(

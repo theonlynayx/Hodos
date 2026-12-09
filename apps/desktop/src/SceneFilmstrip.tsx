@@ -1,3 +1,4 @@
+import { regionalLocale } from './preferences';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Film } from 'lucide-react';
@@ -39,7 +40,7 @@ export function SceneFilmstrip({
 }) {
   const { t, i18n } = useTranslation();
   const [thumbnails, setThumbnails] = useState<{ url: string; images: Record<number, string> }>();
-  const format = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const format = new Intl.NumberFormat(regionalLocale(i18n.language), { maximumFractionDigits: 2 });
   const samples = useMemo(() => {
     const timed = frames.filter((row) => row.timestamp_seconds != null);
     if (timed.length < 2) return [];
