@@ -1,4 +1,7 @@
 site_name: Hodos
+site_url: https://theonlynayx.github.io/Hodos/
+repo_url: https://github.com/theonlynayx/Hodos
+repo_name: theonlynayx/Hodos
 site_description: Spatial Intelligence for Safer Roads
 theme:
   name: material
