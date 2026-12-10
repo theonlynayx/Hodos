@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.0.0-rc.2 - 2026-12-10
+
+- Added and verified a Windows x64 NSIS installer.
+- Added a separately provisioned Python engine package and locked runtime dependency requirements.
+- Verified installed CUDA image and video inference.
+- Verified portable project export and restoration.
+- Verified clean shutdown and project preservation after uninstall.
+- Recorded installation requirements and artifact integrity evidence.
+- Retained clean-machine verification and signing as outstanding checks.
+
+## v1.0.0-rc.1 - 2026-12-10
+
+- Stabilized application and local engine lifecycle behavior.
+- Updated dependencies identified during the security review.
+- Improved engine readiness and failure recovery.
+- Harmonized release-candidate version declarations.
+- Preserved operational model and historical research evidence.
+- Completed local technical acceptance and regression checks.
+
 ## v0.12 in development
 
 - Added a licensed permanent Home banner, evidence-led project next actions, offline geographic labels, site and recommendation distributions, and Analytics source playback and zone evidence.

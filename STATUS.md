@@ -1,5 +1,35 @@
 # Status
 
+## Current release candidate
+
+Updated December 10, 2026.
+
+| Area | Status |
+| --- | --- |
+| Core application | Implemented |
+| Product redesign | Completed with documented reservations |
+| RC1 technical stabilization | Accepted locally |
+| RC2 Windows installation | Verified on development machine |
+| Automated regression | 167 tests passed |
+| CUDA image and video inference | Verified |
+| Portable project restoration | Verified |
+| Clean-machine installation | Not tested |
+| Installer signing | Unsigned |
+| Independent field validation | Outstanding |
+| Public distribution | Pending final publication checks |
+
+RC1 checkpoint: 2b51576.
+
+RC2 checkpoint: 0798c42.
+
+The application remains experimental research software.
+
+Technical acceptance does not establish scientific validity or road safety effectiveness.
+
+See the [release-candidate validation](docs/validation/release-candidates.md) and [Windows installation guide](docs/user-guide/windows-installation.md).
+
+## Historical development record
+
 Phase A project definition passed the [acceptance checks](docs/validation/phase-a.md).
 
 Phase B Windows foundation passed the [acceptance checks](docs/validation/phase-b.md). The multilingual Tauri shell starts and stops its authenticated FastAPI engine. A synchronized tensor operation verified CUDA execution on the RTX 5070 Laptop GPU. The local checks and package builds passed. Hosted CI and Linux graphical execution remain to be verified.

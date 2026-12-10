@@ -1,5 +1,27 @@
 # Roadmap
 
+## Release closeout
+
+The core product scope is frozen.
+
+| Milestone | Actual status |
+| --- | --- |
+| v0.12 product redesign | Completed with reservations |
+| v1.0.0-rc.1 | Accepted locally, December 10 |
+| v1.0.0-rc.2 | Windows installation verified, December 10 |
+| v1.0.0 | Pending publication preparation |
+| University submission | December 17, 2026 |
+
+Remaining work focuses on documentation, distribution preparation, the academic presentation and publication.
+
+Independent human validation and actual Jinju field observations remain research limitations rather than completed release claims.
+
+No post-semester feature development or maintenance commitment has been established.
+
+## Historical development roadmap
+
+The following section preserves the original planning targets. Consult STATUS.md for actual outcomes.
+
 Dates are in December 2026, Korea time. Track actual outcomes in [STATUS.md](STATUS.md).
 
 | Milestone | Target | Scope |
