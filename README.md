@@ -1,6 +1,36 @@
+<div align="center">
+
+<img src="apps/desktop/public/hodos-mark.svg" width="100" alt="Hodos logo">
+
 # Hodos
 
-**Spatial Intelligence for Safer Roads.**
+### Spatial Intelligence for Safer Roads.
+
+AI-powered road safety assessment and spatial intelligence software.
+
+[![Release](https://img.shields.io/badge/Release-v1.0.0-0891b2)](https://github.com/theonlynayx/Hodos/releases)
+[![License](https://img.shields.io/badge/License-AGPL--3.0-16a34a)](LICENSE)
+![Platform](https://img.shields.io/badge/Platform-Windows-2563eb)
+![CI](https://github.com/theonlynayx/Hodos/actions/workflows/quality.yml/badge.svg)
+[![Documentation](https://img.shields.io/badge/Documentation-Online-0891b2)](https://theonlynayx.github.io/Hodos/)
+
+[Documentation](https://theonlynayx.github.io/Hodos/) |
+[Release](https://github.com/theonlynayx/Hodos/releases) |
+[Scientific methodology](docs/scientific-methodology/index.md)
+
+<br>
+
+[![Hodos product showcase](assets/showcase.jpg)](https://github.com/theonlynayx/Hodos/releases/tag/v1.0.0)
+
+*Discover Hodos in our 85-second product showcase.*
+
+[Media and music attribution](assets/ATTRIBUTION.md)
+
+</div>
+
+---
+
+## Overview
 
 Hodos is a local-first desktop research application combining computer vision, geographic information systems and experimental road safety assessment.
 
@@ -35,6 +65,32 @@ The demonstration includes public road scenes and a geographic simulation based 
 The simulation does not constitute a field survey or establish actual traffic conditions in Jinju.
 
 Hodos is experimental research software. Its indicators are not validated collision probabilities, regulatory assessments or certified infrastructure design recommendations.
+
+
+## Project in numbers
+
+| Metric | Value |
+| --- | ---: |
+| Application workspaces | 10 |
+| Interface languages | 3 |
+| Registered models | 19 |
+| Locally trained checkpoint records | 17 |
+| Datasets | 9 |
+| Scientific experiments | 32 |
+| Automated tests passed during RC validation | 167 |
+
+## Technology stack
+
+![Rust](https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri-24C8DB?logo=tauri&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
+![CUDA](https://img.shields.io/badge/CUDA-76B900?logo=nvidia&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![OpenStreetMap](https://img.shields.io/badge/OpenStreetMap-7EBC6F?logo=openstreetmap&logoColor=white)
 
 ## Technology
 
