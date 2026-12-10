@@ -30,4 +30,9 @@ jobs:
       - name: Rust toolchain
         run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
       - run: node scripts/hodos.mjs setup
+      - name: Install CPU test dependencies
+        env:
+          UV_CACHE_DIR: cache/uv
+          UV_PYTHON_INSTALL_DIR: cache/python
+        run: uv sync --project engine --locked --group ci
       - run: node scripts/hodos.mjs check
