@@ -204,7 +204,7 @@ wheels = [
 
 [[package]]
 name = "hodos-engine"
-version = "1.0.0rc2"
+version = "1.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },

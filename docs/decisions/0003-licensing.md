@@ -1,6 +1,6 @@
 # ADR 0003 - Repository and AI licensing
 
-Status: publication preparation.
+Status: AGPL-3.0 adopted for original Hodos source code.
 
 ## Context
 
@@ -8,7 +8,7 @@ Hodos is an academic research application intended for public source publication
 
 Ultralytics offers AGPL-3.0 and Enterprise licensing options.
 
-The preferred publication approach is AGPL-3.0 for the original Hodos source code, subject to formal adoption by the copyright holder and applicable third-party obligations.
+The repository adopts AGPL-3.0 for original Hodos source code. Third-party materials retain their applicable terms.
 
 Local process separation is an architectural decision and does not independently resolve software licensing obligations.
 

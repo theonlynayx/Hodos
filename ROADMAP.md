@@ -9,7 +9,7 @@ The core product scope is frozen.
 | v0.12 product redesign | Completed with reservations |
 | v1.0.0-rc.1 | Accepted locally, December 10 |
 | v1.0.0-rc.2 | Windows installation verified, December 10 |
-| v1.0.0 | Pending publication preparation |
+| v1.0.0 | Academic release, December 10 |
 | University submission | December 17, 2026 |
 
 Remaining work focuses on documentation, distribution preparation, the academic presentation and publication.

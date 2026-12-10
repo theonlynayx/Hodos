@@ -1,6 +1,6 @@
 # Status
 
-## Current release candidate
+## Academic release v1.0.0
 
 Updated December 10, 2026.
 
@@ -16,7 +16,7 @@ Updated December 10, 2026.
 | Clean-machine installation | Not tested |
 | Installer signing | Unsigned |
 | Independent field validation | Outstanding |
-| Public distribution | Pending final publication checks |
+| v1.0.0 Windows Release build | Completed |
 
 RC1 checkpoint: 2b51576.
 

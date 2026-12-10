@@ -49,9 +49,9 @@ Hodos is experimental research software. Its indicators are not validated collis
 | Project storage | SQLite |
 | Documentation | MkDocs Material |
 
-## Release candidate
+## Release v1.0.0
 
-The Windows RC2 package has been verified on the development machine, including installed CUDA image and video inference, portable project restoration and clean application shutdown.
+The Windows release-candidate package has been verified on the development machine, including installed CUDA image and video inference, portable project restoration and clean application shutdown.
 
 167 automated tests passed during release-candidate acceptance.
 
@@ -88,7 +88,7 @@ Install the prerequisites described in the [development guide](docs/development/
 
 ## Licensing and attribution
 
-See the [licensing decision](docs/decisions/0003-licensing.md).
+Hodos source code is licensed under GNU AGPL-3.0. See the [licensing decision](docs/decisions/0003-licensing.md).
 
 Third-party software, datasets, geographic information, model weights and demonstration media retain their applicable terms.
 

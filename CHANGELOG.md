@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.0 - 2026-12-10
+
+- Final academic software release.
+- Optimized Windows x64 Release build and NSIS installer.
+- Version-aligned Python engine and locked runtime dependencies.
+- Consolidated installation and research documentation.
+- Adopted GNU AGPL-3.0 for original Hodos source code.
+- Preserved experimental models, scientific records and project compatibility.
+- Documented outstanding scientific and distribution limitations.
+
+
 ## v1.0.0-rc.2 - 2026-12-10
 
 - Added and verified a Windows x64 NSIS installer.

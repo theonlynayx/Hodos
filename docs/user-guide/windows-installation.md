@@ -2,7 +2,7 @@
 
 ## Distribution status
 
-The RC2 distribution uses an unsigned Windows x64 NSIS installer.
+The v1.0.0 distribution uses an unsigned Windows x64 NSIS installer.
 
 It contains the desktop application. The engine runtime, machine learning dependencies and approved model checkpoints are provisioned separately.
 
@@ -22,10 +22,10 @@ Internet access is required for a new dependency cache unless the necessary comp
 
 ## Installation files
 
-Keep the matching RC2 components together:
+Keep the matching release components together:
 
-    Hodos_1.0.0-rc.2_x64-setup.exe
-    hodos_engine-1.0.0rc2-py3-none-any.whl
+    Hodos_1.0.0_x64-setup.exe
+    hodos_engine-1.0.0-py3-none-any.whl
     requirements-windows.txt
     provision-windows-engine.ps1
 
@@ -35,13 +35,13 @@ Only use packages obtained from a trusted source and verified against their publ
 
 Run the installer for a current-user installation.
 
-The RC2 installer is unsigned. Windows may display a publisher or reputation warning. Verify its origin and checksum.
+The installer is unsigned. Windows may display a publisher or reputation warning. Verify its origin and checksum.
 
 ## Engine provisioning
 
 Open PowerShell in the directory containing the matching engine wheel, requirements and provisioning script.
 
-    ./provision-windows-engine.ps1 -Uv uv.exe -Python "C:/path/to/Python312/python.exe" -Wheel ./hodos_engine-1.0.0rc2-py3-none-any.whl -Requirements ./requirements-windows.txt
+    ./provision-windows-engine.ps1 -Uv uv.exe -Python "C:/path/to/Python312/python.exe" -Wheel ./hodos_engine-1.0.0-py3-none-any.whl -Requirements ./requirements-windows.txt
 
 Replace the Python path with the actual local installation.
 
