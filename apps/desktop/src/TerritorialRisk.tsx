@@ -276,7 +276,9 @@ export default function TerritorialRisk({
                             {missing.slice(0, 6).map(([key, count]) => (
                               <tr key={key}>
                                 <th scope="row">
-                                  {t('riskIndicator_' + key, { defaultValue: key })}
+                                  {t('riskIndicator_' + key, {
+                                    defaultValue: t('metric_' + key, { defaultValue: key }),
+                                  })}
                                 </th>
                                 <td>{show(count)}</td>
                               </tr>
@@ -358,7 +360,11 @@ export default function TerritorialRisk({
                     <p>
                       {t('riskMissing')} ·{' '}
                       {segment.missing_indicators
-                        .map((key) => t('riskIndicator_' + key, { defaultValue: key }))
+                        .map((key) =>
+                          t('riskIndicator_' + key, {
+                            defaultValue: t('metric_' + key, { defaultValue: key }),
+                          }),
+                        )
                         .join(', ') || t('dashboardNoMissing')}
                     </p>
                     {segment.reasons.map((key) => (
@@ -366,8 +372,11 @@ export default function TerritorialRisk({
                     ))}
                     {Object.entries(segment.pooled).map(([key, row]) => (
                       <p key={key}>
-                        {t('riskIndicator_' + key, { defaultValue: key })} · {show(row.value)}{' '}
-                        {row.unit} · {show(row.numerator)} / {show(row.denominator)}
+                        {t('riskIndicator_' + key, {
+                          defaultValue: t('metric_' + key, { defaultValue: key }),
+                        })}{' '}
+                        · {show(row.value)} {row.unit} · {show(row.numerator)} /{' '}
+                        {show(row.denominator)}
                       </p>
                     ))}
                     {observations?.map((row) => (

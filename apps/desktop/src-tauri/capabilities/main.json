@@ -3,5 +3,5 @@
   "identifier": "main",
   "description": "Read the supervised engine connection and open project dialogs in the main Hodos window.",
   "windows": ["main"],
-  "permissions": ["allow-engine-connection", "allow-pick-project-path", "allow-show-project-folder", "core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": ["allow-engine-connection", "allow-recover-engine", "allow-pick-project-path", "allow-show-project-folder", "core:event:allow-listen", "core:event:allow-unlisten"]
 }

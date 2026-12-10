@@ -12,6 +12,12 @@ fn engine_connection(supervisor: State<'_, EngineSupervisor>) -> ConnectionState
 }
 
 #[tauri::command]
+fn recover_engine(supervisor: State<'_, EngineSupervisor>) {
+    supervisor.connection();
+    supervisor.recover();
+}
+
+#[tauri::command]
 async fn pick_project_path(
     window: tauri::WebviewWindow,
     kind: project_picker::ProjectPicker,
@@ -57,6 +63,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             engine_connection,
+            recover_engine,
             pick_project_path,
             show_project_folder
         ])

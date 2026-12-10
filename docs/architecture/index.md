@@ -1,6 +1,6 @@
 # Desktop and engine boundary
 
-Tauri supervises Python. React invokes a narrowly scoped Tauri command for connection metadata then reads the local HTTP API. Credentials are per process and remain in memory. API clients with an Origin must use the configured webview origin. Origins are a browser control and the credential authorizes API access. Jobs will use scoped WebSocket authentication when introduced.
+Tauri supervises Python. React invokes narrowly scoped Tauri commands for connection metadata and explicit recovery, then reads the local HTTP API. Credentials rotate when the engine restarts and remain in memory. API clients with an Origin must use the configured WebView origin. The credential authorizes API access. The backend disables WebSocket upgrades and uses authenticated HTTP polling for jobs.
 
 The threat model includes unsolicited web origins and accidental network exposure. The trusted local user, authenticated desktop and installed dependencies form the trust boundary. A hostile same-user process with debugging rights is outside this boundary. Runtime builds use a content security policy and the native shell exposes only its required command surface.
 

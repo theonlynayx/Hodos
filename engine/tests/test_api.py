@@ -65,6 +65,14 @@ def test_loopback_host_is_required(client, auth):
     assert client.get("/v1/health", headers=auth | {"Host": "example.com"}).status_code == 400
 
 
+def test_invalid_request_does_not_echo_private_input(client, auth):
+    response = client.post(
+        "/v1/projects/lifecycle/open", headers=auth, json={"private": "protected fixture"}
+    )
+    assert response.status_code == 422
+    assert response.json() == {"detail": "invalid_request"}
+
+
 def test_valid_health_and_version(client, auth):
     response = client.get("/v1/health", headers=auth | {"Origin": ORIGIN})
     assert response.json() == {"status": "ok"}

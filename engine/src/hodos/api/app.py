@@ -6,6 +6,7 @@ from secrets import compare_digest
 from typing import Literal
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.middleware.cors import CORSMiddleware
@@ -46,8 +47,18 @@ def create_app(settings: EngineSettings) -> ASGIApp:
         finally:
             sessions.jobs.close()
 
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app = FastAPI(
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=lifespan,
+        telemetry={"tracing": False, "metrics": False, "logs": False, "auto_configure": False},
+    )
     expected = b"Bearer " + settings.token.get_secret_value().encode("ascii")
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_request: Request, _error: RequestValidationError) -> JSONResponse:
+        return JSONResponse({"detail": "invalid_request"}, status_code=422)
 
     @app.middleware("http")
     async def authorize(request: Request, call_next: RequestResponseEndpoint) -> Response:
@@ -60,7 +71,7 @@ def create_app(settings: EngineSettings) -> ASGIApp:
             result.headers["WWW-Authenticate"] = "Bearer"
         else:
             try:
-                path = request.url.path
+                path = request.scope["path"]
                 scoped = path.startswith(("/v1/analysis", "/v1/geography", "/v1/projects/current"))
                 if scoped and path != "/v1/projects/current/available":
                     with sessions.operation():

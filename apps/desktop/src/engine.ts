@@ -259,3 +259,7 @@ export async function readEngine() {
       ),
   };
 }
+
+export async function recoverEngine() {
+  if (isTauri()) await invoke('recover_engine');
+}

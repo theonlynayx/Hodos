@@ -318,6 +318,8 @@ def inference_runtime(root: Path, config: DetectionConfig, weights: Path, classe
         raise MediaError("cuda_unavailable")
     if config.device == "cpu":
         torch.set_num_threads(min(4, torch.get_num_threads()))
+    # The vendor's string selector mutates CUDA_VISIBLE_DEVICES for the whole engine.
+    device = torch.device("cuda:0" if config.device == "cuda" else "cpu")
     instance = config.task in {"instance", "track_instance"}
     track = config.task in {"track", "track_instance"}
     network = ultra.YOLO(str(weights), task="segment" if instance else "detect")
@@ -333,7 +335,7 @@ def inference_runtime(root: Path, config: DetectionConfig, weights: Path, classe
     def predict(image, width: int, height: int) -> list[Detection]:
         result = network.predict(
             image,
-            device=0 if config.device == "cuda" else "cpu",
+            device=device,
             imgsz=config.image_size,
             conf=min(config.confidence, config.tracking.low_threshold)
             if track

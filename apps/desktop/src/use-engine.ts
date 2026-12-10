@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
-import { EngineConnectionError, readEngine } from './engine';
+import { EngineConnectionError, readEngine, recoverEngine } from './engine';
 import type { Capabilities, EngineError } from './engine';
 
 export type EngineStatus =
@@ -9,7 +9,13 @@ export type EngineStatus =
 
 export function useEngine() {
   const [state, setState] = useState<EngineStatus>({ status: 'checking' });
-  const [attempt, refresh] = useReducer((version: number) => version + 1, 0);
+  const [attempt, retry] = useReducer((version: number) => version + 1, 0);
+
+  function refresh() {
+    void recoverEngine()
+      .catch(() => undefined)
+      .finally(retry);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -33,7 +39,7 @@ export function useEngine() {
         try {
           version = await engine.verify(signal);
         } catch (error) {
-          // The readiness pipe may arrive just before Uvicorn starts accepting.
+          // Keep a brief retry window for transient startup connection errors.
           if (signal.aborted) return;
           if (
             !wasConnected &&

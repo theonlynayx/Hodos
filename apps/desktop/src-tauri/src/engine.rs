@@ -118,6 +118,17 @@ impl EngineSupervisor {
         }
     }
 
+    pub fn recover(&self) {
+        {
+            let mut state = self.0.lock().expect("engine supervisor state");
+            if !matches!(*state, SupervisorState::Failed(_)) {
+                return;
+            }
+            *state = SupervisorState::Starting;
+        }
+        self.start();
+    }
+
     pub fn stop(&self) {
         let old = {
             let mut state = self.0.lock().expect("engine supervisor state");

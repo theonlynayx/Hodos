@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import select
 import socket
 import sys
@@ -20,6 +21,13 @@ from hodos.core.logging import configure_logging
 
 LOGGER = logging.getLogger(__name__)
 STARTUP_LIMIT = 4096
+
+
+class DesktopServer(uvicorn.Server):
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets=sockets)
+        if self.started and sockets:
+            print(json.dumps({"port": sockets[0].getsockname()[1]}), flush=True)
 
 
 def wait_for_parent() -> None:
@@ -50,11 +58,15 @@ def wait_for_parent() -> None:
 
 
 def serve() -> None:
+    # Desktop inference uses registered local weights. Research acquisition uses a separate CLI.
+    os.environ["YOLO_OFFLINE"] = "true"
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["TRANSFORMERS_OFFLINE"] = "1"
     startup = sys.stdin.buffer.readline(STARTUP_LIMIT + 1)
     if len(startup) > STARTUP_LIMIT or not startup.endswith(b"\n"):
         raise ValueError("Invalid startup framing")
     settings = EngineSettings.model_validate_json(startup)
-    server = uvicorn.Server(
+    server = DesktopServer(
         uvicorn.Config(
             create_app(settings),
             host=LOOPBACK,
@@ -62,6 +74,7 @@ def serve() -> None:
             access_log=False,
             proxy_headers=False,
             server_header=False,
+            ws="none",
             lifespan="on",
             timeout_graceful_shutdown=2,
         )
@@ -78,7 +91,6 @@ def serve() -> None:
         listener.bind((LOOPBACK, 0))
         listener.listen()
         Thread(target=watch_parent, daemon=True, name="hodos-parent-watch").start()
-        print(json.dumps({"port": listener.getsockname()[1]}), flush=True)
         server.run(sockets=[listener])
 
 

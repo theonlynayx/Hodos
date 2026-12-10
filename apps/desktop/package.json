@@ -1,6 +1,6 @@
 {
   "name": "hodos-desktop",
-  "version": "0.11.0-dev",
+  "version": "1.0.0-rc.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -21,7 +21,7 @@
     "@tauri-apps/api": "~2.13.0",
     "i18next": "^26.3.4",
     "lucide-react": "^0.563.0",
-    "maplibre-gl": "5.24.0",
+    "maplibre-gl": "5.24.1",
     "react": "~19.2.0",
     "react-dom": "~19.2.0",
     "react-i18next": "^16.5.0"

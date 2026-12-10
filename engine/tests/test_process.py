@@ -1,9 +1,9 @@
 import json
+import os
 import secrets
 import socket
 import subprocess
 import sys
-import time
 from queue import Queue
 from threading import Thread
 
@@ -16,6 +16,7 @@ def test_child_serves_real_requests_and_releases_port_after_parent_pipe_closes()
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
+        env={**os.environ, "FASTAPI_OTEL_AUTO_CONFIGURE": "true"},
     ) as child:
         assert child.stdin is not None and child.stdout is not None
         input_pipe, output_pipe = child.stdin, child.stdout
@@ -31,16 +32,7 @@ def test_child_serves_real_requests_and_releases_port_after_parent_pipe_closes()
             with httpx.Client(
                 base_url=f"http://127.0.0.1:{port}", timeout=1, trust_env=False
             ) as http:
-                for _ in range(30):
-                    try:
-                        response = http.get(
-                            "/v1/health", headers={"Authorization": f"Bearer {token}"}
-                        )
-                        break
-                    except httpx.ConnectError:
-                        time.sleep(0.05)
-                else:
-                    raise AssertionError("Engine did not accept connections")
+                response = http.get("/v1/health", headers={"Authorization": f"Bearer {token}"})
                 assert response.json() == {"status": "ok"}
                 assert http.get("/v1/health").status_code == 401
                 capabilities = http.get(
