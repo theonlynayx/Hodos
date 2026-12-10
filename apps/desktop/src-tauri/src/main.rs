@@ -54,10 +54,13 @@ fn show_project_folder(path: String) -> Result<(), String> {
 }
 
 fn main() {
-    let supervisor = EngineSupervisor::default();
     let app = tauri::Builder::default()
-        .manage(supervisor)
         .setup(|app| {
+            let workspace = std::env::var_os("HODOS_WORKSPACE")
+                .map(std::path::PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .unwrap_or(app.path().app_local_data_dir()?);
+            app.manage(EngineSupervisor::new(workspace));
             app.state::<EngineSupervisor>().start();
             Ok(())
         })

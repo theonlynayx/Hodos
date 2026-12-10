@@ -191,3 +191,9 @@ Regression passed 166 tests (128 engine, 36 desktop and two Rust). Formatting, l
 ## v1.0.0-rc.1 stabilization
 
 The owner accepted the v0.12.7 visual direction with reservations. The RC1 checkpoint synchronizes version metadata, patches exposed dependencies and hardens local process recovery, authorization and privacy. Native lifecycle, CPU and CUDA batches and cancellation, the offline five-project workflow and the portable simulation round trip passed. Recorded results and all three operational model identities passed integrity checks. Technical RC1 acceptance covers the local research workflow. Publication rights and human field validation remain independent decisions. The compact acceptance matrix and evidence index are in the local `artifacts/release-handoff/` directory.
+
+## v1.0.0-rc.2 local Windows distribution
+
+Build the per-user x64 NSIS package from `apps/desktop` with `pnpm tauri build --ci --debug --features custom-protocol --bundles nsis --config src-tauri/tauri.rc2.conf.json`. Reuse the retained build target through `CARGO_TARGET_DIR`. The package uses an independently provisioned Python runtime, locally supplied registered checkpoints, and the existing WebView2 runtime. The installer, hashed requirements and wheel are under `artifacts/rc2/`. See its local `INSTALL.md`.
+
+An isolated installation on the existing Windows machine verified the installed WebView, version metadata, authenticated engine, portable import and export, offline map, saved CUDA image and video results, and normal shutdown. Uninstall preserved the project database and external runtime. Clean-machine testing and publication approval remain open. The first packaged rehearsal exposed an origin mismatch and a missing About version permission. The working build uses the explicit desktop protocol feature and a version-only permission.

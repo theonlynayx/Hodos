@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::{
     env,
     io::{BufRead, BufReader, Read, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Child, ChildStdin, Command, Stdio},
     sync::{mpsc, Arc, Mutex},
     thread,
@@ -64,19 +64,23 @@ enum SupervisorState {
 }
 
 #[derive(Clone)]
-pub struct EngineSupervisor(Arc<Mutex<SupervisorState>>);
-
-impl Default for EngineSupervisor {
-    fn default() -> Self {
-        Self(Arc::new(Mutex::new(SupervisorState::Starting)))
-    }
+pub struct EngineSupervisor {
+    state: Arc<Mutex<SupervisorState>>,
+    workspace: Arc<PathBuf>,
 }
 
 impl EngineSupervisor {
+    pub fn new(workspace: PathBuf) -> Self {
+        Self {
+            state: Arc::new(Mutex::new(SupervisorState::Starting)),
+            workspace: Arc::new(workspace),
+        }
+    }
+
     pub fn start(&self) {
         let supervisor = self.clone();
         tauri::async_runtime::spawn_blocking(move || {
-            let next = match start_engine() {
+            let next = match start_engine(&supervisor.workspace) {
                 Ok((process, port, token)) => SupervisorState::Ready {
                     process,
                     port,
@@ -84,7 +88,7 @@ impl EngineSupervisor {
                 },
                 Err(error) => SupervisorState::Failed(error),
             };
-            let mut state = supervisor.0.lock().expect("engine supervisor state");
+            let mut state = supervisor.state.lock().expect("engine supervisor state");
             if matches!(*state, SupervisorState::Starting) {
                 *state = next;
             }
@@ -92,7 +96,7 @@ impl EngineSupervisor {
     }
 
     pub fn connection(&self) -> ConnectionState {
-        let mut state = self.0.lock().expect("engine supervisor state");
+        let mut state = self.state.lock().expect("engine supervisor state");
         match &mut *state {
             SupervisorState::Ready {
                 process,
@@ -120,7 +124,7 @@ impl EngineSupervisor {
 
     pub fn recover(&self) {
         {
-            let mut state = self.0.lock().expect("engine supervisor state");
+            let mut state = self.state.lock().expect("engine supervisor state");
             if !matches!(*state, SupervisorState::Failed(_)) {
                 return;
             }
@@ -131,7 +135,7 @@ impl EngineSupervisor {
 
     pub fn stop(&self) {
         let old = {
-            let mut state = self.0.lock().expect("engine supervisor state");
+            let mut state = self.state.lock().expect("engine supervisor state");
             std::mem::replace(&mut *state, SupervisorState::Stopping)
         };
         drop(old);
@@ -170,16 +174,26 @@ fn app_origin() -> &'static str {
     }
 }
 
-fn start_engine() -> Result<(EngineProcess, u16, String), EngineError> {
+fn start_engine(workspace: &Path) -> Result<(EngineProcess, u16, String), EngineError> {
+    let bundled_layout = if cfg!(windows) {
+        "runtime/Scripts/python.exe"
+    } else {
+        "runtime/bin/python"
+    };
     let python = env::var_os("HODOS_ENGINE_PYTHON")
         .map(PathBuf::from)
-        .filter(|path| path.is_absolute() && path.is_file())
-        .ok_or(EngineError::InterpreterUnavailable)?;
+        .unwrap_or_else(|| workspace.join(bundled_layout));
+    if !python.is_absolute() || !python.is_file() {
+        return Err(EngineError::InterpreterUnavailable);
+    }
+    std::fs::create_dir_all(workspace).map_err(|_| EngineError::LaunchFailed)?;
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
 
     let mut command = Command::new(python);
     command
         .args(["-I", "-u", "-m", "hodos", "serve"])
+        .current_dir(workspace)
+        .env("HODOS_WORKSPACE", workspace)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit());
