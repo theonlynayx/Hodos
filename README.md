@@ -20,7 +20,7 @@ AI-powered road safety assessment and spatial intelligence software.
 
 <br>
 
-[![Hodos product showcase](assets/showcase.jpg)](https://github.com/theonlynayx/Hodos/releases/tag/v1.0.0)
+[![Hodos product showcase](https://github.com/theonlynayx/Hodos/releases/download/v1.0.0/brag.jpg)](https://github.com/theonlynayx/Hodos/releases/download/v1.0.0/brag.mp4)
 
 *Discover Hodos in our 85-second product showcase.*
 
